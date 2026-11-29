@@ -13,9 +13,13 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 - Otázka 5 rozhodnuta (druhé kolo): bedna, přepínací magnet, spínač a brána. V LOG.
 - PLAN.md schválen arbitrem (druhé kolo). V LOG.
 
+- WP1 `engine` zkontrolován (PM kontroly, reviewer bez blocker/major) a mergnut do release (c499ac4). Codex nedostupný (limit do 3. 12. 2026) – druhý názor čeká.
+
 ## Běží
-- WP1 `engine`: worktree `.worktrees/engine`, větev `wp/engine`, zadání `.worktrees/engine/.handoff/TASK.md`, port 43301.
+- WP2 `campaign`: `.worktrees/campaign`, větev `wp/campaign`, port 43302. Vývojář dokončuje úpravy testů WP1 svázaných se 40 deskami. Měření desky 92 je přesunuté do WP3.
 
 ## Čeká
-- WP2 `campaign` (po WP1), WP3 `presentation` (po WP2), kontrola celku, PR, CI, REPORT.
-- Poučení: na subagenta nečekej koncem tahu, prostředí běh ukončí. Agent se volá synchronně a jeho zpráva přijde při dalším volání nástroje.
+- WP3 `presentation`: zadání připravené v scratchpadu (wp3-TASK.md), vytvoří se po merge WP2.
+- Kontrola celku, PR, CI, REPORT.
+- Otevřené body: zaseknutý import tabulky bez časového limitu (minor reviewera WP1), opakování importu ověřené jen v Chromiu, generátor závisí na verzi Vite (velikost buildu tabulek).
+- Poučení: na subagenta nečekej koncem tahu. Použij Monitor.
