@@ -17,10 +17,13 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 
 - WP2 `campaign` zkontrolován (PM kontroly, reviewer 2 kola: major opraven, blocker měření desky 92 přesunut do WP3 podle LOG) a mergnut (a524131).
 
+- WP3 `presentation` zkontrolován (PM kontroly, reviewer 3 kola, vizuální kontrola 2 kola, arbitr schválil obrazovky ve 2. kole) a mergnut (759b4f5). Na release: lint, typecheck, 63 unit, build, 95 e2e prošly.
+
 ## Běží
-- WP3 `presentation`: `.worktrees/presentation`, větev `wp/presentation`, port 43303, zadání `.worktrees/presentation/.handoff/TASK.md`.
+- Kontrola celku na `release/hundred-levels`: reviewer `main...release/hundred-levels`, QA napříč toky, vizuální kontrola. `.handoff/TASK.md` v hlavním worktree je z kritérií celku.
 
 ## Čeká
-- Schválení klíčových obrazovek arbitrem (screenshoty z WP3), kontrola celku, PR, CI, REPORT.
-- Otevřené body: zaseknutý import tabulky bez časového limitu; opakování importu ověřené jen v Chromiu; výstup generátoru závisí na verzi Vite; test filtrů 42–100 volá kód generátoru (nezávislá kontrola jen pro 13–40); determinismus generátoru porovnává dva běhy bez očekávaných hodnot; Codex nedostupný do 3. 12. 2026.
-- Poučení: na subagenta nečekej koncem tahu. Použij Monitor nebo čekací smyčku.
+- Opravy z kontroly celku (větve `wp/release-<popis>`), PR do main, CI, REPORT.
+- Codex nedostupný (limit do 3. 12. 2026) – druhý názor čeká, příkaz pro Petra bude v REPORT.
+- Otevřené body: zaseknutý import tabulky bez časového limitu; opakování importu ověřené jen v Chromiu; výstup generátoru závisí na verzi Vite; test filtrů 42–100 volá kód generátoru; determinismus generátoru porovnává dva běhy; závěrečný souhrn ukazuje tahy poslední úrovně (starší chování); plné texty licence Lucide jen v repozitáři; ikona zámku na zakázaném tlačítku má sníženou průhlednost.
+- Poučení: na subagenta nečekej koncem tahu. Použij čekací smyčku.
