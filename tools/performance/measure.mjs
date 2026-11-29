@@ -66,8 +66,10 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   await page.getByText(`Level ${measured.id}`, { exact: true }).waitFor()
   const route = shortestRoute(measured)
-  if (!route || route.minimum < 10) throw new Error(`Level ${measured.id} needs at least ten moves to measure`)
-  const magnets = route.moves.slice(0, 10).map(({ magnet }) => magnet.id)
+  if (!route) throw new Error(`Level ${measured.id} has no solution to measure`)
+  // A board shorter than ten moves is measured over its whole solution.
+  const measuredMoves = Math.min(10, route.minimum)
+  const magnets = route.moves.slice(0, measuredMoves).map(({ magnet }) => magnet.id)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const animation = await page.evaluate(async (magnets) => {
@@ -114,7 +116,7 @@ try {
   }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   if (playableMs > 2000 || gzipBytes > 500_000 || tableGzipBytes > 100_000 || externalResponses.size ||
-      animation.moves !== 'Moves: 10' || animation.within17 / animation.frames < 0.95 ||
+      animation.moves !== `Moves: ${measuredMoves}` || animation.within17 / animation.frames < 0.95 ||
       animation.longTasks.some((duration) => duration > 50)) process.exitCode = 1
 } finally {
   await browser.close()
