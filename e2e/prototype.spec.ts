@@ -55,15 +55,15 @@ async function checkFit(page: Page) {
   }
 }
 
-test('plays all forty solutions and persists completion and stars', async ({ page }) => {
-  test.setTimeout(90_000)
+test('plays all hundred solutions and persists completion and stars', async ({ page }) => {
+  test.setTimeout(300_000)
   const generatedRoutes = boards.slice(routes.length).map((board) => {
     const solution = shortestRoute(board)
     if (!solution) throw new Error(`Level ${board.id} has no solution`)
     return solution.moves.map(({ magnet }) => magnet.id).join(' ')
   })
   const campaignRoutes = [...routes, ...generatedRoutes]
-  expect(campaignRoutes).toHaveLength(40)
+  expect(campaignRoutes).toHaveLength(100)
 
   await start(page)
   for (const [index, route] of campaignRoutes.entries()) {
@@ -89,7 +89,7 @@ test('plays all forty solutions and persists completion and stars', async ({ pag
   }
   await expect(action(page, 'Replay')).toBeVisible()
   await expect(action(page, 'Next level')).toHaveCount(0)
-  await expect(page.getByRole('img', { name: 'Stars: 120' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Stars: 300' })).toBeVisible()
   await action(page, 'Levels').click()
   await action(page, 'Back').click()
   await expect(page.getByRole('heading', { name: 'All levels complete' })).toBeVisible()
@@ -99,7 +99,7 @@ test('plays all forty solutions and persists completion and stars', async ({ pag
   for (let level = 1; level <= campaignRoutes.length; level += 1) {
     await expect(action(page, `Level ${level}, stars: 3`)).toBeEnabled()
   }
-  await expect(page.locator('button[data-level]')).toHaveCount(40)
+  await expect(page.locator('button[data-level]')).toHaveCount(100)
 })
 
 test('returns to the same victory after closing the level picker', async ({ page }) => {

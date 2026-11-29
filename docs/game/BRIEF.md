@@ -16,7 +16,7 @@ Pro příležitostné hráče hlavolamů, sezení 2–10 minut, jednotlivé desk
 
 - Klepnutí vybere magnet. Během 160 ms se zvýrazní jeho pruh a krabice udělají společný krok. Doručení dostane vlastní zvuk a dok potvrdí splnění.
 - Deska začíná s viditelnými krabicemi i všemi ovladači. Hráč hledá pořadí tahů v omezeném počtu tahů podle §3 a může se kdykoli vrátit o krok nebo restartovat. Po doručení poslední krabice se nabídne pokračování.
-- První verze má 40 pevných úrovní. Hráč se vrací pro další desku nebo pro 3 hvězdy na rozehrané či již vyřešené desce.
+- Kampaň má 100 pevných úrovní. Úrovně 1–40 jsou původní desky, úrovně 41–100 postupně přidávají bednu, přepínací magnet a spínač s bránou podle §3 a §5. Hráč se vrací pro další desku nebo pro 3 hvězdy na rozehrané či již vyřešené desce.
 
 ## 3. Pravidla
 
@@ -28,7 +28,7 @@ Mřížka má 3–5 sloupců a 2–4 řádky. Pole je volné, obsazené jednou k
 4. Jakmile na desce žádná krabice nezbývá, vyhodnoť výhru. Za úspěšný tah, který změní alespoň jednu pozici nebo doručí zásilku, přičti 1 bez ohledu na počet přesunutých krabic.
 5. Mezi tahy má hráč neomezené `Undo` a `Restart`. Undo obnoví předchozí pozice i počet tahů. Restart vrátí vstupní stav a vynuluje tahy i historii. Spotřebovaná nápověda se počítá dál podle §12.
 6. Úroveň nemá čas ani životy, ale má limit tahů podle bodu 7. Ověř dosažitelnost výhry po každém úspěšném tahu. Jestliže z nového stavu výhra dosažitelná není, zobraz stav `Route blocked` s akcemi `Undo`, `Restart` a `Levels`. Undo obnoví poslední řešitelný stav. V tomto stavu je `Hint` nedostupná.
-7. Každá úroveň má limit tahů `minimum + rezerva`, kde `minimum` je nejmenší počet tahů z §5. Rezerva je 4 pro úrovně 1–5, 3 pro 6–20, 2 pro 21–30 a 1 pro 31–40. Zbývající tahy jsou limit, případně zvýšený o 5 z odměňované reklamy podle §12, minus počet tahů. Undo vrátí 1 tah, Restart vrátí plný limit a zahájí nový pokus. Pokud účinný tah vyčerpá limit a nevede k výhře, zobraz stav `Out of moves` / `Došly tahy`. Další tah v tomto stavu nelze provést. Pořadí vyhodnocení po tahu je výhra, zablokovaná trasa, došlé tahy.
+7. Každá úroveň má limit tahů `minimum + rezerva`, kde `minimum` je nejmenší počet tahů z §5. Rezerva je 4 pro úrovně 1–5, 3 pro 6–20, 2 pro 21–30 a 1 pro 31–100. Zbývající tahy jsou limit, případně zvýšený o 5 z odměňované reklamy podle §12, minus počet tahů. Undo vrátí 1 tah, Restart vrátí plný limit a zahájí nový pokus. Pokud účinný tah vyčerpá limit a nevede k výhře, zobraz stav `Out of moves` / `Došly tahy`. Další tah v tomto stavu nelze provést. Pořadí vyhodnocení po tahu je výhra, zablokovaná trasa, došlé tahy.
 
 | Situace | Výsledek |
 |---|---|
@@ -119,6 +119,38 @@ Doplňková validace vyžaduje stejně dlouhé řádky, nejvýše 1 magnet na da
 4. Fáze končí po přijetí 100 kandidátů nebo po 50 000 pokusech. Kurátor z nich ručním průchodem vybere postupně 4, 12 a 12 desek, obrátí pozornost na pestrost tras a uloží konkrétní manifest. Pokud je vhodných kandidátů málo, doplní fázi ručně vytvořenými deskami se stejným rozměrem a validačními pravidly. Do hry se ukládá manifest, výběr kurátora ovlivní pouze jeho obsah. Závěrečná fáze navíc zachovává tři původní těžké desky prototypu. Dvě pocházejí z pokračování téhož losovacího proudu za hranicí 50 000 pokusů. Všechny tři splní věcné filtry závěrečné fáze i společnou deduplikaci.
 
 Validátor hledá stavový graf do šířky. Hrana je pouze účinná aktivace magnetu. Počítá nejkratší sledy akcí, včetně odlišných akcí vedoucích do stejného stavu. Cykly a Undo se do počtu neberou. Klient pro každou úroveň při sestavení dostane kompaktní tabulku zbývající vzdálenosti od výhry pro dosažitelné řešitelné stavy. Klíčem jsou sloty polarity, bedny a `A,B,C`, každý s 21 hodnotami. Slot bedny i krabice nese index pole od nuly zvýšený o 1, nebo 0 pro nepřítomnost. Polarita je bitová maska přepínacích magnetů v pořadí řešiče (bit 0 je první z nich), nastavený bit znamená odpuzování. Index stavu je `(((polarita · 21 + bedna + 1) · 21 + A + 1) · 21 + B + 1) · 21 + C + 1` zapsaný v soustavě o základu 36. Deska bez bedny a bez přepínacích magnetů má oba vyšší sloty nulové, takže její klíče jsou stejné jako před zavedením nových prvků. Výherních stavů může být víc, protože se mohou lišit polohou bedny nebo polaritou. Řešič z výherního stavu dál nehledá a počet nejkratších řešení sčítá přes všechny výherní stavy s nejmenším počtem tahů. Hra používá tabulku pro vyhodnocení zaseknutí a pro volbu prvního tahu, který zkracuje vzdálenost o 1.
+
+### Úrovně 41–100
+
+Úrovně 41–100 mají rezervu tahů 1 jako 31–40. Každá fáze má 12 desek. Výuková deska (kde je) stojí na začátku fáze, ostatní desky jsou seřazené podle neklesajícího minima.
+
+| Úrovně | Nové prvky | Krabice | Filtr minima | Vybraná minima | Nejkratší řešení | Seed |
+|---|---|---:|---:|---:|---:|---:|
+| 41 | Výuková, bedna | 1 | — | 4 | 1 | ruční |
+| 42–52 | Bedna | 2–3 | 14–22 | 15–22 | 1–256 | 410042 |
+| 53 | Výuková, přepínací magnet | 2 | — | 4 | 1 | ruční |
+| 54–64 | 1–2 přepínací magnety, případně bedna | 2–3 | 16–24 | 17–24 | 1–256 | 410054 |
+| 65 | Výuková, spínač a brána | 2 | — | 4 | 1 | ruční |
+| 66–76 | Spínač a brána, případně bedna | 2–3 | 16–24 | 17–24 | 1–256 | 410066 |
+| 77–88 | Právě dva typy, každá dvojice čtyřikrát | 2–3 | 18–26 | 20–26 | 1–256 | 410077 |
+| 89–100 | Bedna, 1–2 přepínací magnety, spínač a brána | 2–3 | 20–28 | 22–27 | 1–256 | 410089 |
+
+Medián minima je 19 pro úrovně 29–40, 23 pro 77–88 a 25,5 pro 89–100. Konkrétní desky, jejich pokusy a velikosti tabulek jsou v [PROTOTYPE](PROTOTYPE.md).
+
+Výukové desky jsou ručně navržené a mají jediné nejkratší řešení. Úroveň 41 (`["AX.", "..."]`, `E1A`, `S3`): první tah `E1A` přitáhne krabici i bednu, bedna zůstane na kraji u doku a nevypadne, takže ji hráč musí odsunout jižním magnetem. Úroveň 53 (`["A...", ".B.."]`, `N2A`, `N1B`, `E1T`): přepínací magnet nejdřív přitáhne A pod její dok, `N2A` doručí A a vytáhne B do horního řádku a přepínací magnet ji teď odpudí o pole pod dok B. Úroveň 65 (`["+AG", ".#B"]`, `N2A`, `E1B`, `N3`, `W1`): na začátku nic nestojí na spínači a deska nemá bednu. Hráč přesune A na spínač, B projde otevřenou branou a A potom odejde ze spínače ke svému doku. Když je brána trvale zavřená, deska nemá řešení.
+
+Generátor úrovní 41–100 používá stejný xorshift32 a Fisher–Yates jako fáze 13–40, pro každou fázi s vlastním seedem z tabulky. Deska je vždy 5 × 4. Jeden pokus losuje v tomto pořadí:
+
+1. počet krabic `2 + draw(2)`, počet magnetů `6 + draw(4)` a počet zdí `1 + draw(3)`,
+2. sadu nových prvků: ve fázi 77–88 dvojici `draw(3)` z pořadí bedna + přepínací magnet, bedna + brána, přepínací magnet + brána; ve fázích 54–64 a 66–76 přidá bednu, když `draw(2) = 1`; ostatní fáze mají pevnou sadu,
+3. s přepínacím magnetem jejich počet `1 + draw(2)`,
+4. zamíchání pozic magnetů a pak polí stejně jako ve fázích 13–40.
+
+Na zamíchaná pole umístí postupně krabice `A, B, C`, bednu `X`, spínač `+`, bránu `G` a zdi, pokud je sada obsahuje. Prvním magnetům přiřadí symboly krabic, dalším příponu `T` podle počtu přepínacích magnetů a zbylé jsou neutrální.
+
+Kandidát musí splnit filtry fází 13–40 (alespoň 2 účinné magnety na startu, minimum a počet nejkratších řešení v rozsahu tabulky, společný posun alespoň 2 krabic v prvním nejkratším řešení a vliv zdí). Navíc pro každý typ nového prvku zvlášť platí, že deska s odebraným prvkem má jiné minimum, nebo nemá řešení. Odebraná bedna je volné pole, přepínací magnet se stane obyčejným neutrálním magnetem na stejném místě a spínač i brána se stanou volnými poli. Deska se dvěma přepínacími magnety musí filtr splnit i pro každý z nich samostatně. Tabulka vzdáleností kandidáta má nejvýše 100 kB gzip jako zdrojový JSON i jako soubor, který z něj sestaví Vite (Vite převádí klíče platné jako identifikátory na pojmenované exporty, takže sestavený soubor je větší). Generátor proto tabulku sestaví stejně jako hra a větší kandidát se vyřadí. Velikost se měří jako gzip přes Node `zlib` na výchozí úrovni 6 (`gzipSync`), stejně jako v unit testech a v `tools/performance/measure.mjs`. Výpis `vite build` počítá gzip jinou kompresí a u desek 43, 47, 88 a 92 ukazuje přes 100 kB. Pro rozpočet platí měření přes `zlib`. Duplicity se vyřadí vůči úrovním 1–40, výukovým deskám a všem dříve přijatým kandidátům, se stejnou ekvivalencí při otočení, zrcadlení a přejmenování symbolů. Bedna, spínač, brána i přípona `T` jsou součástí klíče.
+
+Fáze končí po přijetí 100 kandidátů nebo po 200 000 pokusech. Kurátor z kandidátů vybral pro každé cílové minimum kandidáta s nejmenším počtem nejkratších řešení, při shodě dřívější pokus, a střídal sady prvků. Kurátorský výběr je uložený v `tools/solver/campaign.ts` a vypíše ho `node tools/solver/generate-campaign.ts --selection`. Unit test ověří, že každá vybraná deska je přesně deska vylosovaná v uvedeném pokusu své fáze.
 
 [Průchod prototypem a výstup řešiče](PROTOTYPE.md)
 
