@@ -10,11 +10,12 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 - Otázka 1 zapsána v LOG (bedna).
 - Otázka 5, první kolo: arbitr zvolil A (bedna + přepínací magnet, nejvýše 2 na desku, polarita se mění jen po účinném tahu, odpuzování pruh vyhodnocuje od protějšího okraje, nic nevypadne; fáze 41–60 bedna, 61–80 přepínací magnet, 81–100 kombinace). Do LOG zatím nezapsáno, protože běží druhé kolo.
 
+- Otázka 5 rozhodnuta (druhé kolo): bedna, přepínací magnet, spínač a brána. V LOG.
+- PLAN.md schválen arbitrem (druhé kolo). V LOG.
+
 ## Běží
-- Otázka 5, druhé kolo: arbitr (agent `ac993aebd3beb1fc8`) přehodnocuje A proti B (+ spínač a brána nebo jiný vlastní prvek), protože koordinátor zdůraznil, že Petr chce i vlastní nápady. Pokud odpověď nepřijde, spusť arbitra znovu s otázkou 5 (varianty A/B, viz LOG a tento soubor).
-- Poučení pro navazující běh: na odpověď subagenta nečekej textovou odpovědí, která končí tah (prostředí pak běh ukončí). Mezitím pracuj na plánu.
+- WP1 `engine`: worktree `.worktrees/engine`, větev `wp/engine`, zadání `.worktrees/engine/.handoff/TASK.md`, port 43301.
 
 ## Čeká
-- `docs/plan/PLAN.md` podle rozhodnutí 5 a 6 a jeho schválení arbitrem.
-- Navržené sekvenční balíčky (souběžně vždy jen 1 vývojář, balíčky na sobě závisí): WP1 pravidla, řešič, kódování stavu, uložení a dodání tabulek; WP2 generátor a manifest úrovní 41–100 včetně výukových desek, BRIEF §5, e2e průchod všech 100; WP3 vykreslení prvků, výuka, přístupnost, i18n, výběr 100 úrovní, schválení klíčové obrazovky.
-- Kontrola celku, PR do `main`, zelené CI, `docs/plan/REPORT.md`.
+- WP2 `campaign` (po WP1), WP3 `presentation` (po WP2), kontrola celku, PR, CI, REPORT.
+- Poučení: na subagenta nečekej koncem tahu, prostředí běh ukončí. Agent se volá synchronně a jeho zpráva přijde při dalším volání nástroje.
