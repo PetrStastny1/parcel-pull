@@ -44,7 +44,7 @@ export function starRating(count: number, maximum: number, label: string) {
   return rating
 }
 
-// The Lucide "lock" outline icon.
+// The Lucide "lock" outline icon, used under the ISC and MIT licenses in THIRD_PARTY_NOTICES.md.
 export function lockIcon() {
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   icon.setAttribute('class', 'lock-icon')
