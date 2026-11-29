@@ -47,7 +47,7 @@ Tabulky pro nápovědu a detekci zablokované cesty se stahují pro každou desk
 | 11 | Nápověda, Route blocked a Out of moves s novými prvky | e2e na deskách 46, 53 a 65, QA na 59, 66, 85, 92 a 100 | splněno |
 | 12 | Průchod všech 100 řešení, rozvržení při minimálních rozměrech | e2e „plays all hundred solutions“, rozšířený test kompaktního rozvržení, QA 48 kombinací | splněno |
 | 13 | BRIEF, API.md a `docs/design/` odpovídají chování | Reviewer, QA zčásti | splněno |
-| 14 | Zelené CI pull requestu | `gh pr checks` | CI_RESULT |
+| 14 | Zelené CI pull requestu | `gh pr checks 10` | splněno (zelené) |
 
 ## Kontroly
 
@@ -118,5 +118,5 @@ Všechna rozhodnutí z 29. 11. 2026 jsou v [docs/decisions/LOG.md](../decisions/
 
 ## Pull request a CI
 
-- PR: PR_NUMBER
-- CI: CI_RESULT
+- PR: #10 https://github.com/PetrStastny1/parcel-pull/pull/10 (`release/hundred-levels` → `main`, nemergnuto)
+- CI: workflow „Verify prototype“ (lint, typecheck, test, build, e2e na Ubuntu) je zelené pro push i pull_request: běhy 46315877170 a 46315882704 nad commitem aecb234. Po doplnění této zprávy proběhlo CI znovu, viz `gh pr checks 10`.

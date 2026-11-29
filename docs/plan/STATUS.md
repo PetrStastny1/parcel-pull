@@ -22,8 +22,10 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 - Kontrola celku hotová: reviewer, QA a vizuální kontrola bez blockerů a majorů. Opravný balíček `release-polish` (časový limit načtení, test rozpočtu, měření, dokumentace Retry) zkontrolován a mergnut.
 - `docs/plan/REPORT.md` napsaný. Číslo PR a výsledek CI se doplní.
 
+- PR #10 otevřený, CI zelené (aecb234). Hotovo, čeká na Petrovo schválení PR. Nemergovat.
+
 ## Běží
-- Push `release/hundred-levels`, PR do `main`, čekání na CI.
+- Nic.
 
 ## Čeká
 - Codex nedostupný (limit do 3. 12. 2026). Příkaz pro Petra je v REPORT.md.
