@@ -19,11 +19,11 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 
 - WP3 `presentation` zkontrolován (PM kontroly, reviewer 3 kola, vizuální kontrola 2 kola, arbitr schválil obrazovky ve 2. kole) a mergnut (759b4f5). Na release: lint, typecheck, 63 unit, build, 95 e2e prošly.
 
+- Kontrola celku hotová: reviewer, QA a vizuální kontrola bez blockerů a majorů. Opravný balíček `release-polish` (časový limit načtení, test rozpočtu, měření, dokumentace Retry) zkontrolován a mergnut.
+- `docs/plan/REPORT.md` napsaný. Číslo PR a výsledek CI se doplní.
+
 ## Běží
-- Kontrola celku na `release/hundred-levels`: reviewer `main...release/hundred-levels`, QA napříč toky, vizuální kontrola. `.handoff/TASK.md` v hlavním worktree je z kritérií celku.
+- Push `release/hundred-levels`, PR do `main`, čekání na CI.
 
 ## Čeká
-- Opravy z kontroly celku (větve `wp/release-<popis>`), PR do main, CI, REPORT.
-- Codex nedostupný (limit do 3. 12. 2026) – druhý názor čeká, příkaz pro Petra bude v REPORT.
-- Otevřené body: zaseknutý import tabulky bez časového limitu; opakování importu ověřené jen v Chromiu; výstup generátoru závisí na verzi Vite; test filtrů 42–100 volá kód generátoru; determinismus generátoru porovnává dva běhy; závěrečný souhrn ukazuje tahy poslední úrovně (starší chování); plné texty licence Lucide jen v repozitáři; ikona zámku na zakázaném tlačítku má sníženou průhlednost.
-- Poučení: na subagenta nečekej koncem tahu. Použij čekací smyčku.
+- Codex nedostupný (limit do 3. 12. 2026). Příkaz pro Petra je v REPORT.md.

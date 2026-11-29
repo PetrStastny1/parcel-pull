@@ -1,44 +1,122 @@
-# Předání plné verze Parcel Pull
+# Předání: 100 úrovní a nové překážky
 
-Kampaň má 40 desek. Prvních 12 je v původním pořadí a tři dřívější těžké desky mají nové pozice 40, 39 a 38. Hra zachovává jejich platné výsledky a rozehranou desku při převodu uloženého postupu. Hra má lokální režim i samostatná sestavení pro CrazyGames, CrazyGames Basic Launch a Poki.
+## K potvrzení Petrem
 
-Výhra, závěrečný souhrn, statistiky, výběr úrovní, nastavení a pauza mají křížek s plochou 44 × 44 px a tlačítko Menu. Escape a klepnutí mimo okno používají stejný bezpečný návrat jako křížek. Z Menu lze pokračovat na stejné rozehrané desce včetně historie Undo.
+Tyto výklady zadání rozhodl arbitr. Hra podle nich funguje, ale patří Petrovi (podrobně v [LOG](../decisions/LOG.md)):
 
-## Akceptační kritéria briefu
+1. **„Kostka-překážka, která mění polohu“** je pohyblivá bedna. Magnety ji táhnou stejně jako krabice, desku nikdy neopustí a na výhru nemá vliv. Nejde o zeď, která se pohybuje sama.
+2. **„Změna magnetického pólu, šipka doprava bude doleva“** je přepínací magnet. Po každém účinném tahu přepne přitahování na odpuzování a zpět a otočí šipku.
+3. **Spínač a brána** jsou náš vlastní nápad podle výzvy „použij vlastní představivost“. Brána je otevřená, jen když na spínači stojí krabice nebo bedna.
+4. **„Zvyš obtížnost“** se týká nových úrovní 41–100. Úrovně 1–40 zůstaly beze změny, aby hráči nepřišli o uložený postup.
 
-| Bod §15 | Ověření | Výsledek |
+Herní pole jsme záměrně nezvětšili, zůstává nejvýše 5 × 4. Větší pole by se na nejmenších podporovaných obrazovkách (320 × 480 a 568 × 320) nevešlo s dotykovými cíli 44 px. Šlo by to jen za cenu přestavby rozvržení nebo menších, hůř zasáhnutelných tlačítek.
+
+## Co je hotové
+
+Kampaň má 100 úrovní. Úrovně 1–40 se nezměnily. Nových 60 úrovní postupně zavádí tři nové prvky a ztěžuje se:
+
+| Úrovně | Obsah | Minimum tahů |
 |---|---|---|
-| 1. Pravidla, tahy, Undo a Restart | Unit testy pravidel, historie a skóre | Splněno |
-| 2. 40 desek a reprodukovatelnost | Ověření fází a filtrů, nezávislý BFS 69 193 řešitelných stavů. Dva nezávislé výstupy generátoru mají shodný SHA-256 `748a495e2bccea5a5c5e1f2401e139aa2c6cfd6c3515176e94f6a26fb139e86e`. | Splněno |
-| 3–4. Vstupy, rozměry, zablokování a uložení | Playwright s klávesnicí, myší, dotykem, dvěma minimálními velikostmi a obnovením úrovně 3 včetně Undo | Splněno |
-| 5. Reklamy a nápověda | Řízený Platform v Playwrightu, testy mapování SDK a samostatné spuštění sestavení CrazyGames, Basic Launch i Poki s náhradou pouze vzdáleného SDK | Splněno v řízeném prostředí |
-| 6. Stavy a výkon | Kampaň 40/40 a 120/120 hvězd, skrytá karta, nedostupný zápis a produkční měření | Splněno |
-| 7–9. Jazyk, nastavení a přístupné popisky | Samostatné relace EN/CZ a nepodporovaný jazyk, překlady včetně nápovědy, chyby reklamy, načítání a blokace | Splněno |
-| 10. Zavření dialogů a Menu | Pět nových scénářů a samostatná vizuální kontrola. Ověřen posuv, návrat fokusu, blokované úložiště a zavření výhry bez reklamy. | Splněno |
+| 41–52 | bedna (41 je výuková) | 4, pak 15–22 |
+| 53–64 | přepínací magnet, někdy i s bednou (53 je výuková) | 4, pak 17–24 |
+| 65–76 | spínač a brána, někdy i s bednou (65 je výuková) | 4, pak 17–24 |
+| 77–88 | dva nové prvky na desce, každá dvojice 4× | 20–26 |
+| 89–100 | všechny tři prvky na desce | 22–27 |
 
-## Kontroly celku
+Pro srovnání: úrovně 29–40 mají medián 19 tahů, úrovně 77–88 medián 23 a úrovně 89–100 medián 25,5. Rezerva tahů je u nových úrovní 1, takže limit je vždy minimum + 1. Každý nový prvek na každé generované desce je nutný. Bez něj by deska měla jiné minimum, nebo by nešla vyřešit.
 
-- Herní kód `4581713` vychází z `main` `d3d1b5a`. Prošly lint, typecheck, build a 28 jednotkových testů.
-- Všech 34 scénářů Playwright prošlo jedním souběžným spuštěním se šesti workery. V místním sandboxu má každý test vlastní jednoprocesové Chromium. Negativní kontrola potvrdila odmítnutí obsazeného portu. Opravený test aktivního času v nezávislém zatěžovacím běhu prošel 12×.
-- Produkční lokální build při 5 Mb/s, RTT 100 ms a 4× zpomalení CPU načetl 209814 B po gzip a první ovladatelný stav za 1058 ms. Během deseti tahů mělo 100/100 intervalů nejvýše 17 ms. Žádný dlouhý úkol přes 50 ms.
-- Nezávislý reviewer uzavřel rozdíly mezi specifikací a kódem. Nezávislé QA ověřilo přenos skutečného uložení vytvořeného ve starém statickém buildu, 34 paralelních scénářů a cílené scénáře na finálním kandidátovi. Bez otevřeného blockeru či majoru.
-- Vizuální kontrola ověřila lokalizované dialogy na desktopu, v tmavém režimu a při 320 × 480 a 568 × 320. Křížek a Menu zůstaly v obraze i při posuvu 40 položek.
+Na výukových deskách 41, 53 a 65 se nový prvek na 1,5 s zvýrazní. Zvýraznění neblokuje hraní a při omezeném pohybu je statické. Čtečka obrazovky v češtině i angličtině oznámí polohu bedny, spínače a brány, stav brány a polaritu přepínacího magnetu. Výběr úrovní se otevře rovnou na další nehrané úrovni a zamčené úrovně mají ikonu zámku.
 
-## Stav oblastí
+Tabulky pro nápovědu a detekci zablokované cesty se stahují pro každou desku zvlášť, až když ji hráč otevře. První stažení hry má 24 461 B gzip (limit je 500 kB) a hra je ovladatelná do 0,8 s.
 
-- Úrovně `96d701a`. Samostatné review a QA potvrdily kompletní kampaň, přemapování, filtry a vzdálenosti.
-- Adaptéry `66eb031`. Nezávislých 15 scénářů Chromia ověřilo výběr SDK, fallback, Basic Launch, měření, ztlumení a reklamní výsledky.
-- Herní tok `d86e967`. Nezávislé review a QA ověřily nápovědy, reklamy, události, migraci, aktivní čas, ztlumení a obnovu.
-- Dialogy `ba8ef8e`. Nové chování a akceptace §15.10 jsou v briefu. Výukové zvýraznění a dosvit doku byly ověřeny na prvním doručení.
+## Akceptační kritéria celku
 
-## Uložení a závislosti
+| # | Kritérium | Jak ověřeno | Výsledek |
+|---|---|---|---|
+| 1 | 100 desek, desky 1–40 a jejich tabulky shodné s `main` | Test otisku SHA-256 proti `main`. Nezávisle reviewer i QA bajt po bajtu. | splněno |
+| 2 | Rozložení 41–100, výukové desky | `tools/solver/campaign.test.ts`, QA scénář 2 | splněno |
+| 3 | Deterministický generátor, deduplikace, každý prvek nutný | Unit testy, plná reprodukce výběru (19 min), QA vlastním generátorem a řešičem | splněno |
+| 3a | Rostoucí obtížnost | Unit test (pořadí a mediány 19 / 23 / 25,5) | splněno |
+| 4 | 100 desek projde řešičem, rezerva 1 | Unit testy, QA vlastním řešičem | splněno |
+| 5 | Pravidla nových prvků včetně okrajových případů a Undo | `src/game/logic/game.test.ts`, `src/game/run.test.ts`, řešič proti nezávislému výčtu tahů | splněno |
+| 6 | Tabulky po deskách, načítání a chyba, rozpočet, měření | `e2e/table-loading.spec.ts`, `tools/performance/budget.test.ts` (v `npm test`), `measure.mjs` 1, 12 a 92 na produkčním buildu | splněno, viz známá omezení |
+| 7 | Staré uložení, odemčení 41, obnovení s bednou a polaritou | Unit testy uložení, e2e, QA scénáře 14–17 | splněno |
+| 8 | Odlišení prvků tvarem a vzorem, čtečka, schválená klíčová obrazovka | Arbitr schválil ve 2. kole, vizuální kontrola, e2e | splněno |
+| 9 | Výukové zvýraznění 41, 53 a 65 | e2e s řízenými hodinami, QA scénář 19 | splněno |
+| 10 | Výběr 1–100, úvodní obrazovka 100/300, souhrn po 100 | e2e, QA scénáře 20–22, vizuální kontrola | splněno |
+| 11 | Nápověda, Route blocked a Out of moves s novými prvky | e2e na deskách 46, 53 a 65, QA na 59, 66, 85, 92 a 100 | splněno |
+| 12 | Průchod všech 100 řešení, rozvržení při minimálních rozměrech | e2e „plays all hundred solutions“, rozšířený test kompaktního rozvržení, QA 48 kombinací | splněno |
+| 13 | BRIEF, API.md a `docs/design/` odpovídají chování | Reviewer, QA zčásti | splněno |
+| 14 | Zelené CI pull requestu | `gh pr checks` | CI_RESULT |
 
-Hra ukládá pokrok do prohlížeče. Převod vychází z identity desky, zachová platné výsledky a jednu rozehranou desku. Zásobu nápověd inicializuje jednou z existujících výher. Nové závislosti nepřibyly.
+## Kontroly
 
-## Neověřené body
+- **Lokálně** na `release/hundred-levels`: lint, typecheck, 64 unit testů, build a 99 e2e testů prošly.
+- **Měření** (`tools/performance/measure.mjs`, produkční build, 5 Mb/s, RTT 100 ms, CPU 4×):
+  - úroveň 1: ovladatelná za 820 ms, 2 tahy, 20/20 snímků do 17 ms,
+  - desky 12 a 92: 10 tahů, 100/100 snímků do 17 ms, žádný dlouhý úkol při tahu,
+  - největší tabulka: 95 243 B gzip.
+- **Reviewer:**
+  - Každý balíček prošel nezávislým review.
+  - Nálezy major opravené: chybějící test filtrů pro desky 42–100, splývající fokus ve výběru úrovní (2 kola), nevýrazný fokus na označené úrovni, Retry při visícím požadavku (rozhodnuto dokumentací).
+  - Review celku nenašlo žádný blocker ani major.
+- **QA celku:** 27 scénářů, žádný blocker ani major. Kromě vlastního řešiče a generátoru ověřilo i převod starých uložení a ztížená prostředí. Tři drobné nálezy jsou opravené: tykání, automatický test rozpočtu a časový limit načtení.
+- **Vizuální kontrola:**
+  - Vizuální kontroloři prošli 384 snímků (en a cs, světlý a tmavý režim, tři rozměry).
+  - Opravené nálezy: kontrast kruhu přepínacího magnetu, výuka vs. fokus, otevření výběru úrovní na další úrovni, zalomení hvězd, ikona zámku.
+  - Schválené obrazovky jsou v [docs/design/approved](../design/approved/), co z nich platí, popisuje [README](../design/README.md).
+- **Druhý názor (Codex): čeká.** Při prvním spuštění byl diff s tabulkami příliš velký. Druhé spuštění, bez tabulek, skončilo na vyčerpaném limitu účtu Codex (do 3. 12. 2026). Příkaz pro Petra:
 
-Živá reklama a portálové přijetí čekají na soukromé CrazyGames Preview a Poki Inspector. Prohlížečové ověření proběhlo v desktopovém Chromiu včetně emulovaného mobilu. Druhý názor Claude Code se nepodařilo spustit, protože v prostředí chybí příkaz `claude`. Přesný příkaz pro opakování je `~/.agents/skills/handoff/scripts/claude-review.sh d3d1b5a`.
+```bash
+cd /Users/petrstastny/Documents/Projekty/hry/parcel-pull && git checkout release/hundred-levels && git diff main...HEAD -- . ':(exclude)src/levels/distances/*' ':(exclude)src/levels/distances.json' | codex exec --sandbox read-only "Jsi nezávislý reviewer. Zadání a akceptační kritéria jsou v docs/plan/PLAN.md. Na vstupu je diff git diff main...HEAD bez generovaných tabulek. Nic neměň. Zaměř se na správnost pravidel a řešiče, dopad na uložená data hráčů (v1, v2) a nesplněná kritéria. Výstup česky, nálezy ve tvaru [blocker|major|minor] soubor:řádek – co, proč, jak opravit."
+```
+
+## Uložená data
+
+Formát uložení zůstává ve verzi 2. Nová pole pro bednu a polaritu jsou nepovinná. Uložení verze 1 a 2 se načtou beze ztráty, včetně rozehrané desky. Ověřily to testy i QA na skutečném uložení z `main`. Hráč, který má vyhrané úrovně 1–40, má po aktualizaci odemčenou úroveň 41. Databáze ani migrace se projektu netýkají.
+
+## Nové závislosti
+
+Žádné. Ikona zámku je převzatá z Lucide (ISC, odvozená z Feather, MIT). Copyright je v buildu, plné texty licencí jsou v `THIRD_PARTY_NOTICES.md`.
+
+## Co ověřené není
+
+- **Firefox:** Playwright ho tu nemá nainstalovaný. Hra je ověřená v Chromiu, načítání tabulek navíc i ve WebKitu.
+- **Druhý názor Codexu:** čeká, viz výše.
+- **Živé portály** (CrazyGames, Poki) a limity balíku buildu na nich (velikost, 100 souborů tabulek navíc): je potřeba ověřit před zveřejněním.
+- **Node 26 z `.nvmrc`:** lokálně proběhly testy na Node 22 a 24. CI běží na verzi z `.nvmrc`.
+
+## Známá omezení
+
+- **Retry při zaseknutém požadavku v Chromiu:** když požadavek na tabulku visí, hra po 10 s ukáže chybu s `Retry` a `Levels`. Pokud původní požadavek dál visí, Retry v Chromiu čeká na tentýž požadavek a nový nepošle. Deska se načte, pokud požadavek doběhne během tohoto pokusu. Když prohlížeč visící požadavek ukončí, další Retry pošle nový požadavek. Do té doby pomůže obnovení stránky. Po skutečném selhání (výpadek, chyba serveru) Retry funguje. Pozdější řešení je načítat tabulky přes `fetch` s možností zrušení.
+- **Dlouhý úkol při prvním kliknutí:** první kliknutí na Hrát nebo na úroveň v čerstvém prohlížeči se 4× zpomaleným CPU vytvoří jeden dlouhý úkol (127–185 ms). Příčinou je vytvoření `AudioContext` při odemčení zvuku. To dělá hra už na `main`, nejde o tabulky ani o vykreslení. Při tazích dlouhé úkoly nevznikají.
+- **Velikost tabulek ve výpisu buildu:** `vite build` ukazuje u desek 43, 47, 88 a 92 gzip přes 100 kB. Rozpočet se měří přes `zlib` na úrovni 6 (do 95 243 B), viz LOG.
+- **Závislost generátoru na Vite:** generátor kontroluje velikost tabulky i po sestavení přes Vite. Jiná verze Vite může při přegenerování změnit, které kandidáty přijme. Uložený manifest se tím nemění.
+
+## Otevřené body mimo rozsah
+
+- Závěrečný souhrn ukazuje počet tahů poslední úrovně (starší chování, BRIEF §10 ho nepožaduje).
+- Úvodní obrazovka po načtení zobrazí kruh fokusu na `Continue` i bez klávesnice. Chrome ho pak přenáší do dalších dialogů (starší chování).
+- Výběr úrovní na šířku (568 × 320) má 4 sloupce, takže 100 úrovní znamená 25 řad posouvání. Šlo by zvážit 6 sloupců.
+- Krabice stojící na spínači zakryje jeho kroužek. Stav je vidět na bráně a arbitr to přijal.
+- Test filtrů generátoru pro desky 42–100 volá kód generátoru, nezávislá kontrola existuje jen pro desky 13–40. Test determinismu porovnává dva běhy bez pevných očekávaných hodnot.
 
 ## Rozhodnutí bez Petra
 
-Zachování identity přesunutých desek, souvislé odemykání, výjimečná obnova jednoho přemapovaného pokusu, portálové ztlumení, procenta skutečně dokončených úrovní a bezpečné zavírání dialogů jsou popsány v záznamu rozhodnutí. Plná herní verze má samostatná portálová sestavení a výchozí lokální variantu. Schválení před zveřejněním se týká cílových portálů a konečné revize. [Záznam rozhodnutí](../decisions/LOG.md) · [Portálová sestavení](PORTALS.md)
+Všechna rozhodnutí z 29. 11. 2026 jsou v [docs/decisions/LOG.md](../decisions/LOG.md). Kromě bodů k potvrzení nahoře jde hlavně o tato:
+
+- zvětšení pole ne,
+- výukové desky s neverbálním zvýrazněním,
+- tabulky po deskách načítané dynamickým importem,
+- schválení plánu,
+- přesun měření desky 92 do WP3,
+- metoda měření gzip,
+- dvě kola schválení klíčových obrazovek,
+- označení další úrovně a licence ikony,
+- přeformulování kritéria měření,
+- Retry při visícím požadavku.
+
+## Pull request a CI
+
+- PR: PR_NUMBER
+- CI: CI_RESULT
