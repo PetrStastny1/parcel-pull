@@ -86,10 +86,10 @@ export function layoutKey({ grid, docks }: Layout) {
     Array<string>(width + 2).fill('.'),
   ]
   // Keeping the docks in the outer ring applies the same transform to them and the board.
-  // Grid glyphs X, + and G stay as they are; docks become a lowercase parcel, t for a toggle or m.
+  // Grid glyphs X, + and G keep their place; a dock becomes its lowercase parcel, t for a toggle or m.
   for (const dock of docks) {
     const index = Number(dock[1])
-    const glyph = dock[2] === 'T' ? 't' : dock[2]?.toLowerCase() ?? 'm'
+    const glyph = dock[2]?.toLowerCase() ?? 'm'
     switch (dock[0]) {
       case 'N': ring[0][index] = glyph; break
       case 'E': ring[index][width + 1] = glyph; break
