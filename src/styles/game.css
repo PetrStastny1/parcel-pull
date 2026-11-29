@@ -328,13 +328,13 @@ button:focus-visible, select:focus-visible {
   gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
+.game-dialog > h1:last-child { margin-bottom: 0; }
 .dialog-header h1 { margin: 0; align-self: center; }
 .dialog-close { flex: none; padding: 0; font-size: var(--text-title-2); }
 .dialog-details { display: grid; gap: var(--space-3); }
 .game-dialog[data-dismissible] .dialog-details { min-height: 0; overflow: auto; }
 .game-dialog[data-dismissible] .dialog-actions { flex: none; }
 
-.dialog-details:empty { display: none; }
 .dialog-details p { margin: 0; color: var(--label-secondary); }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .game-dialog:is([data-screen='hint'], [data-screen='outOfMoves']) .dialog-actions {
@@ -357,7 +357,7 @@ button:focus-visible, select:focus-visible {
   border-block: .23em solid transparent;
   border-inline-start: .37em solid currentColor;
 }
-.dialog-details:not(:empty) + .dialog-actions { margin-top: var(--space-4); }
+.dialog-details + .dialog-actions { margin-top: var(--space-4); }
 .setting-row {
   min-height: var(--hit-target);
   padding-block: var(--space-1);
@@ -400,7 +400,7 @@ button:focus-visible, select:focus-visible {
 .empty-stars { color: var(--star-empty); }
 @media (max-height: 380px) {
   .game-dialog { padding: var(--space-4); }
-  .game-dialog[data-screen='outOfMoves'] .dialog-details:not(:empty) + .dialog-actions { margin-top: var(--space-3); }
+  .game-dialog[data-screen='outOfMoves'] .dialog-details + .dialog-actions { margin-top: var(--space-3); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

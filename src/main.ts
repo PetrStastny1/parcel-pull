@@ -1,6 +1,6 @@
 import { GameAudio } from './game/audio.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
-import type { DistanceTable, Magnet, State } from './game/logic/game.ts'
+import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
 import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
@@ -558,6 +558,8 @@ function renderDialog(focus = true) {
 
   if (dismissible) add('menu', openMenu)
 
+  // An empty container would keep the heading's bottom margin and pad the card below its last line.
+  for (const container of [details, buttons]) if (!container.hasChildNodes()) container.remove()
   if (!dialog.open) dialog.showModal()
   const upcoming = dialog.querySelector<HTMLElement>('.upcoming-level')
   if (focus && upcoming) {
@@ -631,6 +633,18 @@ function pause(fromVisibility = false) {
   renderDialog()
 }
 
+// A stalled request would otherwise leave the input-blocking loading dialog open with no way out.
+const tableTimeoutMs = 10_000
+
+function loadTable(entered: Level) {
+  let timer: number | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error(`Level ${entered.id} table timed out`)), tableTimeoutMs)
+  })
+  // Once the race settles, a late table from this attempt resolves into nothing and cannot activate the board.
+  return Promise.race([loadDistances(entered), timeout]).finally(() => window.clearTimeout(timer))
+}
+
 async function enter(id: number, reset = false) {
   if (updatingRun) return
   updatingRun = true
@@ -645,7 +659,7 @@ async function enter(id: number, reset = false) {
   }, 200)
   let table: DistanceTable
   try {
-    table = await loadDistances(entered)
+    table = await loadTable(entered)
   } catch (error) {
     window.clearTimeout(slowLoad)
     failedEntry = { id, reset }
