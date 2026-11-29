@@ -15,11 +15,12 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 
 - WP1 `engine` zkontrolován (PM kontroly, reviewer bez blocker/major) a mergnut do release (c499ac4). Codex nedostupný (limit do 3. 12. 2026) – druhý názor čeká.
 
+- WP2 `campaign` zkontrolován (PM kontroly, reviewer 2 kola: major opraven, blocker měření desky 92 přesunut do WP3 podle LOG) a mergnut (a524131).
+
 ## Běží
-- WP2 `campaign`: `.worktrees/campaign`, větev `wp/campaign`, port 43302. Vývojář dokončuje úpravy testů WP1 svázaných se 40 deskami. Měření desky 92 je přesunuté do WP3.
+- WP3 `presentation`: `.worktrees/presentation`, větev `wp/presentation`, port 43303, zadání `.worktrees/presentation/.handoff/TASK.md`.
 
 ## Čeká
-- WP3 `presentation`: zadání připravené v scratchpadu (wp3-TASK.md), vytvoří se po merge WP2.
-- Kontrola celku, PR, CI, REPORT.
-- Otevřené body: zaseknutý import tabulky bez časového limitu (minor reviewera WP1), opakování importu ověřené jen v Chromiu, generátor závisí na verzi Vite (velikost buildu tabulek).
-- Poučení: na subagenta nečekej koncem tahu. Použij Monitor.
+- Schválení klíčových obrazovek arbitrem (screenshoty z WP3), kontrola celku, PR, CI, REPORT.
+- Otevřené body: zaseknutý import tabulky bez časového limitu; opakování importu ověřené jen v Chromiu; výstup generátoru závisí na verzi Vite; test filtrů 42–100 volá kód generátoru (nezávislá kontrola jen pro 13–40); determinismus generátoru porovnává dva běhy bez očekávaných hodnot; Codex nedostupný do 3. 12. 2026.
+- Poučení: na subagenta nečekej koncem tahu. Použij Monitor nebo čekací smyčku.
