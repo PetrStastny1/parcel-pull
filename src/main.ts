@@ -1,8 +1,8 @@
 import { GameAudio } from './game/audio.ts'
-import { parcels, positionKey, pull, stars } from './game/logic/game.ts'
-import type { DistanceTable, Magnet, Positions } from './game/logic/game.ts'
+import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
+import type { DistanceTable, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
-import type { Copy, TutorialLane } from './game/render/board.ts'
+import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
 import type { SavedRun } from './game/run.ts'
 import { applyProgressChange, canWriteProgress, readProgress, unlockedLevel, writePreference, writeProgress } from './game/storage.ts'
@@ -12,7 +12,7 @@ import type { MessageKey } from './i18n/index.ts'
 import { legacyLevelIds, levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
-import { actionButton, dialogContent, labeledControl, languageSelect, starRating } from './ui/dialog.ts'
+import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
 import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
@@ -70,6 +70,8 @@ let hintMagnet: Magnet | undefined
 let hintRemaining = 0
 let hintSince: number | undefined
 let hintTimer: number | undefined
+// Focus moved by the game shows its ring only after keyboard input, so a click does not outshine the board.
+let keyboardInput = false
 
 const game = document.createElement('section')
 game.className = 'game'
@@ -334,7 +336,7 @@ function updateCopy() {
   hintButton.textContent = copy('hint')
 }
 
-function refreshBoard(previous?: Positions, magnet?: Magnet, duration?: number, announcement = '') {
+function refreshBoard(previous?: State, magnet?: Magnet, duration?: number, announcement = '') {
   const count = parcels.filter((parcel) => run.positions[parcel] >= 0).length
   const left = movesLeft(level, run)
   moves.textContent = copy('moves', { count: run.history.length })
@@ -356,8 +358,8 @@ function cancelTutorial() {
 
 function tutorial(initial: boolean) {
   cancelTutorial()
-  const show = (ids: string[], lane: TutorialLane, duration: number, match = false) => {
-    board.tutorial(ids, lane, match)
+  const show = (ids: string[], lane: TutorialLane, duration: number, match = false, features: TutorialFeature[] = []) => {
+    board.tutorial(ids, lane, match, features)
     if (duration) tutorialClear = window.setTimeout(() => board.tutorial([], 'none'), duration)
   }
   const short = reducedMotion.matches ? 120 : 0
@@ -370,6 +372,12 @@ function tutorial(initial: boolean) {
     }
   }
   if (level.id === 3 && run.history.length === 0 && initial) show(['N3A', 'E3B'], 'none', short || 600, true)
+  if (run.history.length === 0 && initial) {
+    const introduction = short || 1500
+    if (level.id === 41) show([], 'none', introduction, false, ['crate'])
+    if (level.id === 53) show([], 'none', introduction, false, ['toggle'])
+    if (level.id === 65) show([], 'none', introduction, false, ['switch', 'gate'])
+  }
 }
 
 function renderTitle(focus: boolean) {
@@ -479,15 +487,20 @@ function renderDialog(focus = true) {
     const grid = document.createElement('div')
     grid.className = 'level-grid'
     const unlocked = unlockedLevel(progress, maximum)
+    const upcoming = levels.find((candidate) => candidate.id <= unlocked && !progress.results[candidate.id])
     for (const candidate of levels) {
       const earned = progress.results[candidate.id]?.stars ?? 0
       const button = actionButton(String(candidate.id), () => enter(candidate.id))
       button.disabled = candidate.id > unlocked && !progress.results[candidate.id]
       button.dataset.level = String(candidate.id)
       button.setAttribute('aria-label', copy(button.disabled ? 'lockedLevel' : 'levelEntry', { count: candidate.id, stars: earned }))
-      const score = starRating(earned, 3, copy('stars', { count: earned }))
+      const score = button.disabled ? lockIcon() : starRating(earned, 3, copy('stars', { count: earned }))
       score.setAttribute('aria-hidden', 'true')
       button.append(score)
+      if (candidate === upcoming) {
+        button.classList.add('upcoming-level')
+        button.setAttribute('aria-current', 'step')
+      }
       grid.append(button)
     }
     details.append(grid)
@@ -546,7 +559,12 @@ function renderDialog(focus = true) {
   if (dismissible) add('menu', openMenu)
 
   if (!dialog.open) dialog.showModal()
-  if (focus) {
+  const upcoming = dialog.querySelector<HTMLElement>('.upcoming-level')
+  if (focus && upcoming) {
+    // A long picker opens on the level to play next rather than on level 1.
+    upcoming.scrollIntoView({ block: 'center' })
+    upcoming.focus({ preventScroll: true, focusVisible: keyboardInput })
+  } else if (focus) {
     const action = dialog.querySelector<HTMLElement>('.primary') ??
       dialog.querySelector<HTMLElement>('.level-grid button:enabled, .dialog-actions button')
     const target = action ?? dialog.querySelector('h1')
@@ -597,9 +615,9 @@ function resume() {
   tutorial(true)
   startGameplay()
   if (dialogReturnFocus?.isConnected && !dialogReturnFocus.matches(':disabled')) {
-    dialogReturnFocus.focus()
+    dialogReturnFocus.focus({ focusVisible: keyboardInput })
   } else {
-    board.focus()
+    board.focus(keyboardInput)
   }
 }
 
@@ -670,7 +688,7 @@ async function enter(id: number, reset = false) {
   if (screen === 'game') {
     tutorial(true)
     startGameplay()
-    board.focus()
+    board.focus(keyboardInput)
   }
 }
 
@@ -762,8 +780,13 @@ async function activate(magnet: Magnet) {
     board.pulse(magnet, false, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play(delivered ? 'delivery' : 'move')
   }
-  const announcement = [moved ? copy('moved', { count: moved }) : '', delivered ? copy('delivered', { count: delivered }) : '']
-    .filter(Boolean).join(' ')
+  const gateOpen = isGateOpen(level, positions)
+  const announcement = [
+    moved ? copy('moved', { count: moved }) : '',
+    delivered ? copy('delivered', { count: delivered }) : '',
+    positions.crate !== previous.crate ? copy('crateMoved') : '',
+    gateOpen === isGateOpen(level, previous) ? '' : copy(gateOpen ? 'gateOpened' : 'gateClosed'),
+  ].filter(Boolean).join(' ')
   refreshBoard(previous, magnet, animate ? movementTime : 0, announcement)
   if (animate) lock(movementTime)
   else finishAnimation(false)
@@ -862,6 +885,9 @@ game.addEventListener('keydown', (event) => {
     if (key === 'r') restart()
   }
 })
+
+document.addEventListener('keydown', () => { keyboardInput = true }, true)
+document.addEventListener('pointerdown', () => { keyboardInput = false }, true)
 
 document.addEventListener('visibilitychange', () => {
   updateAudio()

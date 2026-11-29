@@ -75,13 +75,14 @@ try {
     const longTasks = []
     const observer = new PerformanceObserver((list) => longTasks.push(...list.getEntries().map(({ duration }) => duration)))
     observer.observe({ entryTypes: ['longtask'] })
-    const parcels = [...document.querySelectorAll('.parcel')]
+    // A move may shift only the crate, so its animation completes a move just like a parcel's.
+    const pieces = [...document.querySelectorAll('.parcel, .crate')]
     for (const magnet of magnets) {
       await new Promise((finish, reject) => requestAnimationFrame((start) => {
         document.querySelector(`button[data-magnet="${magnet}"]`).click()
         let previous
         function frame(now) {
-          const moving = parcels.some((parcel) => parcel.getAnimations().some(
+          const moving = pieces.some((piece) => piece.getAnimations().some(
             (animation) => animation.effect?.getTiming().duration === 160 && animation.playState === 'running',
           ))
           if (previous !== undefined) intervals.push(now - previous)
