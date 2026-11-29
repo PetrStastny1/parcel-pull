@@ -96,6 +96,48 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(page.locator('.moves')).toHaveText(copy.moves.replace('{count}', '1'))
     })
 
+    test('times out again on Retry while the table still stalls and loads the board once it arrives', async ({ page }) => {
+      await prepare(page)
+      await page.clock.install()
+      let release: () => void = () => {}
+      const held = new Promise<void>((resolve) => { release = resolve })
+      await page.route(levelOneTable, async (route: Route) => {
+        await held
+        await route.continue()
+      })
+      await page.goto('/')
+      await page.getByRole('button', { name: copy.levels, exact: true }).click()
+      await page.locator('[data-level="1"]').click()
+
+      const loading = page.getByRole('dialog', { name: copy.levelLoading })
+      const failure = page.getByRole('dialog', { name: copy.levelLoadFailed })
+      await expect(loading).toBeVisible()
+      await page.clock.fastForward(10_000)
+      await expect(failure).toBeVisible()
+
+      await failure.getByRole('button', { name: copy.retry, exact: true }).click()
+      await expect(loading).toBeVisible()
+      await page.clock.fastForward(10_000)
+      await expect(failure).toBeVisible()
+      await expect(failure.getByRole('alert')).toHaveText(copy.levelLoadFailedDetail)
+      expect(await stored(page)).toEqual(saved)
+      expect(await signals(page)).toEqual([])
+
+      await failure.getByRole('button', { name: copy.levels, exact: true }).click()
+      await expect(page.getByRole('dialog', { name: copy.levels })).toBeVisible()
+      await page.getByRole('button', { name: copy.back, exact: true }).click()
+      await expect(failure).toBeVisible()
+
+      release()
+      await failure.getByRole('button', { name: copy.retry, exact: true }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await expect(page.getByText(copy.level.replace('{count}', '1'), { exact: true })).toBeVisible()
+      await expect.poll(() => signals(page)).toEqual(['gameplayStart'])
+      expect((await stored(page)).run).toEqual({
+        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false, bonus: false, bonusRequested: false,
+      })
+    })
+
     test('gives up on a stalled table after 10 s, ignores its late result and loads the board on Retry', async ({ page }) => {
       await prepare(page)
       await page.clock.install()
