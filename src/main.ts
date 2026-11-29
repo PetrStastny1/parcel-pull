@@ -12,7 +12,7 @@ import type { MessageKey } from './i18n/index.ts'
 import { legacyLevelIds, levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
-import { actionButton, dialogContent, labeledControl, languageSelect, starRating } from './ui/dialog.ts'
+import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
 import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
@@ -70,6 +70,8 @@ let hintMagnet: Magnet | undefined
 let hintRemaining = 0
 let hintSince: number | undefined
 let hintTimer: number | undefined
+// Focus moved by the game shows its ring only after keyboard input, so a click does not outshine the board.
+let keyboardInput = false
 
 const game = document.createElement('section')
 game.className = 'game'
@@ -373,9 +375,7 @@ function tutorial(initial: boolean) {
   if (run.history.length === 0 && initial) {
     const introduction = short || 1500
     if (level.id === 41) show([], 'none', introduction, false, ['crate'])
-    if (level.id === 53) {
-      show(level.magnets.filter((magnet) => magnet.toggle !== undefined).map((magnet) => magnet.id), 'none', introduction)
-    }
+    if (level.id === 53) show([], 'none', introduction, false, ['toggle'])
     if (level.id === 65) show([], 'none', introduction, false, ['switch', 'gate'])
   }
 }
@@ -487,15 +487,20 @@ function renderDialog(focus = true) {
     const grid = document.createElement('div')
     grid.className = 'level-grid'
     const unlocked = unlockedLevel(progress, maximum)
+    const upcoming = levels.find((candidate) => candidate.id <= unlocked && !progress.results[candidate.id])
     for (const candidate of levels) {
       const earned = progress.results[candidate.id]?.stars ?? 0
       const button = actionButton(String(candidate.id), () => enter(candidate.id))
       button.disabled = candidate.id > unlocked && !progress.results[candidate.id]
       button.dataset.level = String(candidate.id)
       button.setAttribute('aria-label', copy(button.disabled ? 'lockedLevel' : 'levelEntry', { count: candidate.id, stars: earned }))
-      const score = starRating(earned, 3, copy('stars', { count: earned }))
+      const score = button.disabled ? lockIcon() : starRating(earned, 3, copy('stars', { count: earned }))
       score.setAttribute('aria-hidden', 'true')
       button.append(score)
+      if (candidate === upcoming) {
+        button.classList.add('upcoming-level')
+        button.setAttribute('aria-current', 'step')
+      }
       grid.append(button)
     }
     details.append(grid)
@@ -554,7 +559,12 @@ function renderDialog(focus = true) {
   if (dismissible) add('menu', openMenu)
 
   if (!dialog.open) dialog.showModal()
-  if (focus) {
+  const upcoming = dialog.querySelector<HTMLElement>('.upcoming-level')
+  if (focus && upcoming) {
+    // A long picker opens on the level to play next rather than on level 1.
+    upcoming.scrollIntoView({ block: 'center' })
+    upcoming.focus({ preventScroll: true, focusVisible: keyboardInput })
+  } else if (focus) {
     const action = dialog.querySelector<HTMLElement>('.primary') ??
       dialog.querySelector<HTMLElement>('.level-grid button:enabled, .dialog-actions button')
     const target = action ?? dialog.querySelector('h1')
@@ -605,9 +615,9 @@ function resume() {
   tutorial(true)
   startGameplay()
   if (dialogReturnFocus?.isConnected && !dialogReturnFocus.matches(':disabled')) {
-    dialogReturnFocus.focus()
+    dialogReturnFocus.focus({ focusVisible: keyboardInput })
   } else {
-    board.focus()
+    board.focus(keyboardInput)
   }
 }
 
@@ -678,7 +688,7 @@ async function enter(id: number, reset = false) {
   if (screen === 'game') {
     tutorial(true)
     startGameplay()
-    board.focus()
+    board.focus(keyboardInput)
   }
 }
 
@@ -875,6 +885,9 @@ game.addEventListener('keydown', (event) => {
     if (key === 'r') restart()
   }
 })
+
+document.addEventListener('keydown', () => { keyboardInput = true }, true)
+document.addEventListener('pointerdown', () => { keyboardInput = false }, true)
 
 document.addEventListener('visibilitychange', () => {
   updateAudio()

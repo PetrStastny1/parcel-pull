@@ -83,6 +83,30 @@ test.describe('saved progress', () => {
   })
 })
 
+for (const { locale, copy } of locales) {
+  test.describe(`${locale} three-digit star total at 320×480`, () => {
+    test.use({ locale, viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' })
+
+    test('keeps each progress value on one line inside its tile', async ({ page }) => {
+      const results = Object.fromEntries(Array.from({ length: 36 }, (_, index) => [index + 1, { moves: 99, stars: index ? 3 : 2 }]))
+      await page.addInitScript((saved) => localStorage.setItem('parcel-pull.progress', JSON.stringify(saved)),
+        { version: 2, sound: true, hints: 0, results })
+      await page.goto('/')
+      await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 107 / 300')
+      for (const label of [copy.completedLevels, copy.earnedStars]) {
+        const value = progressValue(page, label)
+        expect(await value.evaluate((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          const tile = element.parentElement!
+          return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+            fits: tile.scrollWidth <= tile.clientWidth }
+        })).toEqual({ lines: 1, fits: true })
+      }
+    })
+  })
+}
+
 test.describe('title navigation', () => {
   test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 

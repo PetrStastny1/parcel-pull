@@ -44,6 +44,15 @@ export function starRating(count: number, maximum: number, label: string) {
   return rating
 }
 
+// The Lucide "lock" outline icon.
+export function lockIcon() {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  icon.setAttribute('class', 'lock-icon')
+  icon.setAttribute('viewBox', '0 0 24 24')
+  icon.innerHTML = '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+  return icon
+}
+
 export function dialogContent(
   dialog: HTMLDialogElement,
   copy: Copy,

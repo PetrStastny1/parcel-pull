@@ -4,7 +4,7 @@ import type { MessageKey } from '../../i18n/index.ts'
 
 export type Copy = (key: MessageKey, values?: Record<string, string | number>) => string
 export type TutorialLane = 'none' | 'full' | 'dock-edge'
-export type TutorialFeature = 'crate' | 'switch' | 'gate'
+export type TutorialFeature = 'crate' | 'toggle' | 'switch' | 'gate'
 const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
@@ -235,6 +235,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     for (const [magnet, button] of magnets) {
       const highlighted = ids.includes(magnet.id)
       button.classList.toggle('tutorial-magnet', highlighted && lane !== 'dock-edge')
+      button.classList.toggle('tutorial-feature', magnet.toggle !== undefined && features.includes('toggle'))
       if (!highlighted) continue
       if (lane === 'full') {
         for (const index of magnet.lane) cells[index].classList.add('tutorial-cell')
@@ -260,5 +261,5 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     return hintButton?.getAttribute('aria-label')
   }
 
-  return { element, describe, show, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: () => magnets.values().next().value?.focus() }
+  return { element, describe, show, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
 }

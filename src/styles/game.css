@@ -165,8 +165,8 @@ button:focus-visible, select:focus-visible {
 .parcel .parcel-symbol[data-parcel='C'] { width: calc(var(--cell) * .29); }
 /* The toggle magnet is round; pushing turns its arrow inwards and dashes its ring. */
 .toggle, .toggle::before { border-radius: var(--radius-full); }
-.toggle::before { border-width: 2px; }
-.toggle[data-polarity='push']::before { border-style: dashed; border-color: var(--label-secondary); }
+.toggle::before { border: 2px solid var(--label-secondary); }
+.toggle[data-polarity='push']::before { border-style: dashed; }
 /* The crate is a square, unmarked box with a braced frame, unlike the rounded parcels and the striped walls. */
 .crate {
   width: calc(var(--cell) - 12px);
@@ -183,9 +183,24 @@ button:focus-visible, select:focus-visible {
 }
 .hint-magnet::before { outline: 3px solid var(--star); outline-offset: 1px; }
 .tutorial-cell { background-color: var(--accent-tint); }
-.tutorial-magnet::before, .tutorial-parcel, .tutorial-dock-edge, .tutorial-feature { outline: 2px solid var(--accent); }
-.tutorial-magnet::before, .tutorial-dock-edge, .tutorial-feature { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
+.tutorial-magnet::before, .tutorial-parcel, .tutorial-dock-edge { outline: 2px solid var(--accent); }
+.tutorial-magnet::before, .tutorial-dock-edge { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
 @keyframes tutorial-glow { to { outline-offset: 3px; } }
+/* A new element's introduction sits apart from its own frame: a heavier ring with a gap and a tinted face. */
+.tutorial-feature {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  background-color: var(--accent-tint);
+  animation: feature-glow 1.15s var(--ease) infinite alternate;
+}
+/* Lifts the cell so neighbouring cells do not paint over its ring; pieces stay above. */
+.cell.tutorial-feature { z-index: 1; }
+/* The crate's own dark frame needs a wider gap; the ring still stays inside its cell. */
+.crate.tutorial-feature { outline-offset: 5px; }
+/* On a magnet the ring wraps the button, a gap outside its drawn circle, and the tint fills the circle. */
+.magnet.tutorial-feature { outline-offset: 0; background-color: transparent; }
+.magnet.tutorial-feature::before { background: var(--accent-tint); }
+@keyframes feature-glow { to { outline-offset: 7px; } }
 .controls {
   grid-area: controls;
   background: var(--surface);
@@ -302,6 +317,7 @@ button:focus-visible, select:focus-visible {
   color: var(--label);
 }
 .game-dialog::backdrop { background: rgb(13 26 40 / 0.55); }
+.game-dialog h1[tabindex='-1']:focus-visible { outline: none; }
 .game-dialog h1 { font-size: var(--text-title-1); line-height: var(--leading-tight); margin: 0 0 var(--space-4); letter-spacing: var(--tracking-title); }
 .game-dialog[data-dismissible][open] { display: flex; flex-direction: column; overflow: hidden; }
 .dialog-header {
@@ -365,6 +381,18 @@ button:focus-visible, select:focus-visible {
 .level-grid button:focus-visible { outline-offset: -3px; }
 .rating { color: var(--star); font-size: var(--text-title-2); font-variant-numeric: tabular-nums; }
 .level-grid .rating { font-size: var(--text-caption); }
+.level-grid .upcoming-level { box-shadow: inset 0 0 0 2px var(--accent); }
+.lock-icon {
+  display: block;
+  width: var(--text-caption);
+  height: var(--text-caption);
+  margin: var(--space-1) auto 0;
+  fill: none;
+  stroke: var(--label-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .empty-stars { color: var(--star-empty); }
 @media (max-height: 380px) {
   .game-dialog { padding: var(--space-4); }
@@ -445,7 +473,16 @@ button:focus-visible, select:focus-visible {
   background: var(--surface);
   text-align: center;
 }
-.title-progress dd { margin: 0; font-size: var(--text-title-3); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.title-progress dd {
+  margin: 0;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .title-progress dd { font-size: var(--text-callout); }
+}
 .title-progress dt { color: var(--label-secondary); font-size: var(--text-footnote); }
 .title-stars dd { color: var(--star); }
 .title-notice { margin: 0; color: var(--label-secondary); font-size: var(--text-subhead); text-align: center; }

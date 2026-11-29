@@ -12,6 +12,8 @@ const crateLevel = levels[40]
 const toggleLevel = levels[52]
 const gateLevel = levels[64]
 const progressKey = 'parcel-pull.progress'
+const pullArrows = { N: '↑', E: '→', S: '↓', W: '←' }
+const pushArrows = { N: '↓', E: '←', S: '↑', W: '→' }
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
@@ -193,8 +195,8 @@ test('turns the toggle magnet arrow with its polarity after a move, Undo and Res
   const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
   const button = magnet(page, toggle.id)
   const arrow = button.locator('.magnet-arrow')
-  const pullArrow = { N: '↑', E: '→', S: '↓', W: '←' }[toggle.side]
-  const pushArrow = { N: '↓', E: '←', S: '↑', W: '→' }[toggle.side]
+  const pullArrow = pullArrows[toggle.side]
+  const pushArrow = pushArrows[toggle.side]
   const ring = () => button.evaluate((element) => {
     const before = getComputedStyle(element, '::before')
     return { radius: getComputedStyle(element).borderTopLeftRadius, border: before.borderTopStyle }
@@ -204,8 +206,6 @@ test('turns the toggle magnet arrow with its polarity after a move, Undo and Res
   await expect(button).toHaveAttribute('data-polarity', 'pull')
   await expect(arrow).toHaveText(pullArrow)
   const pulling = await ring()
-  const dock = await page.locator('.magnet.dock').first().evaluate((element) => getComputedStyle(element).borderTopLeftRadius)
-  expect(pulling.radius).not.toBe(dock)
 
   expect(isRepelling(pull(toggleLevel, toggleLevel.initial, toggle), toggle)).toBe(true)
   await button.click()
@@ -225,6 +225,20 @@ test('turns the toggle magnet arrow with its polarity after a move, Undo and Res
   await moves(page, 0)
   await expect(button).toHaveAttribute('data-polarity', 'pull')
   await expect(arrow).toHaveText(pullArrow)
+})
+
+test('draws the toggle magnet round, unlike a neutral magnet on the same board', async ({ page }) => {
+  const level = levels.find((candidate) => candidate.magnets.some((entry) => entry.toggle !== undefined) &&
+    candidate.magnets.some((entry) => entry.toggle === undefined && entry.parcel === undefined))!
+  await openLevel(page, level)
+  const shape = (selector: string) => page.locator(selector).first().evaluate((element) => {
+    const before = getComputedStyle(element, '::before')
+    return { radius: getComputedStyle(element).borderTopLeftRadius, ring: `${before.borderTopWidth} ${before.borderTopColor}` }
+  })
+  const toggle = await shape('.magnet.toggle')
+  const neutral = await shape('.magnet:not(.dock):not(.toggle)')
+  expect(toggle.radius).not.toBe(neutral.radius)
+  expect(toggle.ring).not.toBe(neutral.ring)
 })
 
 test('shows the gate state for the next move after a move, Undo and Restart', async ({ page }) => {
@@ -292,6 +306,17 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(status).toContainText(text('gateIsClosed'))
     })
 
+    test('announces the gate closing when the switch is left', async ({ page }) => {
+      const level = levels.find((candidate) => candidate.gate && candidate.initial.crate === undefined &&
+        candidate.initial.polarity === undefined && candidate.id > gateLevel.id)!
+      const route = shortestRouteTo(level, (state, previous) => holdsSwitch(level, previous) && !holdsSwitch(level, state) &&
+        solvable(distances(level), state))
+      await openLevel(page, level, { copy })
+      await play(page, route)
+      await expect(page.locator('.controls [role="status"]')).toContainText(text('gateClosed'))
+      await expect(page.locator('.cell.gate')).toHaveAttribute('data-open', 'false')
+    })
+
     test('names the toggle magnet polarity', async ({ page }) => {
       await openLevel(page, toggleLevel, { copy })
       const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
@@ -303,17 +328,6 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
     })
   })
 }
-
-test('announces the gate closing when the switch is left', async ({ page }) => {
-  const level = levels.find((candidate) => candidate.gate && candidate.initial.crate === undefined &&
-    candidate.initial.polarity === undefined && candidate.id > gateLevel.id)!
-  const route = shortestRouteTo(level, (state, previous) => holdsSwitch(level, previous) && !holdsSwitch(level, state) &&
-    solvable(distances(level), state))
-  await openLevel(page, level)
-  await play(page, route)
-  await expect(page.locator('.controls [role="status"]')).toContainText(en.gateClosed)
-  await expect(page.locator('.cell.gate')).toHaveAttribute('data-open', 'false')
-})
 
 const introductions = [
   { level: crateLevel, highlighted: ['.crate'] },
@@ -389,7 +403,12 @@ test('restores the crate, toggle polarity and Undo history after a reload', asyn
     await moves(page, step)
     await expectCrateAt(page, level, state.crate!)
     for (const toggle of level.magnets.filter((candidate) => candidate.toggle !== undefined)) {
-      await expect(magnet(page, toggle.id)).toHaveAttribute('data-polarity', isRepelling(state, toggle) ? 'push' : 'pull')
+      const repelling = isRepelling(state, toggle)
+      const button = magnet(page, toggle.id)
+      await expect(button).toHaveAttribute('data-polarity', repelling ? 'push' : 'pull')
+      await expect(button.locator('.magnet-arrow')).toHaveText((repelling ? pushArrows : pullArrows)[toggle.side])
+      expect(await button.evaluate((element) => getComputedStyle(element, '::before').borderTopStyle))
+        .toBe(repelling ? 'dashed' : 'solid')
     }
     for (const parcel of ['A', 'B', 'C'] as const) {
       if (state[parcel] < 0) continue
@@ -437,3 +456,72 @@ for (const { feature, level } of [
     })
   })
 }
+
+test.describe('focus on entering a board', () => {
+  for (const level of [crateLevel, toggleLevel, gateLevel]) {
+    test(`keeps the focus ring off the first magnet after a click on level ${level.id}`, async ({ page }) => {
+      await openLevel(page, level)
+      const first = page.locator('.board .magnet').first()
+      await expect(first).toBeFocused()
+      expect(await first.evaluate((element) => element.matches(':focus-visible'))).toBe(false)
+      await expect(first).toHaveCSS('outline-style', 'none')
+    })
+  }
+
+  test('shows the focus ring after entering with the keyboard', async ({ page }) => {
+    const results = Object.fromEntries(levels.slice(0, 40).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+    await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
+      { key: progressKey, saved: { version: 2, sound: false, hints: 0, results } })
+    await page.goto('/')
+    await expect(action(page, en.continue)).toBeFocused()
+    await page.keyboard.press('Enter')
+    const first = page.locator('.board .magnet').first()
+    await expect(first).toBeFocused()
+    expect(await first.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+  })
+})
+
+for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }]) {
+  test.describe(`level picker at ${viewport.width} × ${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('opens on the next level to play and marks locked levels with a lock', async ({ page }) => {
+      await openLevel(page, crateLevel)
+      await action(page, en.pause).click()
+      await action(page, en.levels).click()
+      const upcoming = page.locator('[data-level="41"]')
+      await expect(upcoming).toBeFocused()
+      await expect(upcoming).toBeInViewport({ ratio: 1 })
+      await expect(upcoming).toHaveAttribute('aria-current', 'step')
+      expect(await upcoming.evaluate((element) => getComputedStyle(element).boxShadow)).toMatch(/inset/)
+      await expect(page.locator('[aria-current]')).toHaveCount(1)
+      await expect(page.getByRole('dialog').getByRole('button', { name: en.close, exact: true })).toBeInViewport({ ratio: 1 })
+
+      const locked = page.locator('[data-level="42"]')
+      await expect(locked.locator('svg.lock-icon')).toHaveCount(1)
+      await expect(locked.locator('.rating')).toHaveCount(0)
+      await expect(page.locator('[data-level="40"] .lock-icon')).toHaveCount(0)
+    })
+  })
+}
+
+test('hides the focus ring on a dialog heading that only takes focus programmatically', async ({ page }) => {
+  const results = Object.fromEntries(levels.slice(0, 40).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
+    { key: progressKey, saved: { version: 2, sound: false, hints: 0, results } })
+  let release: () => void = () => undefined
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route(/\/src\/levels\/distances\/41\.json/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/')
+  await expect(action(page, en.continue)).toBeFocused()
+  await page.keyboard.press('Enter')
+  const heading = page.getByRole('heading', { name: en.levelLoading })
+  await expect(heading).toBeFocused()
+  expect(await heading.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+  await expect(heading).toHaveCSS('outline-style', 'none')
+  release()
+  await expect(page.locator('.level-label')).toHaveText('Level 41')
+})
