@@ -44,13 +44,13 @@ test('rejects a bonus that was never requested', () => {
   assert.equal(load(1, { bonus: true }).run, undefined)
 })
 
-// Level 41 has no distance table, so these reads also show that validation needs only the board and its minimum.
-const crateLevel = { ...parseBoard(41, ['.AX.', '#...'], ['W1T', 'S2A', 'E2T']), minimum: 3 }
+// Level 101 has no distance table, so these reads also show that validation needs only the board and its minimum.
+const crateLevel = { ...parseBoard(101, ['.AX.', '#...'], ['W1T', 'S2A', 'E2T']), minimum: 3 }
 const campaign = [...levels, crateLevel]
 const unlocked = Object.fromEntries(levels.map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
 
 function loadCrateRun(positions: object, history: object[] = []) {
-  const run = { level: 41, positions, history, won: false }
+  const run = { level: 101, positions, history, won: false }
   saved.set('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results: unlocked, run }))
   return readProgress(campaign, legacyLevelIds).progress.run
 }

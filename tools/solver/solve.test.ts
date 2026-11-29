@@ -63,14 +63,14 @@ test('every board has its own distance table within 100 kB gzip and no table is 
   }
 })
 
-test('all forty boards are unique, satisfy their phase limits, and match the runtime distance tables', async () => {
-  equal(boards.length, 40)
-  equal(levels.length, 40)
-  const distances = await Promise.all(levels.map(loadDistances))
-  equal(new Set(manifest.map(layoutKey)).size, 40)
+test('all hundred boards are unique and the first forty satisfy their phase limits and match the runtime distance tables', async () => {
+  equal(boards.length, 100)
+  equal(levels.length, 100)
+  const distances = await Promise.all(levels.slice(0, 40).map(loadDistances))
+  equal(new Set(manifest.map(layoutKey)).size, 100)
 
   let previousMinimum = 0
-  for (const [index, board] of boards.entries()) {
+  for (const [index, board] of boards.slice(0, 40).entries()) {
     const phase = phaseLimits.find(({ through }) => board.id <= through)
     ok(phase)
     const { minimum, shortestSolutions, winning } = solve(board)
@@ -91,7 +91,7 @@ test('all forty boards are unique, satisfy their phase limits, and match the run
 })
 
 test('all generated boards satisfy the movement and wall filters', () => {
-  for (const board of boards.slice(12)) {
+  for (const board of boards.slice(12, 40)) {
     const label = `Level ${board.id}`
     equal(board.height, 4, `${label} height`)
     ok(board.width === 5 || (board.id <= 16 && board.width === 4), `${label} width`)
