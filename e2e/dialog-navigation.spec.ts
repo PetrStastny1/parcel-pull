@@ -44,8 +44,8 @@ async function checkDialog(page: Page, labels: typeof english, name: string) {
 
 async function checkProgress(page: Page, labels: typeof english, completed: number, stars: number) {
   const progress = page.getByRole('region', { name: 'Parcel Pull' }).locator('.title-progress')
-  await expect(progress.locator('dt', { hasText: labels.completed }).locator('+ dd')).toHaveText(`${completed} / 40`)
-  await expect(progress.locator('dt', { hasText: labels.stars }).locator('+ dd')).toHaveText(`★ ${stars} / 120`)
+  await expect(progress.locator('dt', { hasText: labels.completed }).locator('+ dd')).toHaveText(`${completed} / 100`)
+  await expect(progress.locator('dt', { hasText: labels.stars }).locator('+ dd')).toHaveText(`★ ${stars} / 300`)
 }
 
 async function dismiss(page: Page, labels: typeof english, method: Dismissal) {
@@ -156,7 +156,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
-      await checkProgress(page, labels, 40, 120)
+      await checkProgress(page, labels, 100, 300)
       await button(page, labels.continue).click()
       await dismiss(page, labels, 'close')
       await expect(button(page, labels.continue)).toBeFocused()

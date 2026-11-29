@@ -1,6 +1,9 @@
+import { gzipSync } from 'node:zlib'
+import { build } from 'vite'
 import { parcels, pull } from '../../src/game/logic/game.ts'
+import type { Board } from '../../src/game/logic/game.ts'
 import { parseBoard } from '../../src/levels/boards.ts'
-import { shortestRoute } from './solve.ts'
+import { shortestRoute, solve } from './solve.ts'
 
 type Layout = { grid: string[]; docks: string[] }
 type Profile = { seed: number; minimum: number; maximum: number; maxSolutions: number }
@@ -83,9 +86,10 @@ export function layoutKey({ grid, docks }: Layout) {
     Array<string>(width + 2).fill('.'),
   ]
   // Keeping the docks in the outer ring applies the same transform to them and the board.
+  // Grid glyphs X, + and G stay as they are; docks become a lowercase parcel, t for a toggle or m.
   for (const dock of docks) {
     const index = Number(dock[1])
-    const glyph = dock[2]?.toLowerCase() ?? 'm'
+    const glyph = dock[2] === 'T' ? 't' : dock[2]?.toLowerCase() ?? 'm'
     switch (dock[0]) {
       case 'N': ring[0][index] = glyph; break
       case 'E': ring[index][width + 1] = glyph; break
@@ -195,4 +199,160 @@ export function selectHardLevels(base: readonly Layout[]) {
     })),
     hardest,
   }
+}
+
+// Every distance table must stay within this many bytes gzip, in the source and in the build.
+const tableLimit = 100_000
+
+export type Element = 'crate' | 'toggle' | 'gate'
+type ElementProfile = Profile & { first: number; elements: readonly Element[] | 'pair'; optionalCrate: boolean }
+
+const elementPairs: readonly (readonly Element[])[] = [['crate', 'toggle'], ['crate', 'gate'], ['toggle', 'gate']]
+
+export const elementProfiles: readonly ElementProfile[] = [
+  { first: 42, seed: 410042, elements: ['crate'], optionalCrate: false, minimum: 14, maximum: 22, maxSolutions: 256 },
+  { first: 54, seed: 410054, elements: ['toggle'], optionalCrate: true, minimum: 16, maximum: 24, maxSolutions: 256 },
+  { first: 66, seed: 410066, elements: ['gate'], optionalCrate: true, minimum: 16, maximum: 24, maxSolutions: 256 },
+  { first: 77, seed: 410077, elements: 'pair', optionalCrate: false, minimum: 18, maximum: 26, maxSolutions: 256 },
+  { first: 89, seed: 410089, elements: ['crate', 'toggle', 'gate'], optionalCrate: false, minimum: 20, maximum: 28, maxSolutions: 256 },
+]
+
+export function elementsOf({ grid, docks }: Layout): Element[] {
+  const cells = grid.join('')
+  return [
+    ...cells.includes('X') ? ['crate' as const] : [],
+    ...docks.some((dock) => dock.endsWith('T')) ? ['toggle' as const] : [],
+    ...cells.includes('G') ? ['gate' as const] : [],
+  ]
+}
+
+function drawElements(draw: ReturnType<typeof random>, profile: ElementProfile): readonly Element[] {
+  if (profile.elements === 'pair') return elementPairs[draw(3)]
+  if (profile.optionalCrate && draw(2) === 1) return [...profile.elements, 'crate']
+  return profile.elements
+}
+
+function drawElementLayout(draw: ReturnType<typeof random>, profile: ElementProfile): Layout {
+  const width = 5
+  const height = 4
+  const parcelCount = 2 + draw(2)
+  const magnetCount = 6 + draw(4)
+  const wallCount = 1 + draw(3)
+  const elements = drawElements(draw, profile)
+  const toggleCount = elements.includes('toggle') ? 1 + draw(2) : 0
+  const slots = ['N', 'E', 'S', 'W'].flatMap((side, index) =>
+    Array.from({ length: index % 2 === 0 ? width : height }, (_, offset) => side + (offset + 1)),
+  )
+  const indexes = Array.from({ length: width * height }, (_, index) => index)
+  shuffle(slots, draw)
+  shuffle(indexes, draw)
+
+  const pieces = [
+    ...parcels.slice(0, parcelCount),
+    ...elements.includes('crate') ? ['X'] : [],
+    ...elements.includes('gate') ? ['+', 'G'] : [],
+    ...Array<string>(wallCount).fill('#'),
+  ]
+  const cells = Array<string>(width * height).fill('.')
+  for (const [index, glyph] of pieces.entries()) cells[indexes[index]] = glyph
+  return {
+    grid: Array.from({ length: height }, (_, row) => cells.slice(row * width, (row + 1) * width).join('')),
+    docks: slots.slice(0, magnetCount).map((slot, index) =>
+      slot + (index < parcelCount ? parcels[index] : index < parcelCount + toggleCount ? 'T' : '')),
+  }
+}
+
+// Replays the draw of one phase without solving, so the manifest can be traced back to its attempts.
+export function drawnElementLayouts(profile: ElementProfile, attempts: number) {
+  const draw = random(profile.seed)
+  return Array.from({ length: attempts }, () => drawElementLayout(draw, profile))
+}
+
+function withoutElement({ grid, docks }: Layout, element: Element, toggle?: string): Layout {
+  switch (element) {
+    case 'crate': return { grid: grid.map((row) => row.replace('X', '.')), docks }
+    case 'gate': return { grid: grid.map((row) => row.replace(/[+G]/g, '.')), docks }
+    case 'toggle': return {
+      grid,
+      docks: docks.map((dock) => dock.endsWith('T') && (toggle === undefined || dock === toggle) ? dock.slice(0, 2) : dock),
+    }
+  }
+}
+
+// One variant per element type, and with two toggle magnets also one variant for each of them alone.
+export function elementVariants(layout: Layout) {
+  const toggles = layout.docks.filter((dock) => dock.endsWith('T'))
+  return elementsOf(layout).flatMap((element) => [
+    { element, layout: withoutElement(layout, element) },
+    ...element === 'toggle' && toggles.length > 1
+      ? toggles.map((toggle) => ({ element, layout: withoutElement(layout, element, toggle) }))
+      : [],
+  ])
+}
+
+// Vite turns every key that is a valid identifier into a named export, so the built chunk is
+// larger than the JSON source. The candidate is built the same way to measure that chunk.
+async function builtTableBytes(table: string) {
+  const output = await build({
+    configFile: false,
+    logLevel: 'silent',
+    build: { write: false, rollupOptions: { input: 'entry' } },
+    plugins: [{
+      name: 'candidate-table',
+      resolveId: (id) => id === 'entry' || id === '/table.json' ? id : undefined,
+      load: (id) => id === 'entry' ? 'globalThis.table = import("/table.json")' : id === '/table.json' ? table : undefined,
+    }],
+  })
+  const chunks = [output].flat().flatMap((result) => 'output' in result ? result.output : [])
+  const chunk = chunks.find((entry) => entry.type === 'chunk' && entry.fileName.startsWith('assets/table-'))
+  if (chunk?.type !== 'chunk') throw new Error('Vite did not emit the table chunk')
+  return gzipSync(chunk.code).byteLength
+}
+
+export async function tableBytes(board: Board) {
+  const table = `${JSON.stringify(Object.fromEntries(solve(board).winning))}\n`
+  return { source: gzipSync(table).byteLength, build: await builtTableBytes(table) }
+}
+
+async function qualifyElementLayout(layout: Layout, profile: ElementProfile, attempt: number) {
+  const candidate = qualifyLayout(layout, profile, attempt)
+  if (!candidate) return undefined
+  // A variant that is solved within the same minimum shows that the removed element does not matter.
+  for (const variant of elementVariants(layout)) {
+    const board = parseBoard(attempt, variant.layout.grid, variant.layout.docks)
+    if (shortestRoute(board, candidate.minimum)?.minimum === candidate.minimum) return undefined
+  }
+  const bytes = await tableBytes(parseBoard(attempt, layout.grid, layout.docks))
+  if (bytes.source > tableLimit || bytes.build > tableLimit) return undefined
+  return { ...candidate, elements: elementsOf(layout), tableBytes: bytes }
+}
+
+const elementAttempts = 200_000
+
+export async function* elementCandidates(profile: ElementProfile, seen: Set<string>) {
+  const draw = random(profile.seed)
+  for (let attempt = 1; attempt <= elementAttempts; attempt++) {
+    const layout = drawElementLayout(draw, profile)
+    const key = layoutKey(layout)
+    if (seen.has(key)) continue
+    const candidate = await qualifyElementLayout(layout, profile, attempt)
+    if (!candidate) continue
+    seen.add(key)
+    yield candidate
+  }
+}
+
+export async function elementCampaignCandidates(base: readonly Layout[]) {
+  const seen = new Set(base.map(layoutKey))
+  const phases = []
+  for (const profile of elementProfiles) {
+    const accepted = []
+    for await (const candidate of elementCandidates(profile, seen)) {
+      accepted.push(candidate)
+      if (accepted.length === 100) break
+    }
+    const attempts = accepted.length === 100 ? accepted[99].attempt : elementAttempts
+    phases.push({ seed: profile.seed, first: profile.first, attempts, accepted })
+  }
+  return phases
 }

@@ -30,8 +30,8 @@ for (const { locale, copy } of locales) {
         await expect(button(page, copy.play)).toBeFocused()
         await expect(page.locator('.game')).toBeHidden()
         await expect(page.getByRole('dialog')).toHaveCount(0)
-        await expect(progressValue(page, copy.completedLevels)).toHaveText('0 / 40')
-        await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 0 / 120')
+        await expect(progressValue(page, copy.completedLevels)).toHaveText('0 / 100')
+        await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 0 / 300')
 
         const actions = await title.getByRole('button').allTextContents()
         expect(actions).toEqual([copy.play, copy.levels, copy.settings])
@@ -74,8 +74,8 @@ test.describe('saved progress', () => {
     await page.goto('/')
     await expect(button(page, en.continue)).toBeFocused()
     await expect(button(page, en.play)).toHaveCount(0)
-    await expect(progressValue(page, en.completedLevels)).toHaveText('2 / 40')
-    await expect(progressValue(page, en.earnedStars)).toHaveText('★ 5 / 120')
+    await expect(progressValue(page, en.completedLevels)).toHaveText('2 / 100')
+    await expect(progressValue(page, en.earnedStars)).toHaveText('★ 5 / 300')
 
     await button(page, en.continue).click()
     await expect(page.locator('.level-label')).toHaveText('Level 3')
