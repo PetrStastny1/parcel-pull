@@ -76,6 +76,10 @@ function hintedMagnet(level: Level) {
   return level.magnets.find((magnet) => table[positionKey(pull(level, level.initial, magnet))] === distance - 1)!
 }
 
+function holdsSwitch(level: Level, state: State) {
+  return [state.A, state.B, state.C, state.crate].includes(level.gate!.switch)
+}
+
 function cellOf(level: Level, index: number) {
   return { column: String(index % level.width + 1), row: String(Math.floor(index / level.width) + 1) }
 }
@@ -97,15 +101,17 @@ function moves(page: Page, count: number) {
 }
 
 // Saved wins before `level` make it the first unfinished board, so Continue opens it.
-async function openLevel(page: Page, level: Level, hints = 0, continueLabel = en.continue, pauseClock = false) {
+type Opening = { hints?: number; copy?: typeof en; pauseClock?: boolean }
+
+async function openLevel(page: Page, level: Level, { hints = 0, copy = en, pauseClock = false }: Opening = {}) {
   const results = Object.fromEntries(levels.slice(0, level.id - 1).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.addInitScript(({ key, saved }) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(saved))
   }, { key: progressKey, saved: { version: 2, sound: false, hints, results } })
   await page.goto('/')
   if (pauseClock) await page.clock.pauseAt(Date.now() + 60_000)
-  await action(page, continueLabel).click()
-  await expect(page.locator('.level-label')).toHaveText(continueLabel === en.continue ? `Level ${level.id}` : `Úroveň ${level.id}`)
+  await action(page, copy.continue).click()
+  await expect(page.locator('.level-label')).toHaveText(copy.level.replace('{count}', String(level.id)))
 }
 
 async function expectCrateAt(page: Page, level: Level, index: number) {
@@ -142,7 +148,7 @@ test.describe('crate', () => {
     await expect.poll(log).toContain('crate:160')
 
     await page.evaluate(() => { (window as unknown as { __animations: string[] }).__animations.length = 0 })
-    await page.waitForTimeout(200)
+    await expect.poll(() => page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
     await action(page, en.undo).click()
     await moves(page, route.length - 1)
     await expect.poll(log).toContain('crate:120')
@@ -223,7 +229,7 @@ test('turns the toggle magnet arrow with its polarity after a move, Undo and Res
 
 test('shows the gate state for the next move after a move, Undo and Restart', async ({ page }) => {
   await openLevel(page, gateLevel)
-  const { gate: gateIndex, switch: switchIndex } = { gate: gateLevel.gate!.cell, switch: gateLevel.gate!.switch }
+  const { cell: gateIndex, switch: switchIndex } = gateLevel.gate!
   const gate = page.locator('.cell.gate')
   const plate = page.locator('.cell.switch')
   await expect(gate).toHaveCSS('--column', cellOf(gateLevel, gateIndex).column)
@@ -238,7 +244,7 @@ test('shows the gate state for the next move after a move, Undo and Restart', as
   const closed = await styles()
   expect(new Set(Object.values(closed)).size).toBe(4)
 
-  const opening = shortestRouteTo(gateLevel, (state) => Object.values(state).includes(switchIndex))
+  const opening = shortestRouteTo(gateLevel, (state) => holdsSwitch(gateLevel, state))
   await play(page, opening)
   await expect(gate).toHaveAttribute('data-open', 'true')
   const open = (await styles())['.cell.gate']
@@ -253,10 +259,7 @@ test('shows the gate state for the next move after a move, Undo and Restart', as
   await expect(gate).toHaveAttribute('data-open', 'false')
 })
 
-for (const { locale, copy, continueLabel } of [
-  { locale: 'en-US', copy: en, continueLabel: en.continue },
-  { locale: 'cs-CZ', copy: cs, continueLabel: cs.continue },
-] as const) {
+for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ', copy: cs }]) {
   test.describe(`${locale} screen reader`, () => {
     test.use({ locale })
 
@@ -264,7 +267,7 @@ for (const { locale, copy, continueLabel } of [
       copy[key].replaceAll(/\{([a-z]+)\}/gi, (_, name: string) => String(values[name]))
 
     test('describes the crate position and announces its move', async ({ page }) => {
-      await openLevel(page, crateLevel, 0, continueLabel)
+      await openLevel(page, crateLevel, { copy })
       const status = page.locator('.controls [role="status"]')
       await expect(status).toContainText(text('cratePosition', cellOf(crateLevel, crateLevel.initial.crate!)))
       const route = shortestRouteTo(crateLevel, (state) => state.crate !== crateLevel.initial.crate)
@@ -275,14 +278,14 @@ for (const { locale, copy, continueLabel } of [
     })
 
     test('describes the switch and gate and announces the gate opening', async ({ page }) => {
-      await openLevel(page, gateLevel, 0, continueLabel)
+      await openLevel(page, gateLevel, { copy })
       const status = page.locator('.controls [role="status"]')
       const { cell, switch: plate } = gateLevel.gate!
       await expect(page.locator('#board-layout')).toContainText(
         `${text('switchPosition', cellOf(gateLevel, plate))} ${text('gatePosition', cellOf(gateLevel, cell))}`,
       )
       await expect(status).toContainText(text('gateIsClosed'))
-      await play(page, shortestRouteTo(gateLevel, (state) => Object.values(state).includes(plate)))
+      await play(page, shortestRouteTo(gateLevel, (state) => holdsSwitch(gateLevel, state)))
       await expect(status).toContainText(text('gateOpened'))
       await expect(status).toContainText(text('gateIsOpen'))
       await action(page, copy.undo).click()
@@ -290,7 +293,7 @@ for (const { locale, copy, continueLabel } of [
     })
 
     test('names the toggle magnet polarity', async ({ page }) => {
-      await openLevel(page, toggleLevel, 0, continueLabel)
+      await openLevel(page, toggleLevel, { copy })
       const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
       const side = text(({ N: 'north', E: 'east', S: 'south', W: 'west' } as const)[toggle.side])
       const values = { side, index: toggle.index + 1 }
@@ -302,10 +305,9 @@ for (const { locale, copy, continueLabel } of [
 }
 
 test('announces the gate closing when the switch is left', async ({ page }) => {
-  const onSwitch = (level: Level, state: State) => Object.values(state).includes(level.gate!.switch)
   const level = levels.find((candidate) => candidate.gate && candidate.initial.crate === undefined &&
     candidate.initial.polarity === undefined && candidate.id > gateLevel.id)!
-  const route = shortestRouteTo(level, (state, previous) => onSwitch(level, previous) && !onSwitch(level, state) &&
+  const route = shortestRouteTo(level, (state, previous) => holdsSwitch(level, previous) && !holdsSwitch(level, state) &&
     solvable(distances(level), state))
   await openLevel(page, level)
   await play(page, route)
@@ -325,7 +327,7 @@ test.describe('introductions', () => {
   for (const { level, highlighted } of introductions) {
     test(`highlights the new element on level ${level.id} for 1500 ms without blocking input`, async ({ page }) => {
       await page.clock.install()
-      await openLevel(page, level, 0, en.continue, true)
+      await openLevel(page, level, { pauseClock: true })
       const marks = highlighted.map((selector) => page.locator(`${selector}.tutorial-feature, ${selector}.tutorial-magnet`))
       for (const mark of marks) await expect(mark).toHaveCount(1)
       await page.clock.runFor(1400)
@@ -346,7 +348,7 @@ test.describe('introductions', () => {
 for (const { level, highlighted } of introductions) {
   test(`keeps the level ${level.id} highlight static and at most 120 ms with reduced motion`, async ({ page }) => {
     await page.clock.install()
-    await openLevel(page, level, 0, en.continue, true)
+    await openLevel(page, level, { pauseClock: true })
     for (const selector of highlighted) {
       const mark = page.locator(`${selector}.tutorial-feature, ${selector}.tutorial-magnet`)
       await expect(mark).toHaveCount(1)
@@ -406,7 +408,7 @@ for (const { feature, level } of [
 ]) {
   test.describe(`${feature} board ${level.id}`, () => {
     test('recommends a hinted magnet that brings the board one move closer', async ({ page }) => {
-      await openLevel(page, level, 1)
+      await openLevel(page, level, { hints: 1 })
       await action(page, en.hint).click()
       await action(page, en.useHint).click()
       await expect(page.locator('.magnet.hint-magnet')).toHaveAttribute('data-magnet', hintedMagnet(level).id)
