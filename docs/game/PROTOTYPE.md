@@ -109,3 +109,74 @@ V kampani jsou všechny možné posloupnosti tří doručení. Úroveň 20 stř�
 Dosavadní těžké desky se přesunuly z úrovně 15 na 38, ze 14 na 39 a ze 13 na 40. Pokusy 51 188 a 234 011 pocházejí ze zdokumentovaného rozšířeného losování prototypu a v kampani mají stejnou desku i doky. Všechny tři znovu prošly filtry závěrečné fáze a kontrolou shody při otočení, zrcadlení a přejmenování symbolů.
 
 Průchod kandidátů lze zopakovat příkazem `node tools/solver/generate-campaign.ts`. Varianta `--selection` vypíše 28 vybraných desek v pořadí kampaně, včetně přesunu starých ID, nejkratších řešení a údajů o původu.
+
+## Úrovně 41–100
+
+Generátor podle BRIEF §5 dal ve fázích 42–52, 54–64 a 66–76 po 100 kandidátech a ve fázích 77–88 a 89–100 ACCEPTED_LATE kandidátů za 200 000 pokusů. Kandidáti s tabulkou nad 100 kB gzip po sestavení Vite se vyřadili. Výukové desky 41, 53 a 65 jsou ruční. U ostatních je uveden seed fáze a pokus.
+
+Kurátor vybral pro každé cílové minimum fáze kandidáta s nejmenším počtem nejkratších řešení, při shodě dřívější pokus. Ve fázích 54–64 a 66–76 střídá desky s bednou a bez ní, ve fázi 77–88 má každá dvojice prvků čtyři desky. Fáze 89–100 bere nejtěžší kandidáty, aby medián minima (25,5) nebyl nižší než ve fázi 77–88 (23).
+
+| Úroveň | Nové prvky | Krabice | Minimum | Nejkratší řešení | Tabulka gzip, zdroj (kB) | Tabulka gzip, build (kB) | Seed / pokus |
+|---|---|---:|---:|---:|---:|---:|---|
+| 41 | bedna | 1 | 4 | 1 | 0,1 | 0,1 | ruční |
+| 42 | bedna | 2 | 15 | 1 | 9,9 | 15,1 | 410042 / 15 050 |
+| 43 | bedna | 3 | 16 | 1 | 73,6 | 92,2 | 410042 / 24 897 |
+| 44 | bedna | 2 | 17 | 2 | 14,7 | 21,8 | 410042 / 32 763 |
+| 45 | bedna | 3 | 18 | 12 | 43,9 | 67,4 | 410042 / 33 267 |
+| 46 | bedna | 3 | 19 | 1 | 1,3 | 1,3 | 410042 / 9 031 |
+| 47 | bedna | 3 | 19 | 13 | 67,1 | 95,0 | 410042 / 23 466 |
+| 48 | bedna | 3 | 20 | 6 | 45,6 | 54,4 | 410042 / 39 766 |
+| 49 | bedna | 2 | 20 | 35 | 9,5 | 14,9 | 410042 / 39 853 |
+| 50 | bedna | 2 | 21 | 38 | 4,4 | 6,3 | 410042 / 16 807 |
+| 51 | bedna | 2 | 22 | 92 | 20,3 | 30,0 | 410042 / 41 701 |
+| 52 | bedna | 3 | 22 | 196 | 42,0 | 49,8 | 410042 / 20 959 |
+| 53 | přepínací magnet | 2 | 4 | 1 | 0,1 | 0,1 | ruční |
+| 54 | přepínací magnet | 2 | 17 | 7 | 0,9 | 1,0 | 410054 / 2 983 |
+| 55 | bedna, přepínací magnet | 3 | 18 | 7 | 3,5 | 4,4 | 410054 / 33 403 |
+| 56 | přepínací magnet | 3 | 19 | 4 | 37,8 | 43,2 | 410054 / 68 684 |
+| 57 | bedna, přepínací magnet | 2 | 19 | 20 | 3,4 | 3,6 | 410054 / 102 826 |
+| 58 | přepínací magnet | 3 | 20 | 210 | 6,4 | 6,9 | 410054 / 14 269 |
+| 59 | bedna, 2× přepínací magnet | 2 | 21 | 18 | 13,2 | 27,5 | 410054 / 76 981 |
+| 60 | přepínací magnet | 2 | 21 | 32 | 1,7 | 1,9 | 410054 / 64 796 |
+| 61 | bedna, přepínací magnet | 2 | 22 | 6 | 0,7 | 1,3 | 410054 / 53 355 |
+| 62 | bedna, přepínací magnet | 2 | 23 | 90 | 3,7 | 4,5 | 410054 / 91 661 |
+| 63 | bedna, 2× přepínací magnet | 2 | 23 | 96 | 21,8 | 41,9 | 410054 / 109 739 |
+| 64 | 2× přepínací magnet | 3 | 24 | 19 | 4,3 | 8,2 | 410054 / 35 981 |
+| 65 | spínač a brána | 2 | 4 | 1 | 0,1 | 0,1 | ruční |
+| 66 | spínač a brána | 2 | 17 | 1 | 0,4 | 0,4 | 410066 / 63 682 |
+| 67 | bedna, spínač a brána | 3 | 18 | 1 | 2,3 | 2,8 | 410066 / 66 826 |
+| 68 | spínač a brána | 3 | 19 | 9 | 15,7 | 20,5 | 410066 / 85 786 |
+| 69 | bedna, spínač a brána | 3 | 20 | 160 | 58,9 | 90,1 | 410066 / 57 338 |
+| 70 | spínač a brána | 3 | 20 | 20 | 0,5 | 0,9 | 410066 / 27 686 |
+| 71 | bedna, spínač a brána | 2 | 21 | 22 | 12,2 | 18,9 | 410066 / 27 530 |
+| 72 | spínač a brána | 2 | 21 | 8 | 0,7 | 0,9 | 410066 / 38 640 |
+| 73 | bedna, spínač a brána | 3 | 22 | 5 | 53,6 | 80,0 | 410066 / 14 590 |
+| 74 | spínač a brána | 3 | 23 | 10 | 11,0 | 13,0 | 410066 / 39 842 |
+| 75 | bedna, spínač a brána | 3 | 24 | 36 | 64,5 | 79,4 | 410066 / 13 054 |
+| 76 | spínač a brána | 2 | 24 | 15 | 0,8 | 1,0 | 410066 / 40 545 |
+| 77 | bedna, spínač a brána | 2 | 20 | 18 | 13,6 | 17,4 | 410077 / 118 190 |
+| 78 | bedna, přepínací magnet | 3 | 21 | 15 | 52,9 | 64,5 | 410077 / 120 030 |
+| 79 | 2× přepínací magnet, spínač a brána | 2 | 21 | 24 | 1,3 | 1,9 | 410077 / 120 561 |
+| 80 | bedna, spínač a brána | 2 | 21 | 30 | 14,5 | 21,7 | 410077 / 37 029 |
+| 81 | bedna, 2× přepínací magnet | 2 | 22 | 2 | 23,1 | 44,6 | 410077 / 195 420 |
+| 82 | přepínací magnet, spínač a brána | 3 | 22 | 50 | 10,1 | 11,6 | 410077 / 101 579 |
+| 83 | bedna, přepínací magnet | 3 | 24 | 44 | 6,4 | 6,4 | 410077 / 80 688 |
+| 84 | přepínací magnet, spínač a brána | 2 | 24 | 20 | 1,3 | 1,3 | 410077 / 121 707 |
+| 85 | bedna, spínač a brána | 2 | 24 | 1 | 10,1 | 15,1 | 410077 / 29 182 |
+| 86 | bedna, přepínací magnet | 2 | 25 | 3 | 2,4 | 3,7 | 410077 / 63 102 |
+| 87 | přepínací magnet, spínač a brána | 2 | 25 | 2 | 0,8 | 0,9 | 410077 / 172 149 |
+| 88 | bedna, spínač a brána | 3 | 26 | 96 | 66,4 | 94,0 | 410077 / 106 041 |
+| 89 | bedna, přepínací magnet, spínač a brána | 3 | 22 | 3 | 0,5 | 0,6 | 410089 / 121 114 |
+| 90 | bedna, přepínací magnet, spínač a brána | 2 | 22 | 20 | 8,3 | 9,6 | 410089 / 127 382 |
+| 91 | bedna, přepínací magnet, spínač a brána | 3 | 22 | 30 | 47,5 | 61,0 | 410089 / 165 423 |
+| 92 | bedna, přepínací magnet, spínač a brána | 3 | 22 | 57 | 77,4 | 95,2 | 410089 / 143 433 |
+| 93 | bedna, přepínací magnet, spínač a brána | 2 | 23 | 96 | 1,8 | 2,2 | 410089 / 153 656 |
+| 94 | bedna, přepínací magnet, spínač a brána | 2 | 25 | 28 | 4,2 | 5,3 | 410089 / 161 022 |
+| 95 | bedna, 2× přepínací magnet, spínač a brána | 2 | 26 | 42 | 0,3 | 0,4 | 410089 / 85 708 |
+| 96 | bedna, 2× přepínací magnet, spínač a brána | 2 | 26 | 63 | 13,6 | 25,2 | 410089 / 110 232 |
+| 97 | bedna, přepínací magnet, spínač a brána | 3 | 27 | 2 | 5,6 | 5,6 | 410089 / 11 410 |
+| 98 | bedna, přepínací magnet, spínač a brána | 3 | 27 | 12 | 8,0 | 9,3 | 410089 / 128 567 |
+| 99 | bedna, 2× přepínací magnet, spínač a brána | 2 | 27 | 16 | 2,1 | 3,4 | 410089 / 190 606 |
+| 100 | bedna, přepínací magnet, spínač a brána | 2 | 27 | 24 | 5,8 | 6,1 | 410089 / 131 615 |
+
+Velikosti jsou gzip přes `zlib` s výchozí úrovní, stejně jako v unit testu a v `tools/performance/measure.mjs`. Největší tabulku z 41–100 má úroveň 92. Výběr vypíše `node tools/solver/generate-campaign.ts --selection`, celý běh trvá desítky minut.
