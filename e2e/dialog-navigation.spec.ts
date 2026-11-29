@@ -119,7 +119,9 @@ for (const { locale, labels, viewport, method } of cases) {
 
       await button(page, labels.levels).click()
       await checkDialog(page, labels, labels.levels)
-      await page.locator('[data-level="40"]').scrollIntoViewIfNeeded()
+      await expect(page.locator('[data-level]')).toHaveCount(100)
+      await page.locator('[data-level="100"]').scrollIntoViewIfNeeded()
+      await expect(page.locator('[data-level="100"]')).toBeInViewport({ ratio: 1 })
       await checkDialog(page, labels, labels.levels)
       await dismiss(page, labels, 'backdrop')
       await expect(button(page, labels.levels)).toBeFocused()

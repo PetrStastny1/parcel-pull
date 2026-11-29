@@ -315,3 +315,34 @@ test.describe('Czech compact layout', () => {
     }
   })
 })
+
+const elementBoards = [
+  41, 53, 65, 92,
+  boards.slice(40).reduce((largest, board) => board.magnets.length > largest.magnets.length ? board : largest).id,
+]
+
+for (const { locale, resume, label } of [
+  { locale: 'en-US', resume: 'Continue', label: 'Level' },
+  { locale: 'cs-CZ', resume: 'Pokračovat', label: 'Úroveň' },
+]) {
+  test.describe(`${locale} compact layout with new board elements`, () => {
+    test.use({ locale })
+
+    test('fits boards with the crate, toggle magnets, switch and gate at both minimum sizes', async ({ page }) => {
+      await page.goto('/')
+      for (const id of elementBoards) {
+        const results = Object.fromEntries(boards.slice(0, id - 1).map((board) => [board.id, { moves: 99, stars: 1 }]))
+        await page.evaluate((results) => {
+          localStorage.setItem('parcel-pull.progress', JSON.stringify({ version: 2, sound: false, hints: 0, results }))
+        }, results)
+        await page.reload()
+        await action(page, resume).click()
+        await expect(page.locator('.level-label')).toHaveText(`${label} ${id}`)
+        for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }]) {
+          await page.setViewportSize(viewport)
+          await checkFit(page)
+        }
+      }
+    })
+  })
+}
