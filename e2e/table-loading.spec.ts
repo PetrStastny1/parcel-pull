@@ -1,0 +1,99 @@
+import type { Page, Route } from '@playwright/test'
+import cs from '../src/i18n/cs.json' with { type: 'json' }
+import en from '../src/i18n/en.json' with { type: 'json' }
+import { expect, test } from './fixtures.ts'
+
+declare global {
+  interface Window {
+    __tableSignals: string[]
+  }
+}
+
+const progressKey = 'parcel-pull.progress'
+const levelOneTable = /\/levels\/distances\/1\.json(\?|$)/
+const saved = {
+  version: 2,
+  sound: true,
+  hints: 0,
+  results: { 1: { moves: 2, stars: 3 } },
+  run: { level: 2, positions: { A: 0, B: -1, C: -1 }, history: [{ A: 1, B: -1, C: -1 }], won: false },
+}
+
+async function prepare(page: Page) {
+  await page.addInitScript(({ key, progress }) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(progress))
+    const signals: string[] = []
+    window.__tableSignals = signals
+    window.__parcelTestPlatform = {
+      supportsAd: () => false,
+      requestAd: async () => 'unavailable',
+      loadingStart: () => { signals.push('loadingStart') },
+      loadingStop: () => { signals.push('loadingStop') },
+      gameplayStart: () => { signals.push('gameplayStart') },
+      gameplayStop: () => { signals.push('gameplayStop') },
+      record: () => {},
+    }
+  }, { key: progressKey, progress: saved })
+}
+
+function signals(page: Page) {
+  return page.evaluate(() => window.__tableSignals.filter((signal) => signal.startsWith('gameplay')))
+}
+
+function stored(page: Page) {
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), progressKey)
+}
+
+for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ', copy: cs }] as const) {
+  test.describe(`${locale} distance table`, () => {
+    test.use({ locale, reducedMotion: 'reduce' })
+
+    test('shows a localized error without touching progress and loads the board on Retry', async ({ page }) => {
+      await prepare(page)
+      await page.route(levelOneTable, (route) => route.abort())
+      await page.goto('/')
+      await page.getByRole('button', { name: copy.levels, exact: true }).click()
+      await page.locator('[data-level="1"]').click()
+
+      const failure = page.getByRole('dialog', { name: copy.levelLoadFailed })
+      await expect(failure).toBeVisible()
+      await expect(failure.getByRole('alert')).toHaveText(copy.levelLoadFailedDetail)
+      await expect(failure.getByRole('button', { name: copy.retry, exact: true })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(failure).toBeVisible()
+      expect(await stored(page)).toEqual(saved)
+      expect(await signals(page)).toEqual([])
+
+      await failure.getByRole('button', { name: copy.levels, exact: true }).click()
+      await expect(page.getByRole('dialog', { name: copy.levels })).toBeVisible()
+      await page.getByRole('button', { name: copy.back, exact: true }).click()
+      await expect(failure).toBeVisible()
+
+      let release: () => void = () => {}
+      const held = new Promise<void>((resolve) => { release = resolve })
+      await page.unroute(levelOneTable)
+      await page.route(levelOneTable, async (route: Route) => {
+        await held
+        await route.continue()
+      })
+      await failure.getByRole('button', { name: copy.retry, exact: true }).click()
+      const loading = page.getByRole('dialog', { name: copy.levelLoading })
+      await expect(loading).toBeVisible()
+      await expect(loading.getByRole('button')).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(loading).toBeVisible()
+      expect(await signals(page)).toEqual([])
+      expect(await stored(page)).toEqual(saved)
+
+      release()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await expect(page.getByText(copy.level.replace('{count}', '1'), { exact: true })).toBeVisible()
+      await expect.poll(() => signals(page)).toEqual(['gameplayStart'])
+      expect((await stored(page)).run).toEqual({
+        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false, bonus: false, bonusRequested: false,
+      })
+      await page.locator('button[data-magnet="W1A"]').click()
+      await expect(page.locator('.moves')).toHaveText(copy.moves.replace('{count}', '1'))
+    })
+  })
+}
