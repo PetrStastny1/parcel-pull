@@ -1,7 +1,6 @@
 export const parcels = ['A', 'B', 'C'] as const
 export type Parcel = (typeof parcels)[number]
 export type Side = 'N' | 'E' | 'S' | 'W'
-export type Positions = Readonly<Record<Parcel, number>>
 
 type Pieces = Record<Parcel, number> & { crate?: number; polarity?: number }
 // `crate` and `polarity` are present exactly on boards that have a crate or toggle magnets.

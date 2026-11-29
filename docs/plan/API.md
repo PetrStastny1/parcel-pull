@@ -6,7 +6,7 @@
 
 Typy jsou v `src/game/logic/game.ts`:
 
-- `State` = `{ A, B, C }` (index pole od 0, `-1` je doručená nebo nepoužitá krabice) a navíc `crate` (index pole bedny) právě na deskách s bednou a `polarity` (bitová maska, nastavený bit = odpuzování) právě na deskách s přepínacím magnetem. Deska bez nových prvků má stav beze změny jen s `A, B, C`. `Positions` je část stavu s krabicemi.
+- `State` = `{ A, B, C }` (index pole od 0, `-1` je doručená nebo nepoužitá krabice) a navíc `crate` (index pole bedny) právě na deskách s bednou a `polarity` (bitová maska, nastavený bit = odpuzování) právě na deskách s přepínacím magnetem. Deska bez nových prvků má stav beze změny jen s `A, B, C`.
 - `Magnet` = `{ id, side, index, lane, parcel?, toggle? }`. `toggle` je číslo bitu polarity (0 nebo 1) u přepínacího magnetu, bity jdou v pořadí řešiče. `id` je kód z manifestu, například `W2T`.
 - `Board` = `{ id, width, height, walls, gate?, magnets, initial: State }`, kde `gate` = `{ cell, switch }` jsou indexy brány a spínače.
 - `Level` = `Board & { minimum }`. Tabulka vzdáleností už není součástí `Level`.
@@ -14,9 +14,9 @@ Typy jsou v `src/game/logic/game.ts`:
 
 Pravidla: `pull(board, state, magnet)` vrátí nový stav, nebo stejný objekt při bezvýsledném tahu. `isWon(state)` hodnotí jen krabice. `isRepelling(state, magnet)` vrací aktuální polaritu magnetu a `isGateOpen(board, state)` stav brány pro příští tah. `positionIndex` a `positionKey` kódují stav podle BRIEF §5. Pro desky 1–40 dávají stejné klíče jako dřív.
 
-Tabulky: `src/levels/distances/<id>.json` je objekt `{ klíč: vzdálenost }` pro každou desku, `src/levels/minimums.json` je pole minim v pořadí manifestu. Obojí vytvoří `npm run generate:tables`. `loadDistances` je načte dynamickým importem `./distances/${id}.json`. Vite každou tabulku sestaví jako samostatný soubor `assets/<id>-<hash>.js`, v dev režimu je požadavek `/src/levels/distances/<id>.json?import`. Při chybě sítě Promise selže a opakované volání požadavek zopakuje. Ověřeno v Chromiu. Ve WebKitu a Firefoxu ověřené není (starší verze mohly selhaný import modulu uložit a opakování by bez obnovení stránky nepomohlo). Nápověda projde `level.magnets` a vybere první účinný tah, který sníží vzdálenost o 1.
+Tabulky: `src/levels/distances/<id>.json` je objekt `{ klíč: vzdálenost }` pro každou desku, `src/levels/minimums.json` je pole minim v pořadí manifestu. Obojí vytvoří `npm run generate:tables`. `loadDistances` je načte dynamickým importem `./distances/${id}.json`. Vite každou tabulku sestaví jako samostatný soubor `assets/<id>-<hash>.js`, v dev režimu je požadavek `/src/levels/distances/<id>.json?import`. Při chybě sítě Promise selže a opakované volání požadavek zopakuje. Ověřeno v Chromiu i WebKitu (QA na produkčním buildu, přerušené spojení i HTTP 503). Ve Firefoxu ověřené není (starší verze mohly selhaný import modulu uložit a opakování by bez obnovení stránky nepomohlo). Nápověda projde `level.magnets` a vybere první účinný tah, který sníží vzdálenost o 1.
 
-Hra (`src/main.ts`) při otevření desky nejdřív načte tabulku a teprve pak desku aktivuje, uloží pokus a vyšle gameplayStart. Do načtení je vstup zablokovaný. Po 200 ms bez výsledku ukáže dialog `levelLoading`, po selhání dialog `levelLoadFailed` s akcemi `retry` a `levels`. Výběr úrovní otevřený z chyby se tlačítkem Back vrací do chyby.
+Hra (`src/main.ts`) při otevření desky nejdřív načte tabulku a teprve pak desku aktivuje, uloží pokus a vyšle gameplayStart. Do načtení je vstup zablokovaný. Po 200 ms bez výsledku ukáže dialog `levelLoading`. Po selhání, nebo když tabulka nedorazí do 10 s, ukáže dialog `levelLoadFailed` s akcemi `retry` a `levels`. Pozdní výsledek pokusu, kterému vypršel limit, hra zahodí: desku neaktivuje a nic neuloží. Retry spustí nový pokus. Výběr úrovní otevřený z chyby se tlačítkem Back vrací do chyby.
 
 ## Portály
 

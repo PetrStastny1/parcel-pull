@@ -71,6 +71,6 @@
   "extraMovesLabel": "+5 tahů, přehrát video",
   "levelLoading": "Načítáme úroveň…",
   "levelLoadFailed": "Úroveň se nenačetla",
-  "levelLoadFailedDetail": "Zkontrolujte připojení a zkuste to znovu.",
+  "levelLoadFailedDetail": "Zkontroluj připojení a zkus to znovu.",
   "retry": "Zkusit znovu"
 }
