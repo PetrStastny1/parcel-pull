@@ -381,10 +381,10 @@ button:focus-visible, select:focus-visible {
 .level-grid button:focus-visible { outline-offset: -3px; }
 .rating { color: var(--star); font-size: var(--text-title-2); font-variant-numeric: tabular-nums; }
 .level-grid .rating { font-size: var(--text-caption); }
-/* Every level button is already tinted, so the next level is filled; its inset focus ring switches to the contrast color. */
+/* Every level button is already tinted, so the next level is filled. Its focus ring sits inside the fill, with accent on both sides. */
 .level-grid .upcoming-level { background: var(--accent); color: var(--accent-contrast); }
 .level-grid .upcoming-level .rating, .level-grid .upcoming-level .empty-stars { color: inherit; }
-.level-grid .upcoming-level:focus-visible { outline-color: var(--accent-contrast); }
+.level-grid .upcoming-level:focus-visible { outline-color: var(--accent-contrast); outline-offset: -6px; }
 .lock-icon {
   display: block;
   /* As tall as a line of stars, so locked and open level buttons keep one height. */

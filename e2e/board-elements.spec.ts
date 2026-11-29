@@ -553,6 +553,7 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
     const computed = getComputedStyle(element)
     return {
       outline: computed.outlineStyle, ring: computed.outlineColor, shadow: computed.boxShadow,
+      inset: -parseFloat(computed.outlineOffset), thickness: parseFloat(computed.outlineWidth),
       background: computed.backgroundColor, color: computed.color,
     }
   })
@@ -561,7 +562,10 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
   await expect(upcoming).toBeFocused()
   expect(await upcoming.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
   const contrast = await tokenColor(page, '--accent-contrast')
-  expect(await look(upcoming)).toMatchObject({ outline: 'solid', ring: contrast, shadow: 'none', background: accent })
+  const focusedMark = await look(upcoming)
+  expect(focusedMark).toMatchObject({ outline: 'solid', ring: contrast, shadow: 'none', background: accent })
+  // The ring must lie inside the accent fill, with accent between it and the button edge.
+  expect(focusedMark.inset).toBeGreaterThan(focusedMark.thickness)
 
   await page.keyboard.press('Shift+Tab')
   await expect(previous).toBeFocused()
