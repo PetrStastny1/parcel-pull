@@ -6,7 +6,7 @@ import { boards, parseBoard } from '../../src/levels/boards.ts'
 import { levels, loadDistances } from '../../src/levels/index.ts'
 import manifest from '../../src/levels/boards.json' with { type: 'json' }
 import { curatedElementAttempts, tutorials } from './campaign.ts'
-import { drawnElementLayouts, elementProfiles, elementsOf, elementVariants, layoutKey, tableBytes } from './candidates.ts'
+import { drawnElementLayouts, elementProfiles, elementsOf, elementVariants, layoutKey, qualifyElementLayout, tableBytes } from './candidates.ts'
 import { shortestRoute, solve } from './solve.ts'
 
 // SHA-256 of JSON.stringify of the forty boards in src/levels/boards.json at main 19caedf.
@@ -76,6 +76,23 @@ test('every element on a non-tutorial board changes its minimum or makes it unso
     for (const variant of elementVariants(layout(id))) {
       const board = parseBoard(id, variant.layout.grid, variant.layout.docks)
       ok(shortestRoute(board)?.minimum !== minimum(id), `Level ${id} without ${variant.element}`)
+    }
+  }
+})
+
+test('every generated board of levels 42-100 passes the generator filters of its phase', async () => {
+  for (const [index, profile] of elementProfiles.entries()) {
+    for (const [offset] of curatedElementAttempts[index].entries()) {
+      const id = profile.first + offset
+      const board = boards[id - 1]
+      equal(board.width, 5, `Level ${id} width`)
+      equal(board.height, 4, `Level ${id} height`)
+      ok(board.magnets.length >= 6 && board.magnets.length <= 9, `Level ${id} magnet count`)
+      // The same qualification as the generator: phase minimum range and shortest solution limit,
+      // effective magnets, a shared move of two parcels, wall influence, element and table filters.
+      const candidate = await qualifyElementLayout(layout(id), profile, id)
+      ok(candidate, `Level ${id} fails the filters of seed ${profile.seed}`)
+      equal(candidate.minimum, minimum(id), `Level ${id} minimum`)
     }
   }
 })

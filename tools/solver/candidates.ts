@@ -205,7 +205,7 @@ export function selectHardLevels(base: readonly Layout[]) {
 const tableLimit = 100_000
 
 export type Element = 'crate' | 'toggle' | 'gate'
-type ElementProfile = Profile & { first: number; elements: readonly Element[] | 'pair'; optionalCrate: boolean }
+export type ElementProfile = Profile & { first: number; elements: readonly Element[] | 'pair'; optionalCrate: boolean }
 
 const elementPairs: readonly (readonly Element[])[] = [['crate', 'toggle'], ['crate', 'gate'], ['toggle', 'gate']]
 
@@ -314,7 +314,7 @@ export async function tableBytes(board: Board) {
   return { source: gzipSync(table).byteLength, build: await builtTableBytes(table) }
 }
 
-async function qualifyElementLayout(layout: Layout, profile: ElementProfile, attempt: number) {
+export async function qualifyElementLayout(layout: Layout, profile: ElementProfile, attempt: number) {
   const candidate = qualifyLayout(layout, profile, attempt)
   if (!candidate) return undefined
   // A variant that is solved within the same minimum shows that the removed element does not matter.
