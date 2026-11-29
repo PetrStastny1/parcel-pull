@@ -112,7 +112,7 @@ Průchod kandidátů lze zopakovat příkazem `node tools/solver/generate-campai
 
 ## Úrovně 41–100
 
-Generátor podle BRIEF §5 dal ve fázích 42–52, 54–64 a 66–76 po 100 kandidátech a ve fázích 77–88 a 89–100 ACCEPTED_LATE kandidátů za 200 000 pokusů. Kandidáti s tabulkou nad 100 kB gzip po sestavení Vite se vyřadili. Výukové desky 41, 53 a 65 jsou ruční. U ostatních je uveden seed fáze a pokus.
+Generátor podle BRIEF §5 dal ve fázích 42–52, 54–64 a 66–76 po 100 kandidátech (po 53 945, 121 446 a 113 328 pokusech) a ve fázích 77–88 a 89–100 63 a 30 kandidátů za 200 000 pokusů. Kandidáti s tabulkou nad 100 kB gzip po sestavení Vite se vyřadili. Výukové desky 41, 53 a 65 jsou ruční. U ostatních je uveden seed fáze a pokus.
 
 Kurátor vybral pro každé cílové minimum fáze kandidáta s nejmenším počtem nejkratších řešení, při shodě dřívější pokus. Ve fázích 54–64 a 66–76 střídá desky s bednou a bez ní, ve fázi 77–88 má každá dvojice prvků čtyři desky. Fáze 89–100 bere nejtěžší kandidáty, aby medián minima (25,5) nebyl nižší než ve fázi 77–88 (23).
 
