@@ -1,5 +1,5 @@
 import { isWon, moveLimit, parcels } from './logic/game.ts'
-import type { Level, Positions } from './logic/game.ts'
+import type { Level, State } from './logic/game.ts'
 import { bonusMoves } from './run.ts'
 import type { SavedRun } from './run.ts'
 import type { Language } from '../i18n/index.ts'
@@ -23,18 +23,25 @@ const key = 'parcel-pull.progress'
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
-function validPositions(value: unknown, level: Level): value is Positions {
+function validPositions(value: unknown, level: Level): value is State {
   if (!record(value)) return false
   const occupied = new Set<number>()
-  return parcels.every((parcel) => {
+  const onBoard = (index: unknown): index is number => typeof index === 'number' && Number.isInteger(index) && index >= 0 &&
+    index < level.width * level.height && !level.walls.has(index) && !occupied.has(index)
+  const parcelsValid = parcels.every((parcel) => {
     const index = value[parcel]
     if (index === -1) return true
-    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 ||
-      index >= level.width * level.height || level.walls.has(index) ||
-      level.initial[parcel] === -1 || occupied.has(index)) return false
+    if (!onBoard(index) || level.initial[parcel] === -1) return false
     occupied.add(index)
     return true
   })
+  if (!parcelsValid) return false
+  if (level.initial.crate === undefined ? value.crate !== undefined : !onBoard(value.crate)) return false
+  const toggles = level.magnets.filter((magnet) => magnet.toggle !== undefined).length
+  const polarity = value.polarity
+  return level.initial.polarity === undefined
+    ? polarity === undefined
+    : typeof polarity === 'number' && Number.isInteger(polarity) && polarity >= 0 && polarity < 2 ** toggles
 }
 
 export function unlockedLevel(progress: Progress, lastLevel: number) {

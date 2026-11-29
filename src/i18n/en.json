@@ -58,5 +58,9 @@
   "outOfMoves": "Out of moves",
   "outOfMovesDetail": "All {count} moves are used. Undo a move or start over.",
   "extraMoves": "+5 moves",
-  "extraMovesLabel": "+5 moves, watch an ad"
+  "extraMovesLabel": "+5 moves, watch an ad",
+  "levelLoading": "Loading level…",
+  "levelLoadFailed": "Level didn't load",
+  "levelLoadFailedDetail": "Check your connection and try again.",
+  "retry": "Retry"
 }

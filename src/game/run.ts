@@ -1,12 +1,12 @@
 import { isWon, moveLimit, pull } from './logic/game.ts'
-import type { Level, Magnet, Positions } from './logic/game.ts'
+import type { Level, Magnet, State } from './logic/game.ts'
 
 export const bonusMoves = 5
 
 export type SavedRun = {
   level: number
-  positions: Positions
-  history: readonly Positions[]
+  positions: State
+  history: readonly State[]
   won: boolean
   bonus: boolean
   bonusRequested: boolean

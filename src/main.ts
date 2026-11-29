@@ -1,6 +1,6 @@
 import { GameAudio } from './game/audio.ts'
 import { parcels, positionKey, pull, stars } from './game/logic/game.ts'
-import type { Magnet, Positions } from './game/logic/game.ts'
+import type { DistanceTable, Magnet, Positions } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
 import type { Copy, TutorialLane } from './game/render/board.ts'
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
@@ -9,7 +9,7 @@ import { applyProgressChange, canWriteProgress, readProgress, unlockedLevel, wri
 import type { ProgressChange } from './game/storage.ts'
 import { browserLanguage, translate } from './i18n/index.ts'
 import type { MessageKey } from './i18n/index.ts'
-import { legacyLevelIds, levels } from './levels/index.ts'
+import { legacyLevelIds, levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, labeledControl, languageSelect, starRating } from './ui/dialog.ts'
@@ -17,8 +17,9 @@ import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
 
-type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad'
-type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won'>
+type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
+  'levelLoading' | 'loadFailed'
+type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
   pause: resume,
@@ -40,6 +41,8 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const maximum = levels.length
 let run = progress.run ?? freshRun(levels[0])
 let level = levels[run.level - 1]
+let distances: DistanceTable | undefined
+let failedEntry: { id: number; reset: boolean } | undefined
 let screen: Screen = 'loading'
 let onTitle = true
 let returnTo: LevelPickerSource = 'menu'
@@ -199,12 +202,12 @@ function showHint() {
 }
 
 function findHint() {
-  const distance = level.distances[positionKey(run.positions)]
+  const distance = distances?.[positionKey(run.positions)]
   if (distance === undefined || distance === 0) return undefined
 
   return level.magnets.find((magnet) => {
     const next = pull(level, run.positions, magnet)
-    return level.distances[positionKey(next)] === distance - 1
+    return distances?.[positionKey(next)] === distance - 1
   })
 }
 
@@ -404,6 +407,7 @@ function renderDialog(focus = true) {
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
     pause: 'pause', settings: 'settings', levels: 'levels', blocked: 'routeBlocked', outOfMoves: 'outOfMoves',
     won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
+    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed',
   }
   dialog.dataset.screen = screen
   const dismissible = dialogDismissals[screen] !== undefined
@@ -518,6 +522,15 @@ function renderDialog(focus = true) {
     }
   }
 
+  if (screen === 'loadFailed') {
+    const notice = document.createElement('p')
+    notice.setAttribute('role', 'alert')
+    notice.textContent = copy('levelLoadFailedDetail')
+    details.append(notice)
+    add('retry', retryEntry, true)
+    add('levels', () => openLevels('loadFailed'))
+  }
+
   if (screen === 'won') {
     const earned = final ? earnedStars : stars(level, run.history.length)
     details.append(starRating(earned, final ? maximum * 3 : 3, copy('stars', { count: earned })))
@@ -604,12 +617,36 @@ async function enter(id: number, reset = false) {
   if (updatingRun) return
   updatingRun = true
   audio.unlock()
-  if (screen !== 'ad') exitLevel()
+  const afterAd = screen === 'ad'
+  const entered = levels[id - 1]
+  // A fast table load keeps the previous screen; only a slow one shows the loading dialog.
+  const slowLoad = window.setTimeout(() => {
+    screen = 'levelLoading'
+    updateAudio()
+    renderDialog()
+  }, 200)
+  let table: DistanceTable
+  try {
+    table = await loadDistances(entered)
+  } catch (error) {
+    window.clearTimeout(slowLoad)
+    failedEntry = { id, reset }
+    updatingRun = false
+    screen = 'loadFailed'
+    updateAudio()
+    renderDialog()
+    reportError(error)
+    return
+  }
+  window.clearTimeout(slowLoad)
+  failedEntry = undefined
+  if (!afterAd) exitLevel()
   cancelTutorial()
   clearHint()
   dialogReturnFocus = undefined
   bonusAnnouncementPending = false
-  level = levels[id - 1]
+  level = entered
+  distances = table
   run = !reset && progress.run?.level === id && !progress.run.won ? progress.run : freshRun(level)
   const saved = save({ run })
   board.cancelDockAfterglows()
@@ -624,7 +661,7 @@ async function enter(id: number, reset = false) {
   campaignJustCompleted = false
   updatingRun = false
   onTitle = false
-  if (!level.winning.has(positionKey(run.positions))) screen = 'blocked'
+  if (table[positionKey(run.positions)] === undefined) screen = 'blocked'
   else if (isOutOfMoves(level, run)) screen = 'outOfMoves'
   else screen = document.hidden ? 'pause' : 'game'
   videoUnavailable = false
@@ -635,6 +672,10 @@ async function enter(id: number, reset = false) {
     startGameplay()
     board.focus()
   }
+}
+
+function retryEntry() {
+  if (screen === 'loadFailed' && failedEntry) void enter(failedEntry.id, failedEntry.reset)
 }
 
 function continueGame() {
@@ -692,7 +733,7 @@ async function activate(magnet: Magnet) {
     pendingScreen = 'won'
     stopGameplay()
     cancelTutorial()
-  } else if (!level.winning.has(positionKey(positions))) {
+  } else if (distances?.[positionKey(positions)] === undefined) {
     pendingScreen = 'blocked'
     stopGameplay()
     cancelTutorial()

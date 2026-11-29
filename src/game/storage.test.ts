@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { legacyLevelIds, levels } from '../levels/index.ts'
+import { parseBoard } from '../levels/boards.ts'
 import { moveLimit } from './logic/game.ts'
-import { readProgress } from './storage.ts'
+import { freshRun, moveRun, undoRun } from './run.ts'
+import { readProgress, writeProgress } from './storage.ts'
 
 const saved = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -40,4 +42,44 @@ test('drops a run longer than its limit but keeps completed results', () => {
 
 test('rejects a bonus that was never requested', () => {
   assert.equal(load(1, { bonus: true }).run, undefined)
+})
+
+// Level 41 has no distance table, so these reads also show that validation needs only the board and its minimum.
+const crateLevel = { ...parseBoard(41, ['.AX.', '#...'], ['W1T', 'S2A', 'E2T']), minimum: 3 }
+const campaign = [...levels, crateLevel]
+const unlocked = Object.fromEntries(levels.map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+
+function loadCrateRun(positions: object, history: object[] = []) {
+  const run = { level: 41, positions, history, won: false }
+  saved.set('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results: unlocked, run }))
+  return readProgress(campaign, legacyLevelIds).progress.run
+}
+
+test('saves and restores a run with a crate and toggle polarity', async () => {
+  saved.set('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results: unlocked }))
+  const toggle = crateLevel.magnets.find(({ id }) => id === 'W1T')!
+  const run = moveRun(crateLevel, freshRun(crateLevel), toggle)
+  assert.deepEqual(run.positions, { A: 0, B: -1, C: -1, crate: 1, polarity: 2 })
+  await writeProgress(campaign, legacyLevelIds, readProgress(campaign, legacyLevelIds).progress, { run })
+
+  const restored = readProgress(campaign, legacyLevelIds).progress.run
+  assert.deepEqual(restored, run)
+  assert.deepEqual(undoRun(restored!).positions, crateLevel.initial)
+})
+
+test('rejects a crate on a wall or a parcel, polarity out of range and new fields on boards without them', () => {
+  const valid = { A: 1, B: -1, C: -1, crate: 2, polarity: 3 }
+  assert.deepEqual(loadCrateRun(valid, [crateLevel.initial])?.positions, valid)
+  assert.equal(loadCrateRun({ ...valid, crate: 4 }), undefined)
+  assert.equal(loadCrateRun({ ...valid, crate: 1 }), undefined)
+  assert.equal(loadCrateRun({ ...valid, crate: undefined }), undefined)
+  assert.equal(loadCrateRun({ ...valid, polarity: 4 }), undefined)
+  assert.equal(loadCrateRun({ ...valid, polarity: -1 }), undefined)
+  assert.equal(loadCrateRun({ ...valid, polarity: 0.5 }), undefined)
+  assert.equal(loadCrateRun({ A: 1, B: -1, C: -1, crate: 2 }), undefined)
+  assert.equal(loadCrateRun(valid, [{ ...valid, crate: 4 }]), undefined)
+
+  assert.equal(load(1, { positions: { ...level.initial, crate: 0 } }).run, undefined)
+  assert.equal(load(1, { positions: { ...level.initial, polarity: 0 } }).run, undefined)
+  assert.ok(load(1).run)
 })

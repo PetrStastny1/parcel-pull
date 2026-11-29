@@ -6,6 +6,9 @@ import { levels } from '../../src/levels/index.ts'
 import { shortestRoute } from '../solver/solve.ts'
 
 const baseURL = process.env.PARCEL_PREVIEW_URL ?? 'http://127.0.0.1:4240/parcel-pull/'
+const measuredId = Number(process.argv[2] ?? 12)
+const measured = levels[measuredId - 1]
+if (!measured) throw new Error(`Unknown level ${process.argv[2]}`)
 const browser = await chromium.launch({
   args: process.env.PARCEL_TEST_SINGLE_PROCESS ? ['--single-process'] : [],
 })
@@ -31,8 +34,15 @@ try {
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await play.waitFor()
   if (!(await play.isEnabled())) throw new Error('Play is not enabled')
+  await play.click()
+  // Level 1 is controllable once its table has loaded: the board is shown and no dialog covers it.
+  await page.locator('.game button[data-magnet="W1A"]').waitFor()
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
   const playableMs = await page.evaluate(() => Math.round(performance.now()))
   const files = new Set(readdirSync('dist', { recursive: true }).map((name) => String(name)))
+  const tables = [...files].filter((name) => /^assets\/\d+-[\w-]+\.js$/.test(name))
+  if (tables.length !== levels.length) throw new Error(`Expected ${levels.length} table chunks, found ${tables.length}`)
+  const tableGzipBytes = Math.max(...tables.map((name) => gzipSync(readFileSync(resolve('dist', name))).byteLength))
   let gzipBytes = 0
   const requested = [...ownResponses]
   for (const resource of requested) {
@@ -46,20 +56,17 @@ try {
     offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
   })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-  await play.click()
-  for (const level of levels.slice(0, 11)) {
-    const route = shortestRoute(level)
-    if (!route) throw new Error(`Level ${level.id} has no route`)
-    for (const { magnet } of route.moves) {
-      await page.locator(`[data-magnet="${magnet.id}"]`).click()
-    }
-    await page.getByRole('button', { name: 'Next level', exact: true }).click()
-  }
-
+  const results = Object.fromEntries(levels.slice(0, measured.id - 1).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  await page.evaluate((results) => {
+    localStorage.setItem('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results }))
+  }, results)
+  await page.reload()
+  await page.getByRole('button', { name: 'Levels', exact: true }).click()
+  await page.locator(`[data-level="${measured.id}"]`).click()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
-  await page.getByText('Level 12', { exact: true }).waitFor()
-  const route = shortestRoute(levels[11])
-  if (!route || route.minimum < 10) throw new Error('Expected at least ten moves in the measurement level')
+  await page.getByText(`Level ${measured.id}`, { exact: true }).waitFor()
+  const route = shortestRoute(measured)
+  if (!route || route.minimum < 10) throw new Error(`Level ${measured.id} needs at least ten moves to measure`)
   const magnets = route.moves.slice(0, 10).map(({ magnet }) => magnet.id)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
@@ -101,9 +108,11 @@ try {
       longTasks,
     }
   }, magnets)
-  const result = { playableMs, gzipBytes, requested, externalResponses: [...externalResponses], animation }
+  const result = {
+    playableMs, gzipBytes, tableGzipBytes, requested, externalResponses: [...externalResponses], level: measured.id, animation,
+  }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
-  if (playableMs > 2000 || gzipBytes > 500_000 || externalResponses.size ||
+  if (playableMs > 2000 || gzipBytes > 500_000 || tableGzipBytes > 100_000 || externalResponses.size ||
       animation.moves !== 'Moves: 10' || animation.within17 / animation.frames < 0.95 ||
       animation.longTasks.some((duration) => duration > 50)) process.exitCode = 1
 } finally {
