@@ -1,8 +1,8 @@
 import { GameAudio } from './game/audio.ts'
-import { parcels, positionKey, pull, stars } from './game/logic/game.ts'
-import type { DistanceTable, Magnet, Positions } from './game/logic/game.ts'
+import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
+import type { DistanceTable, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
-import type { Copy, TutorialLane } from './game/render/board.ts'
+import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
 import type { SavedRun } from './game/run.ts'
 import { applyProgressChange, canWriteProgress, readProgress, unlockedLevel, writePreference, writeProgress } from './game/storage.ts'
@@ -334,7 +334,7 @@ function updateCopy() {
   hintButton.textContent = copy('hint')
 }
 
-function refreshBoard(previous?: Positions, magnet?: Magnet, duration?: number, announcement = '') {
+function refreshBoard(previous?: State, magnet?: Magnet, duration?: number, announcement = '') {
   const count = parcels.filter((parcel) => run.positions[parcel] >= 0).length
   const left = movesLeft(level, run)
   moves.textContent = copy('moves', { count: run.history.length })
@@ -356,8 +356,8 @@ function cancelTutorial() {
 
 function tutorial(initial: boolean) {
   cancelTutorial()
-  const show = (ids: string[], lane: TutorialLane, duration: number, match = false) => {
-    board.tutorial(ids, lane, match)
+  const show = (ids: string[], lane: TutorialLane, duration: number, match = false, features: TutorialFeature[] = []) => {
+    board.tutorial(ids, lane, match, features)
     if (duration) tutorialClear = window.setTimeout(() => board.tutorial([], 'none'), duration)
   }
   const short = reducedMotion.matches ? 120 : 0
@@ -370,6 +370,14 @@ function tutorial(initial: boolean) {
     }
   }
   if (level.id === 3 && run.history.length === 0 && initial) show(['N3A', 'E3B'], 'none', short || 600, true)
+  if (run.history.length === 0 && initial) {
+    const introduction = short || 1500
+    if (level.id === 41) show([], 'none', introduction, false, ['crate'])
+    if (level.id === 53) {
+      show(level.magnets.filter((magnet) => magnet.toggle !== undefined).map((magnet) => magnet.id), 'none', introduction)
+    }
+    if (level.id === 65) show([], 'none', introduction, false, ['switch', 'gate'])
+  }
 }
 
 function renderTitle(focus: boolean) {
@@ -762,8 +770,13 @@ async function activate(magnet: Magnet) {
     board.pulse(magnet, false, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play(delivered ? 'delivery' : 'move')
   }
-  const announcement = [moved ? copy('moved', { count: moved }) : '', delivered ? copy('delivered', { count: delivered }) : '']
-    .filter(Boolean).join(' ')
+  const gateOpen = isGateOpen(level, positions)
+  const announcement = [
+    moved ? copy('moved', { count: moved }) : '',
+    delivered ? copy('delivered', { count: delivered }) : '',
+    positions.crate !== previous.crate ? copy('crateMoved') : '',
+    gateOpen === isGateOpen(level, previous) ? '' : copy(gateOpen ? 'gateOpened' : 'gateClosed'),
+  ].filter(Boolean).join(' ')
   refreshBoard(previous, magnet, animate ? movementTime : 0, announcement)
   if (animate) lock(movementTime)
   else finishAnimation(false)

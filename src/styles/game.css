@@ -66,7 +66,7 @@ button:focus-visible, select:focus-visible {
   user-select: none;
   isolation: isolate;
 }
-.board-bed, .cell, .magnet, .parcel {
+.board-bed, .cell, .magnet, .parcel, .crate {
   position: absolute;
   top: calc(var(--row) * var(--cell));
   left: calc(var(--column) * var(--cell));
@@ -88,6 +88,24 @@ button:focus-visible, select:focus-visible {
 .wall {
   background: repeating-linear-gradient(135deg, var(--wall) 0 5px, var(--wall-stripe) 5px 10px);
 }
+/* A pressure plate: a ring with a centre dot on an ordinary floor cell. */
+.switch {
+  background-image: radial-gradient(circle,
+    var(--label-secondary) 0 calc(var(--cell) * .07),
+    transparent calc(var(--cell) * .07 + 1px) calc(var(--cell) * .2),
+    var(--label-secondary) calc(var(--cell) * .2 + 1px) calc(var(--cell) * .2 + 3px),
+    transparent calc(var(--cell) * .2 + 4px));
+}
+/* A portcullis: vertical bars fill the closed gate and retract to a top band when it opens. */
+.gate {
+  background-image: repeating-linear-gradient(90deg, var(--label-secondary) 0 4px, transparent 4px 10px);
+  background-position: top;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-shadow: inset 0 3px var(--label-secondary);
+  transition: background-size var(--duration-fast) var(--ease);
+}
+.gate[data-open='true'] { background-size: 100% 22%; }
 .magnet {
   width: var(--cell);
   height: var(--cell);
@@ -145,10 +163,28 @@ button:focus-visible, select:focus-visible {
 .parcel-symbol[data-parcel='B'] { clip-path: polygon(50% 7%, 100% 92%, 0 92%); }
 .parcel-symbol[data-parcel='C'] { width: calc(var(--cell) * .2); }
 .parcel .parcel-symbol[data-parcel='C'] { width: calc(var(--cell) * .29); }
+/* The toggle magnet is round; pushing turns its arrow inwards and dashes its ring. */
+.toggle, .toggle::before { border-radius: var(--radius-full); }
+.toggle::before { border-width: 2px; }
+.toggle[data-polarity='push']::before { border-style: dashed; border-color: var(--label-secondary); }
+/* The crate is a square, unmarked box with a braced frame, unlike the rounded parcels and the striped walls. */
+.crate {
+  width: calc(var(--cell) - 12px);
+  height: calc(var(--cell) - 12px);
+  margin: 6px;
+  border: 3px solid var(--label-secondary);
+  border-radius: calc(var(--radius-sm) / 4);
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1.5px), var(--label-secondary) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 1.5px), var(--label-secondary) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    var(--magnet-bg);
+  pointer-events: none;
+  z-index: 2;
+}
 .hint-magnet::before { outline: 3px solid var(--star); outline-offset: 1px; }
-.tutorial-cell { background: var(--accent-tint); }
-.tutorial-magnet::before, .tutorial-parcel, .tutorial-dock-edge { outline: 2px solid var(--accent); }
-.tutorial-magnet::before, .tutorial-dock-edge { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
+.tutorial-cell { background-color: var(--accent-tint); }
+.tutorial-magnet::before, .tutorial-parcel, .tutorial-dock-edge, .tutorial-feature { outline: 2px solid var(--accent); }
+.tutorial-magnet::before, .tutorial-dock-edge, .tutorial-feature { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
 @keyframes tutorial-glow { to { outline-offset: 3px; } }
 .controls {
   grid-area: controls;
@@ -251,7 +287,7 @@ button:focus-visible, select:focus-visible {
   .objective { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tutorial-magnet::before, .tutorial-dock-edge { animation: none; }
+  .tutorial-magnet::before, .tutorial-dock-edge, .tutorial-feature { animation: none; }
 }
 
 .game-dialog {

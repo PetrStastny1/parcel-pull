@@ -1,11 +1,15 @@
-import type { Level, Magnet, Parcel, Positions, Side } from '../logic/game.ts'
+import { isGateOpen, isRepelling } from '../logic/game.ts'
+import type { Level, Magnet, Parcel, Side, State } from '../logic/game.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 
 export type Copy = (key: MessageKey, values?: Record<string, string | number>) => string
 export type TutorialLane = 'none' | 'full' | 'dock-edge'
+export type TutorialFeature = 'crate' | 'switch' | 'gate'
 const parcels = ['A', 'B', 'C'] as const
+type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
 const arrows: Record<Side, string> = { N: '↑', E: '→', S: '↓', W: '←' }
+const repelArrows: Record<Side, string> = { N: '↓', E: '←', S: '↑', W: '→' }
 const directions: Record<Side, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
 
 function tile(column: number, row: number, className: string) {
@@ -26,6 +30,10 @@ function symbol(parcel: Parcel) {
   shape.dataset.parcel = parcel
   shape.setAttribute('aria-hidden', 'true')
   return shape
+}
+
+function cellPosition(level: Level, index: number): [number, number] {
+  return [index % level.width + 1, Math.floor(index / level.width) + 1]
 }
 
 function magnetPosition(magnet: Magnet, level: Level): [number, number] {
@@ -54,6 +62,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   const cells = Array.from({ length: level.width * level.height }, (_, index) => {
     const cell = tile(index % level.width + 1, Math.floor(index / level.width) + 1, 'cell')
     if (level.walls.has(index)) cell.classList.add('wall')
+    if (level.gate?.switch === index) cell.classList.add('switch')
+    if (level.gate?.cell === index) cell.classList.add('gate')
     cell.setAttribute('aria-hidden', 'true')
     element.append(cell)
     return cell
@@ -67,7 +77,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   for (const magnet of clockwise) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = 'magnet'
+    button.className = magnet.toggle === undefined ? 'magnet' : 'magnet toggle'
     button.dataset.magnet = magnet.id
     button.dataset.side = magnet.side
     place(button, ...magnetPosition(magnet, level))
@@ -104,24 +114,41 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     element.append(box)
     return [parcel, box] as const
   })) as Record<Parcel, HTMLDivElement>
+  const crate = level.initial.crate === undefined ? undefined : tile(0, 0, 'crate')
+  if (crate) {
+    crate.setAttribute('aria-hidden', 'true')
+    element.append(crate)
+  }
+  const pieces: [Piece, HTMLDivElement][] = parcels.map((parcel) => [parcel, boxes[parcel]])
+  if (crate) pieces.push(['crate', crate])
 
-  const describe = (copy: Copy, positions: Positions) => {
+  const magnetLabel = (copy: Copy, magnet: Magnet, state: State) => {
+    const values = { side: copy(sides[magnet.side]), index: magnet.index + 1, parcel: magnet.parcel ?? '' }
+    if (magnet.parcel) return copy('dock', values)
+    if (magnet.toggle === undefined) return copy('magnet', values)
+    return copy(isRepelling(state, magnet) ? 'toggleMagnetPushing' : 'toggleMagnetPulling', values)
+  }
+
+  const describe = (copy: Copy, state: State) => {
+    const at = (index: number) => {
+      const [column, row] = cellPosition(level, index)
+      return { column, row }
+    }
     element.setAttribute('aria-label', copy('board'))
     layout.textContent = [
       copy('boardSize', { columns: level.width, rows: level.height }),
-      ...Array.from(level.walls, (index) => copy('wallPosition', {
-        column: index % level.width + 1, row: Math.floor(index / level.width) + 1,
-      })),
+      ...Array.from(level.walls, (index) => copy('wallPosition', at(index))),
+      ...level.gate ? [copy('switchPosition', at(level.gate.switch)), copy('gatePosition', at(level.gate.cell))] : [],
     ].join(' ')
     for (const [magnet, button] of magnets) {
-      button.setAttribute('aria-label', copy(magnet.parcel ? 'dock' : 'magnet', {
-        side: copy(sides[magnet.side]), index: magnet.index + 1, parcel: magnet.parcel ?? '',
-      }))
-      button.classList.toggle('fulfilled', Boolean(magnet.parcel && positions[magnet.parcel] < 0))
+      button.setAttribute('aria-label', magnetLabel(copy, magnet, state))
+      button.classList.toggle('fulfilled', Boolean(magnet.parcel && state[magnet.parcel] < 0))
     }
-    return parcels.filter((parcel) => positions[parcel] >= 0).map((parcel) => copy('parcelPosition', {
-      parcel, column: positions[parcel] % level.width + 1, row: Math.floor(positions[parcel] / level.width) + 1,
-    })).join(' ')
+    return [
+      ...parcels.filter((parcel) => state[parcel] >= 0).map((parcel) => copy('parcelPosition', { parcel, ...at(state[parcel]) })),
+      ...state.crate === undefined ? [] : [copy('cratePosition', at(state.crate))],
+      ...level.gate ? [copy(isGateOpen(level, state) ? 'gateIsOpen' : 'gateIsClosed')] : [],
+    ].join(' ')
   }
 
   const dockAfterglows = new Set<Animation>()
@@ -131,23 +158,29 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   }
 
   let revision = 0
-  const show = (positions: Positions, previous?: Positions, magnet?: Magnet, duration = 0) => {
+  const show = (state: State, previous?: State, magnet?: Magnet, duration = 0) => {
     const frame = ++revision
     if (previous && !magnet) cancelDockAfterglows()
-    for (const parcel of parcels) {
-      const box = boxes[parcel]
+    if (level.gate) cells[level.gate.cell].dataset.open = String(isGateOpen(level, state))
+    for (const [candidate, button] of magnets) {
+      if (candidate.toggle === undefined) continue
+      const repelling = isRepelling(state, candidate)
+      button.dataset.polarity = repelling ? 'push' : 'pull'
+      const arrow = button.querySelector('.magnet-arrow')
+      if (arrow) arrow.textContent = (repelling ? repelArrows : arrows)[candidate.side]
+    }
+    for (const [piece, box] of pieces) {
       for (const animation of box.getAnimations()) {
         // A new turn may replace the parcel animation just as the dock starts glowing.
         animation.oncancel = null
         animation.cancel()
       }
-      const next = positions[parcel]
-      const old = previous?.[parcel] ?? next
+      // Delivered parcels are -1; the crate is listed only on boards that have one and never leaves.
+      const next = state[piece] ?? -1
+      const old = previous?.[piece] ?? next
       box.hidden = next < 0
       if (next < 0 && (old < 0 || !magnet || !duration)) continue
-      const index = next < 0 ? old : next
-      const column = index % level.width + 1
-      const row = Math.floor(index / level.width) + 1
+      const [column, row] = cellPosition(level, next < 0 ? old : next)
       place(box, column, row)
       if (!duration || next === old) continue
       if (next < 0 && magnet) {
@@ -187,7 +220,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     const easing = staticPulse ? 'steps(1, end)' : 'ease-out'
     for (const index of magnet.lane) {
       if (!level.walls.has(index)) {
-        cells[index].animate([{ background: paint }, { background: 'var(--cell-bg)' }], { duration, easing })
+        cells[index].animate([{ backgroundColor: paint }, { backgroundColor: 'var(--cell-bg)' }], { duration, easing })
       }
     }
     const outline = mismatch ? 'var(--warning)' : paint
@@ -197,7 +230,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     }
   }
 
-  const tutorial = (ids: readonly string[], lane: TutorialLane, matchParcels = false) => {
+  const tutorial = (ids: readonly string[], lane: TutorialLane, matchParcels = false, features: readonly TutorialFeature[] = []) => {
     for (const cell of cells) cell.classList.remove('tutorial-cell', 'tutorial-dock-edge')
     for (const [magnet, button] of magnets) {
       const highlighted = ids.includes(magnet.id)
@@ -210,6 +243,11 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       }
     }
     for (const parcel of parcels) boxes[parcel].classList.toggle('tutorial-parcel', matchParcels)
+    crate?.classList.toggle('tutorial-feature', features.includes('crate'))
+    if (level.gate) {
+      cells[level.gate.switch].classList.toggle('tutorial-feature', features.includes('switch'))
+      cells[level.gate.cell].classList.toggle('tutorial-feature', features.includes('gate'))
+    }
   }
 
   let hintButton: HTMLButtonElement | undefined
