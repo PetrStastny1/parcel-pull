@@ -28,7 +28,7 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 - 1. 12. 2026: ověřen WebKit (macOS) a Firefox (Linux, kontejner Playwright). Žádná chyba hry, výsledky a otevřené body jsou v REPORT. Doplněn popis Retry po poškozené odpovědi (BRIEF §14, API.md).
 
 ## Běží
-- Push a CI PR #10.
+- Nic. PR #10 má zelené CI na b820f52 (běhy 46547403983 a 46547411652).
 
 ## Čeká
 - Codex (limit do 3. 12. 2026), Firefox na macOS, živé portály. Příkazy a podrobnosti jsou v REPORT.
