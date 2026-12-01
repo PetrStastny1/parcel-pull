@@ -1,9 +1,9 @@
 import { isWon, positionIndex, pull } from '../../src/game/logic/game.ts'
-import type { Board, Magnet, Positions } from '../../src/game/logic/game.ts'
+import type { Board, Magnet, State } from '../../src/game/logic/game.ts'
 
 type Visit = {
   key: number
-  positions: Positions
+  positions: State
   steps: number
   paths: number
   firstMove?: { from: Visit; magnet: Magnet }
@@ -20,12 +20,17 @@ function search(board: Board, allStates: boolean, maximum = Infinity) {
   }
   const visits = new Map([[start.key, start]])
   const queue = [start]
-  let goal: Visit | undefined
+  // A crate or polarity can tell won states apart, so a board may have several goals.
+  const goals: Visit[] = []
 
   for (const current of queue) {
     if (isWon(current.positions)) {
-      goal = current
-      if (!allStates) break
+      if (goals.length === 0 && !allStates) {
+        goals.push(...queue.filter((visit) => visit.steps === current.steps && isWon(visit.positions)))
+        break
+      }
+      goals.push(current)
+      continue
     }
     if (current.steps >= maximum) continue
     for (const magnet of board.magnets) {
@@ -48,25 +53,28 @@ function search(board: Board, allStates: boolean, maximum = Infinity) {
     }
   }
 
-  return { goal, visits }
+  const goal = goals[0]
+  if (goal === undefined) return { goals, visits }
+  const shortest = goals.filter(({ steps }) => steps === goal.steps)
+  return { goal, goals, visits, shortestSolutions: shortest.reduce((sum, { paths }) => sum + paths, 0) }
 }
 
 export function shortestRoute(board: Board, maximum?: number) {
-  const { goal } = search(board, false, maximum)
+  const { goal, shortestSolutions } = search(board, false, maximum)
   if (!goal) return undefined
 
   const moves = []
   for (let visit = goal; visit.firstMove; visit = visit.firstMove.from) {
     moves.push({ magnet: visit.firstMove.magnet, before: visit.firstMove.from.positions, after: visit.positions })
   }
-  return { minimum: goal.steps, shortestSolutions: goal.paths, moves: moves.reverse() }
+  return { minimum: goal.steps, shortestSolutions, moves: moves.reverse() }
 }
 
 export function solve(board: Board) {
-  const { goal, visits } = search(board, true)
+  const { goal, goals, visits, shortestSolutions } = search(board, true)
   if (goal === undefined) throw new Error(`Level ${board.id} has no solution`)
 
-  const winning = new Map([[goal.key, 0]])
+  const winning = new Map(goals.map(({ key }) => [key, 0]))
   for (const [key, distance] of winning) {
     const visit = visits.get(key)
     if (visit === undefined) throw new Error(`Unknown state ${key}`)
@@ -77,7 +85,7 @@ export function solve(board: Board) {
 
   return {
     minimum: goal.steps,
-    shortestSolutions: goal.paths,
+    shortestSolutions,
     winning: new Map(Array.from(winning, ([key, distance]) => [key.toString(36), distance])),
   }
 }

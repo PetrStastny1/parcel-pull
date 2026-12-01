@@ -30,8 +30,8 @@ for (const { locale, copy } of locales) {
         await expect(button(page, copy.play)).toBeFocused()
         await expect(page.locator('.game')).toBeHidden()
         await expect(page.getByRole('dialog')).toHaveCount(0)
-        await expect(progressValue(page, copy.completedLevels)).toHaveText('0 / 40')
-        await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 0 / 120')
+        await expect(progressValue(page, copy.completedLevels)).toHaveText('0 / 100')
+        await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 0 / 300')
 
         const actions = await title.getByRole('button').allTextContents()
         expect(actions).toEqual([copy.play, copy.levels, copy.settings])
@@ -74,14 +74,38 @@ test.describe('saved progress', () => {
     await page.goto('/')
     await expect(button(page, en.continue)).toBeFocused()
     await expect(button(page, en.play)).toHaveCount(0)
-    await expect(progressValue(page, en.completedLevels)).toHaveText('2 / 40')
-    await expect(progressValue(page, en.earnedStars)).toHaveText('★ 5 / 120')
+    await expect(progressValue(page, en.completedLevels)).toHaveText('2 / 100')
+    await expect(progressValue(page, en.earnedStars)).toHaveText('★ 5 / 300')
 
     await button(page, en.continue).click()
     await expect(page.locator('.level-label')).toHaveText('Level 3')
     await expect(titleScreen(page)).toBeHidden()
   })
 })
+
+for (const { locale, copy } of locales) {
+  test.describe(`${locale} three-digit star total at 320×480`, () => {
+    test.use({ locale, viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' })
+
+    test('keeps each progress value on one line inside its tile', async ({ page }) => {
+      const results = Object.fromEntries(Array.from({ length: 36 }, (_, index) => [index + 1, { moves: 99, stars: index ? 3 : 2 }]))
+      await page.addInitScript((saved) => localStorage.setItem('parcel-pull.progress', JSON.stringify(saved)),
+        { version: 2, sound: true, hints: 0, results })
+      await page.goto('/')
+      await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 107 / 300')
+      for (const label of [copy.completedLevels, copy.earnedStars]) {
+        const value = progressValue(page, label)
+        expect(await value.evaluate((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          const tile = element.parentElement!
+          return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+            fits: tile.scrollWidth <= tile.clientWidth }
+        })).toEqual({ lines: 1, fits: true })
+      }
+    })
+  })
+}
 
 test.describe('title navigation', () => {
   test.use({ locale: 'en-US', reducedMotion: 'reduce' })

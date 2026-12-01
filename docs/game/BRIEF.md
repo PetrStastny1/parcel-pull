@@ -16,7 +16,7 @@ Pro příležitostné hráče hlavolamů, sezení 2–10 minut, jednotlivé desk
 
 - Klepnutí vybere magnet. Během 160 ms se zvýrazní jeho pruh a krabice udělají společný krok. Doručení dostane vlastní zvuk a dok potvrdí splnění.
 - Deska začíná s viditelnými krabicemi i všemi ovladači. Hráč hledá pořadí tahů v omezeném počtu tahů podle §3 a může se kdykoli vrátit o krok nebo restartovat. Po doručení poslední krabice se nabídne pokračování.
-- První verze má 40 pevných úrovní. Hráč se vrací pro další desku nebo pro 3 hvězdy na rozehrané či již vyřešené desce.
+- Kampaň má 100 pevných úrovní. Úrovně 1–40 jsou původní desky, úrovně 41–100 postupně přidávají bednu, přepínací magnet a spínač s bránou podle §3 a §5. Hráč se vrací pro další desku nebo pro 3 hvězdy na rozehrané či již vyřešené desce.
 
 ## 3. Pravidla
 
@@ -28,7 +28,7 @@ Mřížka má 3–5 sloupců a 2–4 řádky. Pole je volné, obsazené jednou k
 4. Jakmile na desce žádná krabice nezbývá, vyhodnoť výhru. Za úspěšný tah, který změní alespoň jednu pozici nebo doručí zásilku, přičti 1 bez ohledu na počet přesunutých krabic.
 5. Mezi tahy má hráč neomezené `Undo` a `Restart`. Undo obnoví předchozí pozice i počet tahů. Restart vrátí vstupní stav a vynuluje tahy i historii. Spotřebovaná nápověda se počítá dál podle §12.
 6. Úroveň nemá čas ani životy, ale má limit tahů podle bodu 7. Ověř dosažitelnost výhry po každém úspěšném tahu. Jestliže z nového stavu výhra dosažitelná není, zobraz stav `Route blocked` s akcemi `Undo`, `Restart` a `Levels`. Undo obnoví poslední řešitelný stav. V tomto stavu je `Hint` nedostupná.
-7. Každá úroveň má limit tahů `minimum + rezerva`, kde `minimum` je nejmenší počet tahů z §5. Rezerva je 4 pro úrovně 1–5, 3 pro 6–20, 2 pro 21–30 a 1 pro 31–40. Zbývající tahy jsou limit, případně zvýšený o 5 z odměňované reklamy podle §12, minus počet tahů. Undo vrátí 1 tah, Restart vrátí plný limit a zahájí nový pokus. Pokud účinný tah vyčerpá limit a nevede k výhře, zobraz stav `Out of moves` / `Došly tahy`. Další tah v tomto stavu nelze provést. Pořadí vyhodnocení po tahu je výhra, zablokovaná trasa, došlé tahy.
+7. Každá úroveň má limit tahů `minimum + rezerva`, kde `minimum` je nejmenší počet tahů z §5. Rezerva je 4 pro úrovně 1–5, 3 pro 6–20, 2 pro 21–30 a 1 pro 31–100. Zbývající tahy jsou limit, případně zvýšený o 5 z odměňované reklamy podle §12, minus počet tahů. Undo vrátí 1 tah, Restart vrátí plný limit a zahájí nový pokus. Pokud účinný tah vyčerpá limit a nevede k výhře, zobraz stav `Out of moves` / `Došly tahy`. Další tah v tomto stavu nelze provést. Pořadí vyhodnocení po tahu je výhra, zablokovaná trasa, došlé tahy.
 
 | Situace | Výsledek |
 |---|---|
@@ -42,6 +42,15 @@ Mřížka má 3–5 sloupců a 2–4 řádky. Pole je volné, obsazené jednou k
 | Poslední zásilka doručena | Výhra má přednost před kontrolou zaseknutí i limitem tahů. Postup se uloží před zobrazením výsledku. |
 | Tah vyčerpá limit a zablokuje trasu | Zobrazí se `Route blocked`, protože další tahy z tohoto stavu k výhře nevedou. |
 
+### Nové prvky (úrovně 41–100)
+
+Úrovně 1–40 žádný z těchto prvků nemají a hrají se beze změny. Desky bez nových prvků mají stejná pravidla i klíče stavů jako dřív.
+
+- **Volné pole** je pole bez zdi, bez krabice nebo bedny a bez zavřené brány. Platí pro přitahování i odpuzování.
+- **Bedna** (nejvýše 1 na desku) je pohyblivá překážka bez symbolu. Magnet ji v pruhu táhne stejně jako krabici o 1 pole, blokuje ostatní a je jimi blokována. Desku nikdy neopustí, ani v krajním poli doku se symbolem. Na výhru nemá vliv: výhra nastane, jakmile nezbývá žádná krabice, i když bedna zůstane na desce. Tah, který posune jen bednu, je účinný: počítá se do tahů, zapíše se do historie a přepínacímu magnetu přepne polaritu.
+- **Přepínací magnet** (nejvýše 2 na desku, jen neutrální) začíná v režimu přitahování. Po každém účinném tahu tímto magnetem se jeho polarita přepne. Bezvýsledný tah polaritu nemění. Při odpuzování se pruh projde od protějšího okraje směrem k magnetu a každá krabice nebo bedna se posune o 1 pole od magnetu, pokud je cílové pole v okamžiku vyhodnocení volné. Pozdější kus může vstoupit do pole, které uvolnil dřívější. Na protějším okraji nic nevypadne, ani když tam stojí dok se shodným symbolem. Polarita je součást stavu: Undo ji vrací, Restart vrátí výchozí polaritu všech přepínacích magnetů.
+- **Spínač a brána** (nejvýše 1 dvojice). Brána je v daném tahu otevřená, právě když na začátku tahu stojí na spínači krabice nebo bedna. Během tahu se stav brány nemění, ani když kus spínač opustí nebo na něj vstoupí. Zavřená brána blokuje vstup jako zeď. Co v bráně stojí, může odejít vždy, takže krabici v bráně na krajním poli lze doručit i při zavřené bráně. Spínač je běžné pole, na které lze vstoupit. Na začátku nestojí na spínači ani v bráně žádná krabice ani bedna. Zobrazený stav brány je stav platný pro příští tah.
+
 ## 4. Ovládání
 
 Myš a dotyk aktivují magnet kliknutím či klepnutím. Pevná šipka každého ovladače ukazuje směr přitažení, symbol na doku značí přijímanou krabici. Poloha kurzoru ani délka stisku směr nemění. Tab prochází ovladače po obvodu od severní hrany zleva ve směru hodinových ručiček, pak ovládací panel. Enter a mezerník aktivují zaměřené tlačítko. `Z` vrací tah, `R` restartuje a Escape otevře pauzu během hry nebo zavře dialog podle §10. U nápovědy odpovídá pokračování, u zablokované trasy, došlých tahů a čekání na reklamu nemá žádný účinek. Klávesové zkratky platí jen v zaměřené hře, bez opakování při držení klávesy. Fokus má viditelný rámeček.
@@ -50,7 +59,7 @@ Dotykové cíle jsou minimálně 44 × 44 CSS px. Během pohybu (160 ms) nebo be
 
 ## 5. Úrovně a obtížnost
 
-Následující schéma určuje bajtově čitelné zápisy. `grid` čteme shora dolů a zleva doprava, `.` je volno a `#` je zeď. `docks` lze řadit libovolně. Řešič řadí akce podle stran `N,E,S,W`, pak podle stoupajícího indexu. `N` a `S` používají sloupce zleva od 1, `E` a `W` řádky shora od 1. Chybějící symbol je neutrální magnet.
+Následující schéma určuje bajtově čitelné zápisy. `grid` čteme shora dolů a zleva doprava, `.` je volno a `#` je zeď. `docks` lze řadit libovolně. Řešič řadí akce podle stran `N,E,S,W`, pak podle stoupajícího indexu. `N` a `S` používají sloupce zleva od 1, `E` a `W` řádky shora od 1. Chybějící symbol je neutrální magnet. V `grid` je `X` bedna, `+` spínač a `G` brána. Přípona `T` u neutrálního magnetu (například `W2T`) značí přepínací magnet.
 
 ```json
 {
@@ -60,17 +69,17 @@ Následující schéma určuje bajtově čitelné zápisy. `grid` čteme shora d
   "properties": {
     "grid": {
       "type": "array", "minItems": 2, "maxItems": 4,
-      "items": {"type": "string", "pattern": "^[.#ABC]{3,5}$"}
+      "items": {"type": "string", "pattern": "^[.#ABCX+G]{3,5}$"}
     },
     "docks": {
       "type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true,
-      "items": {"type": "string", "pattern": "^[NESW][1-5][ABC]?$"}
+      "items": {"type": "string", "pattern": "^[NESW][1-5]([ABC]|T)?$"}
     }
   }
 }
 ```
 
-Doplňková validace vyžaduje stejně dlouhé řádky, nejvýše 1 magnet na daném okraji pole, platné indexy a ke každému použitému symbolu právě 1 krabici a 1 dok. Alespoň 1 krabice. Pozice magnetu může sousedit i se zdí, pokud lze jeho pruh použít. ID je pozice od 1 v manifestu. Minima se dopočítají řešičem při sestavení.
+Doplňková validace vyžaduje stejně dlouhé řádky, nejvýše 1 magnet na daném okraji pole, platné indexy a ke každému použitému symbolu právě 1 krabici a 1 dok. Alespoň 1 krabice. Nejvýše 1 bedna. Spínač a brána jsou vždy oba, nebo ani jeden, nejvýše 1 dvojice. Nejvýše 2 přepínací magnety a přípona `T` jen u magnetu bez symbolu. Krabice ani bedna nemůže začínat na spínači ani v bráně, protože každé pole zápisu nese jen jeden znak. Pozice magnetu může sousedit i se zdí, pokud lze jeho pruh použít. ID je pozice od 1 v manifestu. Minima a tabulky vzdáleností vytvoří řešič příkazem `npm run generate:tables` (§14).
 
 ### Prvních 12 úrovní
 
@@ -109,7 +118,39 @@ Doplňková validace vyžaduje stejně dlouhé řádky, nejvýše 1 magnet na da
 3. Kandidáta přijme včetně hraničních hodnot tabulky a při alespoň 2 účinných magnetech na startu. Posun alespoň 2 krabic, které obě zůstanou na desce, musí nastat v prvním nejkratším řešení podle pořadí řešiče. Kandidáta s hromadně odstraněnými zdmi přepočítá a vyřadí původní desku, pokud odstranění nezměnilo minimum ani počet nejkratších řešení. Vyřadí duplicity vůči prvním 12 úrovním i přijatým kandidátům napříč fázemi. Ekvivalentní jsou desky, které se i s magnety shodují při otočení, zrcadlení nebo soustavném přejmenování symbolů.
 4. Fáze končí po přijetí 100 kandidátů nebo po 50 000 pokusech. Kurátor z nich ručním průchodem vybere postupně 4, 12 a 12 desek, obrátí pozornost na pestrost tras a uloží konkrétní manifest. Pokud je vhodných kandidátů málo, doplní fázi ručně vytvořenými deskami se stejným rozměrem a validačními pravidly. Do hry se ukládá manifest, výběr kurátora ovlivní pouze jeho obsah. Závěrečná fáze navíc zachovává tři původní těžké desky prototypu. Dvě pocházejí z pokračování téhož losovacího proudu za hranicí 50 000 pokusů. Všechny tři splní věcné filtry závěrečné fáze i společnou deduplikaci.
 
-Validátor hledá stavový graf do šířky. Hrana je pouze účinná aktivace magnetu. Počítá nejkratší sledy akcí, včetně odlišných akcí vedoucích do stejného stavu. Cykly a Undo se do počtu neberou. Klient pro každou úroveň při sestavení dostane kompaktní tabulku zbývající vzdálenosti od výhry pro dosažitelné řešitelné stavy. Klíčem jsou sloty `A,B,C` s indexem pole od nuly nebo zvláštní hodnotou pro nepřítomný symbol. Hra používá tabulku pro vyhodnocení zaseknutí a pro volbu prvního tahu, který zkracuje vzdálenost o 1.
+Validátor hledá stavový graf do šířky. Hrana je pouze účinná aktivace magnetu. Počítá nejkratší sledy akcí, včetně odlišných akcí vedoucích do stejného stavu. Cykly a Undo se do počtu neberou. Klient pro každou úroveň při sestavení dostane kompaktní tabulku zbývající vzdálenosti od výhry pro dosažitelné řešitelné stavy. Klíčem jsou sloty polarity, bedny a `A,B,C`, každý s 21 hodnotami. Slot bedny i krabice nese index pole od nuly zvýšený o 1, nebo 0 pro nepřítomnost. Polarita je bitová maska přepínacích magnetů v pořadí řešiče (bit 0 je první z nich), nastavený bit znamená odpuzování. Index stavu je `(((polarita · 21 + bedna + 1) · 21 + A + 1) · 21 + B + 1) · 21 + C + 1` zapsaný v soustavě o základu 36. Deska bez bedny a bez přepínacích magnetů má oba vyšší sloty nulové, takže její klíče jsou stejné jako před zavedením nových prvků. Výherních stavů může být víc, protože se mohou lišit polohou bedny nebo polaritou. Řešič z výherního stavu dál nehledá a počet nejkratších řešení sčítá přes všechny výherní stavy s nejmenším počtem tahů. Hra používá tabulku pro vyhodnocení zaseknutí a pro volbu prvního tahu, který zkracuje vzdálenost o 1.
+
+### Úrovně 41–100
+
+Úrovně 41–100 mají rezervu tahů 1 jako 31–40. Každá fáze má 12 desek. Výuková deska (kde je) stojí na začátku fáze, ostatní desky jsou seřazené podle neklesajícího minima.
+
+| Úrovně | Nové prvky | Krabice | Filtr minima | Vybraná minima | Nejkratší řešení | Seed |
+|---|---|---:|---:|---:|---:|---:|
+| 41 | Výuková, bedna | 1 | — | 4 | 1 | ruční |
+| 42–52 | Bedna | 2–3 | 14–22 | 15–22 | 1–256 | 410042 |
+| 53 | Výuková, přepínací magnet | 2 | — | 4 | 1 | ruční |
+| 54–64 | 1–2 přepínací magnety, případně bedna | 2–3 | 16–24 | 17–24 | 1–256 | 410054 |
+| 65 | Výuková, spínač a brána | 2 | — | 4 | 1 | ruční |
+| 66–76 | Spínač a brána, případně bedna | 2–3 | 16–24 | 17–24 | 1–256 | 410066 |
+| 77–88 | Právě dva typy, každá dvojice čtyřikrát | 2–3 | 18–26 | 20–26 | 1–256 | 410077 |
+| 89–100 | Bedna, 1–2 přepínací magnety, spínač a brána | 2–3 | 20–28 | 22–27 | 1–256 | 410089 |
+
+Medián minima je 19 pro úrovně 29–40, 23 pro 77–88 a 25,5 pro 89–100. Konkrétní desky, jejich pokusy a velikosti tabulek jsou v [PROTOTYPE](PROTOTYPE.md).
+
+Výukové desky jsou ručně navržené a mají jediné nejkratší řešení. Úroveň 41 (`["AX.", "..."]`, `E1A`, `S3`): první tah `E1A` přitáhne krabici i bednu, bedna zůstane na kraji u doku a nevypadne, takže ji hráč musí odsunout jižním magnetem. Úroveň 53 (`["A...", ".B.."]`, `N2A`, `N1B`, `E1T`): přepínací magnet nejdřív přitáhne A pod její dok, `N2A` doručí A a vytáhne B do horního řádku a přepínací magnet ji teď odpudí o pole pod dok B. Úroveň 65 (`["+AG", ".#B"]`, `N2A`, `E1B`, `N3`, `W1`): na začátku nic nestojí na spínači a deska nemá bednu. Hráč přesune A na spínač, B projde otevřenou branou a A potom odejde ze spínače ke svému doku. Když je brána trvale zavřená, deska nemá řešení.
+
+Generátor úrovní 41–100 používá stejný xorshift32 a Fisher–Yates jako fáze 13–40, pro každou fázi s vlastním seedem z tabulky. Deska je vždy 5 × 4. Jeden pokus losuje v tomto pořadí:
+
+1. počet krabic `2 + draw(2)`, počet magnetů `6 + draw(4)` a počet zdí `1 + draw(3)`,
+2. sadu nových prvků: ve fázi 77–88 dvojici `draw(3)` z pořadí bedna + přepínací magnet, bedna + brána, přepínací magnet + brána; ve fázích 54–64 a 66–76 přidá bednu, když `draw(2) = 1`; ostatní fáze mají pevnou sadu,
+3. s přepínacím magnetem jejich počet `1 + draw(2)`,
+4. zamíchání pozic magnetů a pak polí stejně jako ve fázích 13–40.
+
+Na zamíchaná pole umístí postupně krabice `A, B, C`, bednu `X`, spínač `+`, bránu `G` a zdi, pokud je sada obsahuje. Prvním magnetům přiřadí symboly krabic, dalším příponu `T` podle počtu přepínacích magnetů a zbylé jsou neutrální.
+
+Kandidát musí splnit filtry fází 13–40 (alespoň 2 účinné magnety na startu, minimum a počet nejkratších řešení v rozsahu tabulky, společný posun alespoň 2 krabic v prvním nejkratším řešení a vliv zdí). Navíc pro každý typ nového prvku zvlášť platí, že deska s odebraným prvkem má jiné minimum, nebo nemá řešení. Odebraná bedna je volné pole, přepínací magnet se stane obyčejným neutrálním magnetem na stejném místě a spínač i brána se stanou volnými poli. Deska se dvěma přepínacími magnety musí filtr splnit i pro každý z nich samostatně. Tabulka vzdáleností kandidáta má nejvýše 100 kB gzip jako zdrojový JSON i jako soubor, který z něj sestaví Vite (Vite převádí klíče platné jako identifikátory na pojmenované exporty, takže sestavený soubor je větší). Generátor proto tabulku sestaví stejně jako hra a větší kandidát se vyřadí. Velikost se měří jako gzip přes Node `zlib` na výchozí úrovni 6 (`gzipSync`), stejně jako v unit testech a v `tools/performance/measure.mjs`. Výpis `vite build` počítá gzip jinou kompresí a u desek 43, 47, 88 a 92 ukazuje přes 100 kB. Pro rozpočet platí měření přes `zlib`. Duplicity se vyřadí vůči úrovním 1–40, výukovým deskám a všem dříve přijatým kandidátům, se stejnou ekvivalencí při otočení, zrcadlení a přejmenování symbolů. Bedna, spínač, brána i přípona `T` jsou součástí klíče.
+
+Fáze končí po přijetí 100 kandidátů nebo po 200 000 pokusech. Kurátor z kandidátů vybral pro každé cílové minimum kandidáta s nejmenším počtem nejkratších řešení, při shodě dřívější pokus, a střídal sady prvků. Kurátorský výběr je uložený v `tools/solver/campaign.ts` a vypíše ho `node tools/solver/generate-campaign.ts --selection`. Unit test ověří, že každá vybraná deska je přesně deska vylosovaná v uvedeném pokusu své fáze.
 
 [Průchod prototypem a výstup řešiče](PROTOTYPE.md)
 
@@ -118,6 +159,7 @@ Validátor hledá stavový graf do šířky. Hrana je pouze účinná aktivace m
 1. Po zahájení úrovně 1 pulzuje západní dok, pruh a šipka k doku. Po prvním tahu se pulz přesune na mezeru mezi krabicí a dokem. Druhý tah spustí animaci doručení.
 2. Úroveň 2 po 1500 ms bez vstupu na 600 ms zvýrazní západní neutrální magnet. Po přesunu označí jižní dok. Výukové zvýraznění lze ignorovat, ovládání zůstává stejné.
 3. Úroveň 3 před prvním vstupem spojí symboly krabic a jejich doky krátkým pulzem. První účinný tah ukáže celý pruh i pohyb obou krabic, pokud jsou v něm. Při cizím doku se při pokusu zobrazí 100ms obrys nesouladu na krabici i doku. Další krok si volí hráč.
+4. Nové prvky z §3 se učí stejně neverbálně, bez textového okna. Při zahájení výukové desky bez provedeného tahu dostane nový prvek na 1500 ms akcentový obrys s mezerou od vlastního rámu, akcentově tónovanou plochu a pulz: úroveň 41 bednu, úroveň 53 přepínací magnet a úroveň 65 spínač i bránu. Po vstupu myší nebo dotykem nemá první magnet viditelný rámeček fokusu, aby zvýraznění zůstalo hlavní věcí na desce. Po vstupu klávesnicí rámeček fokusu zůstává. Zvýraznění neblokuje vstup, první účinný tah ho ukončí a po návratu na začátek (Undo, Restart, pokračování z pauzy) se ukáže znovu. Při omezeném pohybu je obrys statický a zmizí po 120 ms. Čtečka obrazovky dostane popis prvků podle §10, ne výukový text.
 
 ## 7. Skóre a odměny
 
@@ -138,6 +180,13 @@ S nastavením omezeného pohybu se změny zobrazí ihned, zvýraznění zůstane
 ## 9. Vizuální styl
 
 Světle šedá plocha `#F2F5F8`, bílý panel `#FFFFFF`, tmavý text `#172434`, stěna `#48596B` s diagonálním vzorem. Zásilky mají akcenty `#1367A5` kruh, `#805111` trojúhelník a `#623F8C` čtverec. Bílé symboly a tmavé popisky mají kontrast alespoň 4,5:1 proti příslušné ploše. Obrys fokusu a aktivní šipky mají alespoň 3:1. Každý symbol je čitelný i v odstínech šedi. Systémové bezpatkové písmo, pozadí a krabice z jednoduchých geometrických tvarů.
+
+Nové prvky z §3 používají jen neutrální odstíny z tokenů (`--label-secondary`, `--magnet-bg`, `--cell-bg`), akcent jen pro výukový obrys a fokus. Každý se liší tvarem a vzorem, takže je rozeznatelný i v odstínech šedi, ve světlém i tmavém režimu:
+
+- **Bedna** je čtvercová krabice s téměř ostrými rohy, silným rámem a diagonálním křížem (vzpěrami) na světlé ploše, bez symbolu. Má velikost krabice, ale krabice jsou plně barevné se zaoblenými rohy a bílým symbolem a zeď vyplňuje celé pole tmavým šikmým pruhováním. Pohybuje se stejnou animací jako krabice (160 ms při tahu, 120 ms při Undo) a při omezeném pohybu se přesune hned.
+- **Přepínací magnet** má kruhový ovladač s výrazným 2px okrajem, běžný magnet i dok mají zaoblený čtverec. Šipka ukazuje aktuální směr: při přitahování k magnetu (stejně jako běžný magnet na téže hraně), při odpuzování od magnetu do desky. Při přitahování je okraj plný, při odpuzování čárkovaný, takže polarity rozliší i hráč, který nevnímá směr šipky.
+- **Spínač** je běžné pole s kroužkem a středovou tečkou (nášlapná deska).
+- **Brána** je pole se svislými mřížemi a vodorovnou lištou nahoře. Zavřená brána má mříže přes celé pole, otevřená je má vytažené do horního pásu, takže zbytek pole je volný. Od zdi se liší svislými světlými a tmavými pruhy místo plné tmavé plochy se šikmým vzorem. Zobrazený stav je stav pro příští tah a mění se po každém tahu, Undo a Restartu.
 
 Minimum herní plochy je 320 × 480 CSS px na výšku a 568 × 320 na šířku při 100% zvětšení. Mřížka včetně obou stran s magnety je nejvýše 7 × 6 buněk po 44 px při minimální velikosti. V portrétu ovládací lišta pod mřížkou, v krajině vpravo. Dialogy mají vlastní svislý posuv podle potřeby.
 
@@ -161,7 +210,7 @@ Náčrt schematicky ukazuje hrany, neutrální ovladače a doky se symbolem. Př
 | Úvodní obrazovka | Samostatná obrazovka přes celé okno, deska ani dialog pod ní nejsou vidět. Velký název hry jako logo, nad ním malá dekorativní scéna: dok-magnet ve smyčce přitáhne krabici po pruhu do doku. Při omezeném pohybu zůstane scéna statická. Pod logem počet dokončených úrovní z celkového počtu a součet nejlepších hvězd z maxima kampaně pod popisky `Completed levels` / `Dokončené úrovně` a `Earned stars` / `Získané hvězdy`, i při nulovém postupu. Pod nimi velké primární tlačítko a pod ním vedle sebe `Levels` a `Settings`. Při nedostupném úložišti zobrazí `Progress won't save`. Na výšku je vše v jednom sloupci, na šířku při malé výšce je logo se scénou vlevo a pokrok s tlačítky vpravo. Bez posuvu při 320 × 480 i 568 × 320. |
 | První vstup | Úvodní obrazovka s primárním tlačítkem `Play`. Play odhalí desku 1 i výukový pulz. |
 | Menu při návratu | Úvodní obrazovka s primárním tlačítkem `Continue`, pokud existuje uložený rozehraný stav nebo výsledek. `Continue` otevře uložený rozehraný stav, jinak první nedohranou úroveň, po všech výhrách výběr úrovní. Výběr úrovní a nastavení se otevřou jako dialog nad úvodní obrazovkou a po zavření vrátí fokus na tlačítko, které je otevřelo. |
-| Výběr úrovní | Seznam 1–40 se získanými hvězdami a stavem zámku. Aktivace dostupné úrovně otevře její rozehraný stav, pokud je právě ona uložená, jinak začne od začátku. Výběr jiné úrovně nahradí aktuální rozehraný stav. `Back` obnoví výchozí obrazovku. |
+| Výběr úrovní | Seznam 1–100 ve čtyřech sloupcích se získanými hvězdami, zamčené úrovně místo hvězd ukazují ikonu zámku. Seznam se posouvá uvnitř dialogu, záhlaví s křížkem a akce zůstávají viditelné i při 320 × 480 a 568 × 320. Při otevření se posune na první nedohranou odemčenou úroveň, dá jí fokus a odliší ji plnou akcentovou plochou (přístupně `aria-current`). Rámeček má jen fokus klávesnice. Po dohrání všech úrovní dostane fokus úroveň 1. Aktivace dostupné úrovně otevře její rozehraný stav, pokud je právě ona uložená, jinak začne od začátku. Výběr jiné úrovně nahradí aktuální rozehraný stav. `Back` obnoví výchozí obrazovku. |
 | Hra | Číslo úrovně, mřížka, tahy a vedle nich výrazný štítek zbývajících tahů `N left` / `Ještě N` (při 2 a méně ve výstražné barvě; v úzkém panelu na šířku vždy pod počtem tahů; čtečka dostane ve stavovém hlášení plné `Moves left: N` / `Zbývá tahů: N`), Undo, Restart, Hint, Pause. Undo beze změny historie je neaktivní. Hint od úrovně 4 otevře dialog, pokud má hráč bezplatné použití nebo možnost požádat o odměňovanou reklamu. |
 | Pauza | `Resume`, `Levels`, `Settings`. Návrat z nastavení otevře stejnou pauzu. Ztráta viditelnosti během aktivní hry dokončí již vyhodnocený tah bez přehrání zbytku animace a uloží stav. Pokud vznikla výhra nebo zablokování, vrátí se přímo odpovídající stav, jinak hra přejde do pauzy. |
 | Výhra | Hvězdy, výsledný počet tahů, `Next`, `Replay`, `Levels`. Po dokončení celé kampaně zobrazí závěrečný souhrn. |
@@ -179,6 +228,8 @@ Escape a klepnutí na pozadí dialogu odpovídají křížku, pokud lze zavřít
 
 Po závěru hry se přesun fokusu řídí primární akcí aktuálního stavu. Po opuštění dialogu se fokus vrací na vyvolávající ovladač, pokud je stále dostupný. Textový stav mřížky, účinek tahu a zbývající zásilky jsou dostupné čtečce obrazovky.
 
+Čtečka obrazovky dostane nové prvky z §3 v en i cs se stejnými klíči. Popis desky uvede kromě zdí polohu spínače a brány (`Switch at column 1, row 1.` / `Spínač ve sloupci 1 a řádku 1.`, `Gate at …` / `Brána ve …`). Stavové hlášení po každém tahu, Undo a Restartu obsahuje polohu bedny (`Crate, column 2, row 1` / `Bedna, sloupec 2, řádek 1`) a stav brány pro příští tah (`Gate is open` / `Brána je otevřená`, `Gate is closed` / `Brána je zavřená`). Hlášení účinku tahu zmíní posun bedny (`Crate moved` / `Bedna se posunula`) a změnu brány (`Gate opened` / `Brána se otevřela`, `Gate closed` / `Brána se zavřela`). Přístupný název přepínacího magnetu uvádí aktuální polaritu (`Toggle magnet, right edge, position 1, pulling` / `Přepínací magnet, pravý okraj, pozice 1, přitahuje`, při odpuzování `pushing` / `odpuzuje`).
+
 ## 11. Zvuk
 
 Web Audio se aktivuje až po prvním vstupu. Všechny zvuky jsou syntetizované, bez hudby a stahování dalších souborů. Cvaknutí 45 ms, tlumené klepnutí 55 ms, tón doku 140 ms, výherní motiv do 340 ms. Výchozí hlasitost hlavní větve 0,20 lineárně, volba `Sound` nastavuje 0,20 nebo 0. Během přehrávání reklamy a skryté karty je hlasitost 0, poté se vrátí nastavení hráče.
@@ -189,7 +240,7 @@ Web Audio se aktivuje až po prvním vstupu. Všechny zvuky jsou syntetizované,
 - `Hint` od úrovně 4 otevře přerušené hraní a ukáže 3 sekundy zvýraznění 1 magnetu, který leží na nejkratší trase. Zvýraznění skončí také při dalším účinném tahu. Nabídka s ikonou videa a stejně velkým tlačítkem jako Resume je k dispozici od úrovně 6 jen v dialogu, pokud adaptér pro danou platformu a režim podporuje žádost o odměňované video. Dostupnost konkrétního videa potvrdí až výsledek SDK. Bezplatné použití stojí 1 získanou nápovědu. Nejvýše 1 použitá nápověda a 1 žádost o odměňovanou reklamu pro dané ID úrovně za relaci (jedno načtení stránky), Restart ani Replay limity neodstraní. Přerušení, chyba a zrušení reklamy nápovědu neposkytnou. Při výběru bezplatné nápovědy je dostupné také pokračování bez nápovědy. Po přehrání SDK potvrzené odměny se nápověda připraví ihned a 3sekundové zvýraznění začne při návratu do aktivní hry.
 - Ve stavu `Došly tahy` je nabídka `+5 moves` / `+5 tahů` dostupná, pokud adaptér podporuje odměňované video a v aktuálním pokusu ještě nebyla podána žádost. Pokus začíná novou hrou úrovně, `Restart` nebo `Replay` a trvá i přes obnovení stránky. Žádost se uloží s rozehraným stavem ještě před voláním SDK, takže druhá žádost v témže pokusu není možná, ani po neúspěchu. Ochrana platí v jedné kartě a přes obnovení stránky, ne mezi souběžně otevřenými kartami, kde rozehraný pokus platí podle posledního zápisu. Dokončená reklama přidá 5 tahů k limitu pokusu a vrátí hru do aktivního hraní se startem, nebo do pauzy při skryté kartě. Undo bonus neodebírá. Zrušení nebo chyba ponechá okno otevřené s textem `Video unavailable` bez nabídky a bez události start. Lokální adaptér bez SDK nabídku nezobrazí.
 - Načítání mapuj na CrazyGames `loadingStart()` při zahájení a `loadingStop()` při zobrazení první připravené desky. Poki použije `gameLoadingFinished()` při zobrazení první připravené desky. Gameplay start signalizuje vstup po výběru `Play` či úrovně nebo návrat z pauzy. Stop signalizuje výhru, zablokování, došlé tahy, pauzu, odchod z úrovně nebo otevření nabídky nápovědy. Po Undo nebo restartu z blokovací vrstvy start obnoví. Události start a stop se párují a neduplikují. Pouhá změna fokusu okna SDK událost nevyvolá. Přechod hry do skutečné pauzy při skrytí karty vyvolá stop jen z aktivního hraní. Přechod do další úrovně jde po výhře přes stop, `Next`, volání reklamy a start. Během reklamy se další události hry do SDK neposílají. Resume z Hint obnoví hraní a vyšle start, stejně jako bezprostřední návrat po úspěšné nápovědě. Pokud je karta skrytá, přechod po průběžné reklamě nebo po úspěšné odměně skončí v pauze a start vyšle až viditelné Resume. Po úspěšné odměně se do té doby drží zvýraznění v paměti. Neúspěšná odměňovaná reklama ponechá dialog Hint otevřený bez události start a ukáže obecný text `Video unavailable`. [Poki SDK](https://developers.poki.com/guide/sdk-overview), [CrazyGames herní události](https://docs.crazygames.com/sdk/game/)
-- Pokrok je lokální a verzovaný. Ukládá se nejvyšší dostupná úroveň, dokončení a nejlepší tahy a hvězdy každé úrovně, poloha a historie tahů 1 rozehrané desky včetně příznaků žádosti o bonus a přiděleného bonusu, zásoba nápověd a zvuk. Zápis nastane po tahu, Undo, restartu, výhře, změně zásoby a nastavení. Pokud lokální uložení není dostupné, hra pokračuje v paměti a při vstupu zobrazí `Progress won't save`. Neplatný formát se ignoruje, vstup je čistý. Rozehraný pokus uložený s více tahy, než povoluje limit podle §3, se zahodí jako neplatný. `Continue` pak postupuje jako bez uloženého pokusu a výsledky, hvězdy i odemčení zůstanou. Při úspěšném načtení zaseknuté desky se obnoví blokovací stav s Undo. Uložení pod stejným původem v prohlížeči se zachová i po obnově stránky. Převod uloženého prototypu zachová identity výsledků a jediného platného rozehraného pokusu včetně historie. Původní úrovně 13–15 se přemapují na 40, 39 a 38. Zásoba se při převodu přizná jednorázově po jedné nápovědě za každé tři různé platné výhry, nejvýše tři. [Kontrakt migrace](../plan/API.md)
+- Pokrok je lokální a verzovaný. Ukládá se nejvyšší dostupná úroveň, dokončení a nejlepší tahy a hvězdy každé úrovně, poloha a historie tahů 1 rozehrané desky (na deskách s bednou včetně její polohy a na deskách s přepínacími magnety včetně polarity) včetně příznaků žádosti o bonus a přiděleného bonusu, zásoba nápověd a zvuk. Zápis nastane po tahu, Undo, restartu, výhře, změně zásoby a nastavení. Pokud lokální uložení není dostupné, hra pokračuje v paměti a při vstupu zobrazí `Progress won't save`. Neplatný formát se ignoruje, vstup je čistý. Rozehraný pokus je neplatný také tehdy, když bedna stojí mimo desku, na zdi nebo na krabici, polarita není celé číslo od 0 do `2^n − 1` pro `n` přepínacích magnetů, nebo stav nese bednu či polaritu na desce, která je nemá. Kontrola při startu potřebuje jen manifest a minima, tabulku vzdáleností nenačítá. Rozehraný pokus uložený s více tahy, než povoluje limit podle §3, se zahodí jako neplatný. `Continue` pak postupuje jako bez uloženého pokusu a výsledky, hvězdy i odemčení zůstanou. Při úspěšném načtení zaseknuté desky se obnoví blokovací stav s Undo. Uložení pod stejným původem v prohlížeči se zachová i po obnově stránky. Převod uloženého prototypu zachová identity výsledků a jediného platného rozehraného pokusu včetně historie. Původní úrovně 13–15 se přemapují na 40, 39 a 38. Zásoba se při převodu přizná jednorázově po jedné nápovědě za každé tři různé platné výhry, nejvýše tři. [Kontrakt migrace](../plan/API.md)
 - Lokální adaptér bez SDK hlásí odměňovaná videa jako nedostupná a pokračuje přes průběžné reklamy okamžitě. Při testu se dá vyměnit za řízený adaptér pro úspěch, zrušení a chybu. Adaptér CrazyGames Basic Launch deaktivuje oba typy požadavků na reklamu a skryje nabídku videa. Při stavbě ověřit aktuální dokumentaci obou portálů. Distribuce na obou závisí na podmínkách přijetí a zvolené spolupráci. [CrazyGames video SDK](https://docs.crazygames.com/sdk/video-ads/), [Poki modely spolupráce](https://developers.poki.com/guide/revenue-deal-types)
 
 ## 13. Měření
@@ -206,10 +257,12 @@ Při načtení má přednost ruční volba uložená v lokálním nastavení. Po
 
 Celý první download nejvýše 500 kB komprimovaně bez SDK, zobrazení prvního ovladatelného stavu do 2 s při 5 Mb/s, RTT 100 ms a 4× CPU zpomalení Chrome. Animace cílí na 60 snímků za sekundu. Při měření 10 po sobě spuštěných tahů v Chrome se 4× zpomalením musí mít alespoň 95 % snímků animace interval do 17 ms; žádný dlouhý úkol přes 50 ms při tahu. Tabulka dosažitelnosti se načte před aktivací desky.
 
+Každá deska má vlastní tabulku vzdáleností `src/levels/distances/<id>.json` a minima všech desek jsou v `src/levels/minimums.json`. Oba výstupy vytvoří řešič příkazem `npm run generate:tables` z manifestu `src/levels/boards.json`. Hra tabulku načte dynamickým importem při otevření desky a Vite z každé tabulky udělá samostatný soubor, takže první stažení obsahuje jen tabulku otevřené desky. Rychlé načtení ponechá dosavadní obrazovku. Pokud trvá déle než 200 ms, zobrazí se dialog `Loading level…` / `Načítáme úroveň…` bez akcí. Do načtení deska nepřijme tah, Undo, Restart, nápovědu ani kontrolu zablokování a nevyšle gameplayStart. Selhání načtení, nebo načítání delší než 10 s, zobrazí dialog `Level didn't load` / `Úroveň se nenačetla` s akcemi `Retry` / `Zkusit znovu` a `Levels` / `Úrovně`. Escape ho nezavře. Tabulka, která dorazí až po vypršení limitu, se zahodí: deska se neaktivuje a nic se neuloží. Retry po síťovém selhání (přerušené spojení, chyba serveru) pošle nový požadavek (ověřeno v Chromiu a WebKitu). Když požadavek doběhne s poškozeným obsahem a modul nejde zpracovat, prohlížeč si chybu modulu pamatuje a Retry nový požadavek nepošle. Pomůže obnovení stránky. Když původní požadavek po limitu dál visí, Chromium při Retry čeká na tentýž požadavek: deska se načte, pokud doběhne během tohoto pokusu, jinak po dalších 10 s přijde stejná chyba. Když prohlížeč požadavek ukončí, pokus skončí chybou a další Retry pošle nový požadavek. Do té doby pomůže obnovení stránky. Postup ani rozehraný pokus se nezapíše, dokud se tabulka nenačte, a chyba se předá prohlížeči přes `reportError`. Každá tabulka má nejvýše 100 kB komprimovaně. Unit test hlídá zdrojové soubory, `tools/performance/measure.mjs` sestavené soubory. Automatický test `tools/performance/budget.test.ts` v `npm test` sestaví produkční build přes Vite API do dočasného adresáře a sečte gzip (úroveň 6) souborů prvního stažení bez SDK: `index.html`, vstupní JS s jeho statickými importy, CSS a tabulku úrovně 1. Selže nad 500 kB nebo když první stažení obsahuje jinou tabulku než tabulku úrovně 1. Měření `node tools/performance/measure.mjs [id]` na produkčním buildu změří první stažení až do ovladatelné úrovně 1 včetně její tabulky, čas do tohoto stavu a prvních `min(10, minimum)` tahů nejkratšího řešení desky `id` (výchozí 12), takže kratší deska, například úroveň 1, se změří na celé řešení.
+
 ## 15. Akceptační kritéria
 
 1. Unit testy pokrývají všechny logické okrajové případy v §3, výhru, počítání tahu, Undo, Restart, hodnocení a detekci nedosažitelného cíle.
-2. Všech 40 finálních desek projde řešičem a splní limity fáze. Prvních 12 odpovídá záznamu v prototypu. Generátor použije stejný seed dvakrát a vrátí stejný proud kandidátů.
+2. Všech 100 finálních desek projde řešičem a splní limity fáze. Prvních 12 odpovídá záznamu v prototypu. Generátor použije stejný seed dvakrát a vrátí stejný proud kandidátů.
 3. Playwright dokončí úroveň 1 na desktopu a ve viewportech 320 × 480 a 568 × 320. Samostatně ověří klávesnicí její dokončení, čitelné zaměření, 44px cíle, žádný posuv celé herní plochy, potlačení druhého vstupu během animace a ukončení dotyku mimo ovladač bez aktivace.
 4. Playwright v úrovni 3 ověří tah dvou krabic, doručení a zablokovanou trasu po `E3B → N2` a její návrat přes Undo. Dokončení a hvězdy zůstanou po obnovení stránky, poslední rozpracovaná deska obnoví pozice i Undo.
 5. Testovací adaptér ověří průběžnou reklamu jen po Next, deaktivaci reklamních žádostí v Basic Launch, návrat do pauzy po reklamě při skryté kartě, párování lifecycle událostí, zablokování vstupů, ztlumení během přehrávání, chybu a návrat, přesně jednu odměnu při dokončení a žádnou při chybě či zrušení. Bez SDK jsou všechny desky dostupné dosažením výhry a bezplatná nápověda funguje.
@@ -222,6 +275,13 @@ Celý první download nejvýše 500 kB komprimovaně bez SDK, zobrazení prvníh
 11. Playwright ověří úvodní obrazovku v obou jazycích při 320 × 480 i 568 × 320: logo, scénu a pokrok celé v obraze, skrytou desku, pořadí a velikost akcí `Play`, `Levels`, `Settings` s cíli nejméně 44 × 44 CSS px a žádný posuv. S uloženým postupem ověří `Continue` a součty, dále návrat fokusu z nastavení a výběru, změnu jazyka nad úvodní obrazovkou a návrat z pauzy přes `Menu`. Ověří nekonečnou smyčku scény a její vypnutí při omezeném pohybu.
 12. Limit tahů odpovídá tabulce rezerv z §3 (unit test na hranicích 5/6, 20/21, 30/31 a 40). Playwright ověří odpočet zbývajících tahů, okno `Došly tahy` po vyčerpání, Undo s návratem tahu, Restart s plným limitem, přednost výhry i zablokované trasy, obnovení okna po obnovení stránky, přidání 5 tahů po dokončené odměně se zachováním po Undo a obnovení, a při zrušení či chybě jedinou žádost v pokusu s textem `Video unavailable`. Bez SDK se nabídka nezobrazí.
 
+13. Bedna, přepínací magnet v obou polaritách, spínač a brána otevřená i zavřená vypadají podle §9. Playwright ověří polohu bedny a její animaci 160 ms při tahu a 120 ms při Undo jako u krabic, okamžitý přesun při omezeném pohybu, kruhový tvar přepínacího magnetu, šipku a polaritu po účinném tahu, Undo i Restartu, stav brány po tahu, Undo a Restartu a odlišné vzory zdi, bedny, brány, spínače a volného pole. Schválené snímky jsou v `docs/design/approved/`.
+14. Playwright ověří v en i cs popis spínače a brány, polohu bedny a stav brány ve stavovém hlášení, hlášení posunu bedny, otevření i zavření brány a polaritu v přístupném názvu přepínacího magnetu.
+15. Playwright ověří zvýraznění nového prvku na úrovních 41, 53 a 65: trvá nejvýše 1500 ms, neblokuje tah a při omezeném pohybu je statické a zmizí do 120 ms.
+16. Výběr úrovní ukáže 1–100 s hvězdami a zámky a jde posouvat s dostupným křížkem při 320 × 480 i 568 × 320. Úvodní obrazovka ukazuje maximum 100 úrovní a 300 hvězd, závěrečný souhrn přijde až po úrovni 100 a `recordCompletion` počítá podíl ze 100. Hráč s výhrami 1–40 uloženými před aktualizací má odemčenou úroveň 41 a `Continue` ho na ni pošle.
+17. Rozehraný pokus na desce s bednou a přepínacím magnetem obnoví po obnovení stránky polohy, polaritu (i viditelně) a historii Undo. Nápověda, `Route blocked` a `Out of moves` fungují na deskách s bednou, přepínacím magnetem i spínačem s bránou. Desky s novými prvky se vejdou do 320 × 480 i 568 × 320 v obou jazycích bez posuvu a s cíli 44 × 44 px. Playwright projde řešení všech 100 desek.
+18. `node tools/performance/measure.mjs` bere za dokončený tah i pohyb bedny a na produkčním buildu projde pro výchozí desku i desku 92 s největší tabulkou z 41–100.
+
 ## 16. Mimo rozsah první verze
 
 Backend, účty, žebříčky, platby, denní úlohy, editor, barevné skiny, fyzika, multiplayer, reklama během tahu a bannery uvnitř plochy.
@@ -231,6 +291,7 @@ Backend, účty, žebříčky, platby, denní úlohy, editor, barevné skiny, fy
 - **K potvrzení Petrem před zveřejněním:** finální název a pořadí cílových portálů podle podmínek přijetí. Pro návrh používáme pracovní název Parcel Pull.
 - Magnetické tahy v pruhu mají blízké předchůdce. V testu ověřit, že hráči samostatně popíšou, že uvolněním jednoho doku připravují cestu další krabici.
 - Obtížnost má růst díky přesměrování a uvolňování cesty. Delší nejkratší řešení samo o sobě obtížnost nezaručuje.
+- Později zvážit načítání tabulek přes `fetch` s `AbortController`, aby Retry po vypršení limitu zrušil visící požadavek a poslal nový i v Chromiu.
 - Ověřeno na 12 deskách počítáním tahů, 40 desek je rozsah první verze. Skutečná délka sezení, použitelnost a zájem o nápovědu jsou hypotézy.
 
 ## 18. Test s lidmi (dělá Petr)

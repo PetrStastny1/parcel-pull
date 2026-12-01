@@ -10,7 +10,8 @@
     "typecheck": "tsc",
     "lint": "oxlint --deny-warnings src tools e2e",
     "test": "node --test \"src/**/*.test.ts\" \"tools/**/*.test.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "generate:tables": "node tools/solver/generate.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

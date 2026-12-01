@@ -55,15 +55,15 @@ async function checkFit(page: Page) {
   }
 }
 
-test('plays all forty solutions and persists completion and stars', async ({ page }) => {
-  test.setTimeout(90_000)
+test('plays all hundred solutions and persists completion and stars', async ({ page }) => {
+  test.setTimeout(300_000)
   const generatedRoutes = boards.slice(routes.length).map((board) => {
     const solution = shortestRoute(board)
     if (!solution) throw new Error(`Level ${board.id} has no solution`)
     return solution.moves.map(({ magnet }) => magnet.id).join(' ')
   })
   const campaignRoutes = [...routes, ...generatedRoutes]
-  expect(campaignRoutes).toHaveLength(40)
+  expect(campaignRoutes).toHaveLength(100)
 
   await start(page)
   for (const [index, route] of campaignRoutes.entries()) {
@@ -89,7 +89,7 @@ test('plays all forty solutions and persists completion and stars', async ({ pag
   }
   await expect(action(page, 'Replay')).toBeVisible()
   await expect(action(page, 'Next level')).toHaveCount(0)
-  await expect(page.getByRole('img', { name: 'Stars: 120' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Stars: 300' })).toBeVisible()
   await action(page, 'Levels').click()
   await action(page, 'Back').click()
   await expect(page.getByRole('heading', { name: 'All levels complete' })).toBeVisible()
@@ -99,7 +99,7 @@ test('plays all forty solutions and persists completion and stars', async ({ pag
   for (let level = 1; level <= campaignRoutes.length; level += 1) {
     await expect(action(page, `Level ${level}, stars: 3`)).toBeEnabled()
   }
-  await expect(page.locator('button[data-level]')).toHaveCount(40)
+  await expect(page.locator('button[data-level]')).toHaveCount(100)
 })
 
 test('returns to the same victory after closing the level picker', async ({ page }) => {
@@ -315,3 +315,34 @@ test.describe('Czech compact layout', () => {
     }
   })
 })
+
+const elementBoards = [
+  41, 53, 65, 92,
+  boards.slice(40).reduce((largest, board) => board.magnets.length > largest.magnets.length ? board : largest).id,
+]
+
+for (const { locale, resume, label } of [
+  { locale: 'en-US', resume: 'Continue', label: 'Level' },
+  { locale: 'cs-CZ', resume: 'Pokračovat', label: 'Úroveň' },
+]) {
+  test.describe(`${locale} compact layout with new board elements`, () => {
+    test.use({ locale })
+
+    test('fits boards with the crate, toggle magnets, switch and gate at both minimum sizes', async ({ page }) => {
+      await page.goto('/')
+      for (const id of elementBoards) {
+        const results = Object.fromEntries(boards.slice(0, id - 1).map((board) => [board.id, { moves: 99, stars: 1 }]))
+        await page.evaluate((results) => {
+          localStorage.setItem('parcel-pull.progress', JSON.stringify({ version: 2, sound: false, hints: 0, results }))
+        }, results)
+        await page.reload()
+        await action(page, resume).click()
+        await expect(page.locator('.level-label')).toHaveText(`${label} ${id}`)
+        for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }]) {
+          await page.setViewportSize(viewport)
+          await checkFit(page)
+        }
+      }
+    })
+  })
+}

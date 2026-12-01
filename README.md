@@ -1,6 +1,6 @@
 # Parcel Pull
 
-A bilingual browser puzzle with forty levels. Activate an edge magnet to pull parcels one cell toward it. A parcel leaves the board when its matching dock pulls it from the edge.
+A bilingual browser puzzle with one hundred levels. Activate an edge magnet to pull parcels one cell toward it. A parcel leaves the board when its matching dock pulls it from the edge.
 
 ## Run locally
 

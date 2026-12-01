@@ -2,7 +2,21 @@
 
 ## Úrovně
 
-`src/levels/index.ts` exportuje `levels: readonly Level[]` v pořadí kampaně a `legacyLevelIds: Readonly<Record<number, number>>` s původními čísly 13–15 a novými čísly stejných desek. Prvních 12 má stejné ID i data. Rozhraní `Level` z `src/game/logic/game.ts` zachová `minimum` a `winning`, přidá `distances: Readonly<Partial<Record<string, number>>>` mapovanou přes `positionKey`. Nápověda projde `level.magnets` a vybere první účinný tah, který sníží vzdálenost o 1.
+`src/levels/index.ts` exportuje `levels: readonly Level[]` v pořadí kampaně, `legacyLevelIds: Readonly<Record<number, number>>` s původními čísly 13–15 a novými čísly stejných desek a `loadDistances(level: Level): Promise<DistanceTable>`. Prvních 12 má stejné ID i data.
+
+Typy jsou v `src/game/logic/game.ts`:
+
+- `State` = `{ A, B, C }` (index pole od 0, `-1` je doručená nebo nepoužitá krabice) a navíc `crate` (index pole bedny) právě na deskách s bednou a `polarity` (bitová maska, nastavený bit = odpuzování) právě na deskách s přepínacím magnetem. Deska bez nových prvků má stav beze změny jen s `A, B, C`.
+- `Magnet` = `{ id, side, index, lane, parcel?, toggle? }`. `toggle` je číslo bitu polarity (0 nebo 1) u přepínacího magnetu, bity jdou v pořadí řešiče. `id` je kód z manifestu, například `W2T`.
+- `Board` = `{ id, width, height, walls, gate?, magnets, initial: State }`, kde `gate` = `{ cell, switch }` jsou indexy brány a spínače.
+- `Level` = `Board & { minimum }`. Tabulka vzdáleností už není součástí `Level`.
+- `DistanceTable` = `Readonly<Partial<Record<string, number>>>` mapuje `positionKey(state)` na počet tahů do výhry. Chybějící klíč znamená zablokovanou trasu.
+
+Pravidla: `pull(board, state, magnet)` vrátí nový stav, nebo stejný objekt při bezvýsledném tahu. `isWon(state)` hodnotí jen krabice. `isRepelling(state, magnet)` vrací aktuální polaritu magnetu a `isGateOpen(board, state)` stav brány pro příští tah. `positionIndex` a `positionKey` kódují stav podle BRIEF §5. Pro desky 1–40 dávají stejné klíče jako dřív.
+
+Tabulky: `src/levels/distances/<id>.json` je objekt `{ klíč: vzdálenost }` pro každou desku, `src/levels/minimums.json` je pole minim v pořadí manifestu. Obojí vytvoří `npm run generate:tables`. `loadDistances` je načte dynamickým importem `./distances/${id}.json`. Vite každou tabulku sestaví jako samostatný soubor `assets/<id>-<hash>.js`, v dev režimu je požadavek `/src/levels/distances/<id>.json?import`. Při chybě sítě Promise selže a opakované volání požadavek zopakuje. Ověřeno v Chromiu i WebKitu (QA na produkčním buildu, přerušené spojení i HTTP 503). Ve Firefoxu ověřené není (starší verze mohly selhaný import modulu uložit a opakování by bez obnovení stránky nepomohlo). Nápověda projde `level.magnets` a vybere první účinný tah, který sníží vzdálenost o 1.
+
+Hra (`src/main.ts`) při otevření desky nejdřív načte tabulku a teprve pak desku aktivuje, uloží pokus a vyšle gameplayStart. Do načtení je vstup zablokovaný. Po 200 ms bez výsledku ukáže dialog `levelLoading`. Po selhání, nebo když tabulka nedorazí do 10 s, ukáže dialog `levelLoadFailed` s akcemi `retry` a `levels`. Pozdní výsledek pokusu, kterému vypršel limit, hra zahodí: desku neaktivuje a nic neuloží. Po selhání požadavku (přerušené spojení, HTTP 503) Retry pošle nový požadavek; ověřeno v Chromiu i WebKitu. Když požadavek doběhne s poškozeným obsahem (HTTP 200, modul nejde zpracovat), prohlížeč si chybu uloží do module mapy a Retry nový požadavek nepošle ani v Chromiu, ani ve WebKitu; pomůže obnovení stránky. Když původní požadavek po limitu dál visí, Retry v Chromiu čeká na tentýž požadavek v module mapě a nový nepošle. Deska se načte, pokud požadavek doběhne během tohoto pokusu; jinak po dalších 10 s přijde stejná chyba. Když prohlížeč visící požadavek ukončí, čekající pokus skončí chybou a další Retry pošle nový požadavek. Do té doby pomůže obnovení stránky. Ve WebKitu Retry v tomto případě pošle nový požadavek. Ve Firefoxu ověřené není. Výběr úrovní otevřený z chyby se tlačítkem Back vrací do chyby.
 
 ## Portály
 
@@ -14,7 +28,7 @@ V dev režimu může Playwright přes `window.__parcelTestPlatform` dodat říze
 
 ## Uložení
 
-Verzovaný záznam v localStorage. Nové rozhraní uloží číselnou zásobu nápověd. První dokončení každé třetí odlišné desky přidá jednotku do zásoby s kapacitou tři. Limit použití a limit reklamního požadavku jsou v paměti relace na úroveň. Zachování starších úrovní a migrace přemapovaných desek budou přesně určeny rozhodnutím arbitra.
+Verzovaný záznam v localStorage pod klíčem `parcel-pull.progress`, verze 2: `{ version, sound, language?, hints, results: { [id]: { moves, stars } }, run? }`. `run` = `{ level, positions: State, history: State[], won, bonus, bonusRequested }`. Pole `crate` a `polarity` ve stavech `positions` i `history` jsou jen na deskách, které bednu nebo přepínací magnet mají, takže uložení verze 1 a 2 bez nich zůstávají platná a verze se nemění. Validace při startu používá jen manifest, minima a typy stavu, tabulku vzdáleností nepotřebuje. Pokus se zahodí, když bedna stojí mimo desku, na zdi nebo na krabici, polarita není celé číslo od 0 do `2^n − 1`, nebo stav nese bednu či polaritu na desce bez nich. Nové rozhraní uloží číselnou zásobu nápověd. První dokončení každé třetí odlišné desky přidá jednotku do zásoby s kapacitou tři. Limit použití a limit reklamního požadavku jsou v paměti relace na úroveň. Zachování starších úrovní a migrace přemapovaných desek budou přesně určeny rozhodnutím arbitra.
 
 Převod v1 ponechá výsledky 1–12 a remapuje výsledky 13–15 podle identity desky. Zachová nejlepší tahy a hvězdy. Dříve dohranou přesunutou desku lze opakovat, aniž by to odemklo nehrané sousední desky. Continue obnoví validní jedinou uloženou rozehranou desku i po přesunu mimo běžně odemčenou část; výběr jiné desky tento pokus nahradí. Hranice kampaně je první chybějící výhra v souvislé posloupnosti. Následující deska po výhře nebo celý souhrn se nabídnou jen při běžném postupu. Převod jednou přizná počáteční zásobu `min(3, floor(počet skutečných výher / 3))`; čistá hra má nulu.
 
