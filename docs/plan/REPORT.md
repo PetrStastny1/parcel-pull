@@ -81,15 +81,27 @@ Formát uložení zůstává ve verzi 2. Nová pole pro bednu a polaritu jsou ne
 
 ## Co ověřené není
 
-- **Firefox:** Playwright ho tu nemá nainstalovaný. Hra je ověřená v Chromiu, načítání tabulek navíc i ve WebKitu.
-- **Druhý názor Codexu:** čeká, viz výše.
+- **Firefox na macOS:** Playwright Firefox na tomto Macu (macOS 27.2) nejde spustit („Could not find profile folder“) a připojit instalaci běžného Firefoxu zakázalo oprávnění. Firefox je proto ověřený jen na Linuxu (viz Ověření v dalších prohlížečích). Pravděpodobně se tam projeví stejný problém se zkratkami jako v Safari.
+- **Druhý názor Codexu:** čeká, viz výše. Limit účtu trvá do 3. 12. 2026.
 - **Živé portály** (CrazyGames, Poki) a limity balíku buildu na nich (velikost, 100 souborů tabulek navíc): je potřeba ověřit před zveřejněním.
-- **Node 26 z `.nvmrc`:** lokálně proběhly testy na Node 22 a 24. CI běží na verzi z `.nvmrc`.
+- **Skutečné dotykové gesto mimo tlačítko ve WebKitu a Firefoxu:** ověřeno jen syntetickými Pointer Events. Test s CDP běží jen v Chromiu.
+
+## Ověření v dalších prohlížečích (1. 12. 2026)
+
+- **WebKit (Playwright, macOS):** celá e2e sada, 97 z 99 testů prošlo. Dva neprošlé testy jsou vázané na Chromium: jeden používá CDP, druhý počítá s tím, že Tab přechází mezi tlačítky, což WebKit na macOS ve výchozím nastavení nedělá. Ruční náhrady obou testů prošly. Ručně jsou zahrané desky 41, 53, 65 a 92 včetně Undo, obnovení stránky, chyby načtení a Retry.
+- **Firefox (Playwright, Linux v oficiálním kontejneru `mcr.microsoft.com/playwright:v1.65.1-noble`, Node 26.13.1):** celá e2e sada, 91 z 99 testů prošlo. Osm neprošlých nejsou chyby hry:
+  - ve třech testech vrací `boundingBox` ve Firefoxu 43,99998 px místo 44 px, v DOM mají prvky přesně 44 px,
+  - čtyři varianty testu úvodní obrazovky shodí Playwright Firefox na jednom dotazu přes víc prvků, stránka sama nepadá,
+  - jeden test používá CDP.
+  S tolerancí a jiným zápisem dotazu všech 10 dotčených testů prošlo (jen kopie v kontejneru, repozitář beze změny). Ručně jsou zahrané desky 41, 53, 65 a 92 včetně Undo, obnovení stránky, chyby načtení a Retry.
+- **Node 26.13.1 z `.nvmrc`:** ověřeno v CI i v kontejneru.
+- CI dál pouští jen Chromium. Jeho konfigurace se nezměnila.
 
 ## Známá omezení
 
 - **Retry při zaseknutém požadavku v Chromiu:** když požadavek na tabulku visí, hra po 10 s ukáže chybu s `Retry` a `Levels`. Pokud původní požadavek dál visí, Retry v Chromiu čeká na tentýž požadavek a nový nepošle. Deska se načte, pokud požadavek doběhne během tohoto pokusu. Když prohlížeč visící požadavek ukončí, další Retry pošle nový požadavek. Do té doby pomůže obnovení stránky. Po skutečném selhání (výpadek, chyba serveru) Retry funguje. Pozdější řešení je načítat tabulky přes `fetch` s možností zrušení.
 - **Dlouhý úkol při prvním kliknutí:** první kliknutí na Hrát nebo na úroveň v čerstvém prohlížeči se 4× zpomaleným CPU vytvoří jeden dlouhý úkol (127–185 ms). Příčinou je vytvoření `AudioContext` při odemčení zvuku. To dělá hra už na `main`, nejde o tabulky ani o vykreslení. Při tazích dlouhé úkoly nevznikají.
+- **Retry po poškozené odpovědi:** když tabulka dorazí s HTTP 200, ale s poškozeným obsahem, prohlížeč si chybu modulu pamatuje a Retry nový požadavek nepošle. Platí v Chromiu, WebKitu i Firefoxu, pomůže obnovení stránky. Popsáno v BRIEF §14 a API.md.
 - **Velikost tabulek ve výpisu buildu:** `vite build` ukazuje u desek 43, 47, 88 a 92 gzip přes 100 kB. Rozpočet se měří přes `zlib` na úrovni 6 (do 95 243 B), viz LOG.
 - **Závislost generátoru na Vite:** generátor kontroluje velikost tabulky i po sestavení přes Vite. Jiná verze Vite může při přegenerování změnit, které kandidáty přijme. Uložený manifest se tím nemění.
 
@@ -98,6 +110,12 @@ Formát uložení zůstává ve verzi 2. Nová pole pro bednu a polaritu jsou ne
 - Závěrečný souhrn ukazuje počet tahů poslední úrovně (starší chování, BRIEF §10 ho nepožaduje).
 - Úvodní obrazovka po načtení zobrazí kruh fokusu na `Continue` i bez klávesnice. Chrome ho pak přenáší do dalších dialogů (starší chování).
 - Výběr úrovní na šířku (568 × 320) má 4 sloupce, takže 100 úrovní znamená 25 řad posouvání. Šlo by zvážit 6 sloupců.
+- **Safari (WebKit):** po kliknutí myší na magnet nefungují zkratky Z, R a Escape. Safari tlačítka po kliknutí nefokusuje a zkratky platí jen v zaměřené hře (BRIEF §4). Stejné chování má i `main`, hráči s klávesnicí se to netýká.
+- **Přenositelnost e2e testů:** aby testy prošly i ve Firefoxu a WebKitu (mimo CI), potřebovaly by:
+  - toleranci u porovnání `boundingBox` s 44 px,
+  - jiný zápis dotazu na tlačítka úvodní obrazovky,
+  - náhradu CDP v testu dotyku,
+  - Option+Tab ve WebKitu.
 - Krabice stojící na spínači zakryje jeho kroužek. Stav je vidět na bráně a arbitr to přijal.
 - Test filtrů generátoru pro desky 42–100 volá kód generátoru, nezávislá kontrola existuje jen pro desky 13–40. Test determinismu porovnává dva běhy bez pevných očekávaných hodnot.
 

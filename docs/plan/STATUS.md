@@ -24,8 +24,12 @@ Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez com
 
 - PR #10 otevřený, CI zelené (aecb234). Hotovo, čeká na Petrovo schválení PR. Nemergovat.
 
+- 30. 11. 2026: Petr potvrdil 4 body „k potvrzení“ („ok pokračuj“). Zapsáno v LOG a REPORT.
+- 1. 12. 2026: ověřen WebKit (macOS) a Firefox (Linux, kontejner Playwright). Žádná chyba hry, výsledky a otevřené body jsou v REPORT. Doplněn popis Retry po poškozené odpovědi (BRIEF §14, API.md).
+
 ## Běží
-- Nic.
+- Push a CI PR #10.
 
 ## Čeká
-- Codex nedostupný (limit do 3. 12. 2026). Příkaz pro Petra je v REPORT.md.
+- Codex (limit do 3. 12. 2026), Firefox na macOS, živé portály. Příkazy a podrobnosti jsou v REPORT.
+- PR #10 mergne Petr sám. Nemergovat a nenasazovat.
