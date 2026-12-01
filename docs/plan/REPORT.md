@@ -1,8 +1,8 @@
 # Předání: 100 úrovní a nové překážky
 
-## K potvrzení Petrem
+## Potvrzeno Petrem (30. 11. 2026)
 
-Tyto výklady zadání rozhodl arbitr. Hra podle nich funguje, ale patří Petrovi (podrobně v [LOG](../decisions/LOG.md)):
+Tyto výklady zadání rozhodl arbitr a Petr je potvrdil odpovědí „ok pokračuj“ na předání PR #10 (podrobně v [LOG](../decisions/LOG.md)):
 
 1. **„Kostka-překážka, která mění polohu“** je pohyblivá bedna. Magnety ji táhnou stejně jako krabice, desku nikdy neopustí a na výhru nemá vliv. Nejde o zeď, která se pohybuje sama.
 2. **„Změna magnetického pólu, šipka doprava bude doleva“** je přepínací magnet. Po každém účinném tahu přepne přitahování na odpuzování a zpět a otočí šipku.
