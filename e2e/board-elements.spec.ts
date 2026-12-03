@@ -11,7 +11,7 @@ import { expect, test } from './fixtures.ts'
 const crateLevel = levels[40]
 const toggleLevel = levels[52]
 const gateLevel = levels[64]
-const progressKey = 'parcel-pull.progress'
+const progressKey = 'parcel-pull.campaign'
 const pullArrows = { N: '↑', E: '→', S: '↓', W: '←' }
 const pushArrows = { N: '↓', E: '←', S: '↑', W: '→' }
 
@@ -121,7 +121,7 @@ async function openLevel(page: Page, level: Level, { hints = 0, copy = en, pause
   const results = Object.fromEntries(levels.slice(0, level.id - 1).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.addInitScript(({ key, saved }) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(saved))
-  }, { key: progressKey, saved: { version: 2, sound: false, hints, results } })
+  }, { key: progressKey, saved: { version: 3, sound: false, hints, results } })
   await page.goto('/')
   if (pauseClock) await page.clock.pauseAt(Date.now() + 60_000)
   await action(page, copy.continue).click()
@@ -484,7 +484,7 @@ test.describe('focus on entering a board', () => {
   test('shows the focus ring after entering with the keyboard', async ({ page }) => {
     const results = Object.fromEntries(levels.slice(0, 40).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
     await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
-      { key: progressKey, saved: { version: 2, sound: false, hints: 0, results } })
+      { key: progressKey, saved: { version: 3, sound: false, hints: 0, results } })
     await page.goto('/')
     await expect(action(page, en.continue)).toBeFocused()
     await page.keyboard.press('Enter')
@@ -520,7 +520,7 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }
 test('hides the focus ring on a dialog heading that only takes focus programmatically', async ({ page }) => {
   const results = Object.fromEntries(levels.slice(0, 40).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
-    { key: progressKey, saved: { version: 2, sound: false, hints: 0, results } })
+    { key: progressKey, saved: { version: 3, sound: false, hints: 0, results } })
   let release: () => void = () => undefined
   const held = new Promise<void>((resolve) => { release = resolve })
   await page.route(/\/src\/levels\/distances\/41\.json/, async (route) => {
@@ -541,7 +541,7 @@ test('hides the focus ring on a dialog heading that only takes focus programmati
 test('keeps the next-level mark apart from the keyboard focus ring in the level picker', async ({ page }) => {
   const results = Object.fromEntries(levels.slice(0, 40).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
-    { key: progressKey, saved: { version: 2, sound: false, hints: 0, results } })
+    { key: progressKey, saved: { version: 3, sound: false, hints: 0, results } })
   await page.goto('/')
   await expect(action(page, en.continue)).toBeFocused()
   await page.keyboard.press('Tab')

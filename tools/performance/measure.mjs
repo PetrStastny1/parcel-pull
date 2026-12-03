@@ -58,7 +58,7 @@ try {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   const results = Object.fromEntries(levels.slice(0, measured.id - 1).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.evaluate((results) => {
-    localStorage.setItem('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results }))
+    localStorage.setItem('parcel-pull.campaign', JSON.stringify({ version: 3, sound: true, hints: 0, results }))
   }, results)
   await page.reload()
   await page.getByRole('button', { name: 'Levels', exact: true }).click()

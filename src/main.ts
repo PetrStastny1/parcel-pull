@@ -924,7 +924,7 @@ window.addEventListener('pagehide', () => {
 })
 
 window.addEventListener('storage', (event) => {
-  if (event.key !== 'parcel-pull.progress' || !storageAvailable) return
+  if (event.key !== 'parcel-pull.campaign' || !storageAvailable) return
   const latest = readProgress(levels, legacyLevelIds)
   if (!latest.available) return
   progress.hints = latest.progress.hints
@@ -941,7 +941,7 @@ platform.watchMuted?.((muted) => {
   platformMuted = muted
   updateAudio()
 })
-if (loaded.migrated && storageAvailable) await save({})
+if (loaded.converted && storageAvailable) await save({})
 reportCompletion()
 screen = 'menu'
 updateAudio()
