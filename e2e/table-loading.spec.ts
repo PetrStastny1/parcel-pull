@@ -40,6 +40,10 @@ function signals(page: Page) {
   return page.evaluate(() => window.__tableSignals.filter((signal) => signal.startsWith('gameplay')))
 }
 
+function loadingSignals(page: Page) {
+  return page.evaluate(() => window.__tableSignals.filter((signal) => signal.startsWith('loading')))
+}
+
 function stored(page: Page) {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), progressKey)
 }
@@ -63,6 +67,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(failure).toBeVisible()
       expect(await stored(page)).toEqual(saved)
       expect(await signals(page)).toEqual([])
+      expect(await loadingSignals(page)).toEqual(['loadingStart'])
 
       await failure.getByRole('button', { name: copy.levels, exact: true }).click()
       await expect(page.getByRole('dialog', { name: copy.levels })).toBeVisible()
@@ -89,11 +94,18 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(page.getByRole('dialog')).toBeHidden()
       await expect(page.getByText(copy.level.replace('{count}', '1'), { exact: true })).toBeVisible()
       await expect.poll(() => signals(page)).toEqual(['gameplayStart'])
+      expect(await page.evaluate(() => window.__tableSignals)).toEqual(['loadingStart', 'loadingStop', 'gameplayStart'])
       expect((await stored(page)).run).toEqual({
         level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false, bonus: false, bonusRequested: false,
       })
       await page.locator('button[data-magnet="W1A"]').click()
       await expect(page.locator('.moves')).toHaveText(copy.moves.replace('{count}', '1'))
+
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: copy.levels, exact: true }).click()
+      await page.locator('[data-level="2"]').click()
+      await expect(page.getByText(copy.level.replace('{count}', '2'), { exact: true })).toBeVisible()
+      expect(await loadingSignals(page)).toEqual(['loadingStart', 'loadingStop'])
     })
 
     test('times out again on Retry while the table still stalls and loads the board once it arrives', async ({ page }) => {

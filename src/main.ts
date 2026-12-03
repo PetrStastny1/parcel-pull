@@ -57,6 +57,7 @@ let platformMuted = false
 let updatingRun = false
 let skipMoveAnimation = false
 let levelEntered = false
+let portalLoadingStopped = false
 let levelAnnounced = false
 let activeSince: number | undefined
 let activeDuration = 0
@@ -699,6 +700,11 @@ async function enter(id: number, reset = false) {
   videoUnavailable = false
   updateAudio()
   renderDialog()
+  // Portals treat loading as finished only once a playable board is on screen, not at the menu.
+  if (!portalLoadingStopped) {
+    portalLoadingStopped = true
+    platform.loadingStop()
+  }
   if (screen === 'game') {
     tutorial(true)
     startGameplay()
@@ -947,4 +953,3 @@ screen = 'menu'
 updateAudio()
 refreshBoard()
 renderDialog()
-platform.loadingStop()

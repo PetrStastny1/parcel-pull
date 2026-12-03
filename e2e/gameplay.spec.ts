@@ -192,7 +192,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await page.clock.install()
   await page.goto('/')
   await expect(action(page, en.play)).toBeVisible()
-  expect((await collected(page)).signals).toEqual(['loadingStart', 'loadingStop'])
+  expect((await collected(page)).signals).toEqual(['loadingStart'])
   expect((await collected(page)).completion).toEqual([0])
   await action(page, en.play).click()
   await expect.poll(async () => (await collected(page)).signals).toEqual([
