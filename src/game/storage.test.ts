@@ -21,7 +21,7 @@ const results = { 1: { moves: 2, stars: 3 } }
 function load(used: number, flags: object = {}) {
   const positions = level.initial
   const run = { level: 1, positions, history: Array.from({ length: used }, () => positions), won: false, ...flags }
-  saved.set('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results, run }))
+  saved.set('parcel-pull.campaign', JSON.stringify({ version: 3, sound: true, hints: 0, results, run }))
   return readProgress(levels, legacyLevelIds).progress
 }
 
@@ -51,12 +51,12 @@ const unlocked = Object.fromEntries(levels.map(({ id, minimum }) => [id, { moves
 
 function loadCrateRun(positions: object, history: object[] = []) {
   const run = { level: 101, positions, history, won: false }
-  saved.set('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results: unlocked, run }))
+  saved.set('parcel-pull.campaign', JSON.stringify({ version: 3, sound: true, hints: 0, results: unlocked, run }))
   return readProgress(campaign, legacyLevelIds).progress.run
 }
 
 test('saves and restores a run with a crate and toggle polarity', async () => {
-  saved.set('parcel-pull.progress', JSON.stringify({ version: 2, sound: true, hints: 0, results: unlocked }))
+  saved.set('parcel-pull.campaign', JSON.stringify({ version: 3, sound: true, hints: 0, results: unlocked }))
   const toggle = crateLevel.magnets.find(({ id }) => id === 'W1T')!
   const run = moveRun(crateLevel, freshRun(crateLevel), toggle)
   assert.deepEqual(run.positions, { A: 0, B: -1, C: -1, crate: 1, polarity: 2 })
@@ -82,4 +82,67 @@ test('rejects a crate on a wall or a parcel, polarity out of range and new field
   assert.equal(load(1, { positions: { ...level.initial, crate: 0 } }).run, undefined)
   assert.equal(load(1, { positions: { ...level.initial, polarity: 0 } }).run, undefined)
   assert.ok(load(1).run)
+})
+
+const campaignKey = 'parcel-pull.campaign'
+const legacyKey = 'parcel-pull.progress'
+
+test('converts a legacy v2 record once, keeps the legacy key untouched and ignores it afterwards', async () => {
+  saved.clear()
+  const legacy = JSON.stringify({ version: 2, sound: false, hints: 2, results })
+  saved.set(legacyKey, legacy)
+  const loaded = readProgress(levels, legacyLevelIds)
+  assert.equal(loaded.converted, true)
+  assert.deepEqual(loaded.progress.results, results)
+  assert.equal(loaded.progress.hints, 2)
+  assert.equal(loaded.progress.sound, false)
+
+  await writeProgress(levels, legacyLevelIds, loaded.progress, {})
+  assert.equal(JSON.parse(saved.get(campaignKey)!).version, 3)
+  assert.equal(saved.get(legacyKey), legacy)
+
+  saved.set(legacyKey, JSON.stringify({ version: 2, sound: true, hints: 0, results: { 1: { moves: 2, stars: 3 }, 2: { moves: 4, stars: 3 } } }))
+  const again = readProgress(levels, legacyLevelIds)
+  assert.equal(again.converted, false)
+  assert.deepEqual(again.progress.results, results)
+})
+
+test('remaps and credits hints when converting a legacy v1 record', () => {
+  saved.clear()
+  const winLevel = legacyLevelIds[13]
+  saved.set(legacyKey, JSON.stringify({
+    version: 1, sound: true,
+    results: { 1: { moves: 2, stars: 3 }, 13: { moves: levels[winLevel - 1].minimum, stars: 3 } },
+  }))
+  const loaded = readProgress(levels, legacyLevelIds)
+  assert.equal(loaded.converted, true)
+  assert.deepEqual(Object.keys(loaded.progress.results).map(Number).sort((a, b) => a - b), [1, winLevel])
+  assert.equal(loaded.progress.hints, 0)
+})
+
+test('does not convert the legacy key when the campaign key is corrupted or has another version', () => {
+  const legacy = JSON.stringify({ version: 2, sound: true, hints: 0, results })
+  for (const invalid of ['{broken', JSON.stringify({ version: 2, sound: true, hints: 0, results }), JSON.stringify({ version: 4 })]) {
+    saved.clear()
+    saved.set(legacyKey, legacy)
+    saved.set(campaignKey, invalid)
+    const loaded = readProgress(levels, legacyLevelIds)
+    assert.equal(loaded.converted, false)
+    assert.deepEqual(loaded.progress.results, {})
+  }
+})
+
+test('starts empty without either key and keeps preferences in their shared keys', () => {
+  saved.clear()
+  saved.set(`${legacyKey}.language`, 'cs')
+  const loaded = readProgress(levels, legacyLevelIds)
+  assert.equal(loaded.converted, false)
+  assert.deepEqual(loaded.progress, { version: 3, sound: true, language: 'cs', hints: 0, results: {} })
+})
+
+test('never writes the legacy key', async () => {
+  saved.clear()
+  saved.set(legacyKey, 'legacy')
+  await writeProgress(levels, legacyLevelIds, readProgress(levels, legacyLevelIds).progress, { run: freshRun(level) })
+  assert.equal(saved.get(legacyKey), 'legacy')
 })

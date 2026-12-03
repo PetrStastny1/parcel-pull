@@ -11,7 +11,7 @@ export type ProgressChange = {
   spendHint?: boolean
 }
 export type Progress = {
-  version: 2
+  version: 3
   sound: boolean
   language?: Language
   hints: number
@@ -19,7 +19,10 @@ export type Progress = {
   run?: SavedRun
 }
 
-const key = 'parcel-pull.progress'
+const key = 'parcel-pull.campaign'
+// Older builds only know this key and discard what they cannot read, so this build reads it once and never writes it.
+const legacyKey = 'parcel-pull.progress'
+const preferenceKey = legacyKey
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -51,38 +54,44 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
 }
 
 export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
-  const empty: Progress = { version: 2, sound: true, hints: 0, results: {} }
+  const empty: Progress = { version: 3, sound: true, hints: 0, results: {} }
   let raw: string | null
+  let converted = false
   let soundPreference: boolean | undefined
   let languagePreference: Language | undefined
   try {
     raw = localStorage.getItem(key)
-    const sound = localStorage.getItem(`${key}.sound`)
-    const language = localStorage.getItem(`${key}.language`)
+    if (raw === null) {
+      raw = localStorage.getItem(legacyKey)
+      converted = raw !== null
+    }
+    const sound = localStorage.getItem(`${preferenceKey}.sound`)
+    const language = localStorage.getItem(`${preferenceKey}.language`)
     if (sound === 'true' || sound === 'false') soundPreference = sound === 'true'
     if (language === 'en' || language === 'cs') languagePreference = language
   } catch {
-    return { progress: empty, available: false }
+    return { progress: empty, available: false, converted: false }
   }
   if (soundPreference !== undefined) empty.sound = soundPreference
   if (languagePreference !== undefined) empty.language = languagePreference
-  if (raw === null) return { progress: empty, available: true }
+  if (raw === null) return { progress: empty, available: true, converted: false }
 
   let saved: unknown
   try {
     saved = JSON.parse(raw)
   } catch {
-    return { progress: empty, available: true }
+    return { progress: empty, available: true, converted }
   }
 
-  if (!record(saved) || (saved.version !== 1 && saved.version !== 2) ||
+  const versions = converted ? [1, 2] : [3]
+  if (!record(saved) || typeof saved.version !== 'number' || !versions.includes(saved.version) ||
       typeof saved.sound !== 'boolean' || !record(saved.results)) {
-    return { progress: empty, available: true }
+    return { progress: empty, available: true, converted }
   }
 
-  const migrated = saved.version === 1
+  const remapped = saved.version === 1
   const currentId = (id: number) => {
-    if (!migrated || id <= 12) return id
+    if (!remapped || id <= 12) return id
     return legacyLevelIds[id]
   }
   const progress: Progress = { ...empty, sound: soundPreference ?? saved.sound }
@@ -99,7 +108,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
     }
   }
 
-  if (migrated) {
+  if (remapped) {
     progress.hints = Math.min(3, Math.floor(Object.keys(progress.results).length / 3))
   } else if (typeof saved.hints === 'number' && Number.isInteger(saved.hints) && saved.hints >= 0 && saved.hints <= 3) {
     progress.hints = saved.hints
@@ -121,7 +130,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
       }
     }
   }
-  return { progress, available: true, migrated }
+  return { progress, available: true, converted }
 }
 
 export function canWriteProgress() {
@@ -138,7 +147,7 @@ export function canWriteProgress() {
 
 export function writePreference<Name extends 'sound' | 'language'>(name: Name, value: NonNullable<Progress[Name]>) {
   try {
-    localStorage.setItem(`${key}.${name}`, String(value))
+    localStorage.setItem(`${preferenceKey}.${name}`, String(value))
     return true
   } catch {
     return false

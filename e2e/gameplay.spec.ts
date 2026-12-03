@@ -28,7 +28,8 @@ declare global {
   }
 }
 
-const progressKey = 'parcel-pull.progress'
+const progressKey = 'parcel-pull.campaign'
+const legacyProgressKey = 'parcel-pull.progress'
 const recommendation = '.magnet.hint-magnet'
 const firstSix = [
   'W1A W1A',
@@ -130,10 +131,10 @@ function progressAfter(wins: number) {
   return Object.fromEntries(levels.slice(0, wins).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
 }
 
-function seedProgress(page: Page, progress: object) {
+function seedProgress(page: Page, progress: object, key = progressKey) {
   return page.addInitScript(({ key, saved }) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(saved))
-  }, { key: progressKey, saved: progress })
+  }, { key, saved: progress })
 }
 
 function storedProgress(page: Page) {
@@ -173,7 +174,7 @@ test('earns and uses a local hint without allowing a second claim on replay', as
 })
 
 test('hides a free recommendation after three active seconds', async ({ page }) => {
-  await seedProgress(page, { version: 2, sound: true, hints: 1, results: progressAfter(4) })
+  await seedProgress(page, { version: 3, sound: true, hints: 1, results: progressAfter(4) })
   await page.clock.install()
   await page.goto('/')
   await action(page, en.continue).click()
@@ -335,7 +336,7 @@ for (const { locale, copy, outcome, viewport } of [
 
     test(`keeps the free action and accessible dialog when rewarded returns ${outcome}`, async ({ page }) => {
       await installPlatform(page, ['rewarded'])
-      await seedProgress(page, { version: 2, sound: true, hints: 1, results: progressAfter(5) })
+      await seedProgress(page, { version: 3, sound: true, hints: 1, results: progressAfter(5) })
       await page.goto('/')
       await action(page, copy.continue).click()
       await action(page, copy.hint).click()
@@ -426,13 +427,13 @@ test('migrates legacy wins and the real partial board without granting adjacent 
     sound: false,
     results: { ...progressAfter(12), 13: { moves: winLevel.minimum + 2, stars: 2 } },
     run: { level: 14, positions: route.moves[0].after, history: [runLevel.initial], won: false },
-  })
+  }, legacyProgressKey)
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'cs')
   await expect(action(page, cs.continue)).toBeVisible()
   expect((await collected(page)).completion).toEqual([1300 / levels.length])
   const saved = await storedProgress(page)
-  expect(saved?.version).toBe(2)
+  expect(saved?.version).toBe(3)
   expect(saved?.run.level).toBe(previousRun)
   expect(saved?.results[previousWin]).toEqual({ moves: winLevel.minimum + 2, stars: 2 })
   expect(saved?.hints).toBe(3)
@@ -486,7 +487,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 
     test('renders localized loading and blocked states', async ({ page }) => {
       await installPlatform(page)
-      await seedProgress(page, { version: 1, sound: true, results: progressAfter(2) })
+      await seedProgress(page, { version: 1, sound: true, results: progressAfter(2) }, legacyProgressKey)
       await page.addInitScript((key) => {
         void navigator.locks.request(key, () => new Promise<void>((release) => {
           window.__parcelScenario.releaseLock = release
@@ -524,7 +525,7 @@ test('counts down moves left, stops at the limit and recovers through Undo and R
   await expect(page.locator('.moves-left')).toHaveText('5 left')
   await expect(page.getByRole('status')).toContainText('Moves left: 5')
 
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 5) })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 5) })
   await page.evaluate((key) => localStorage.removeItem(key), progressKey)
   await page.reload()
   await action(page, en.continue).click()
@@ -565,7 +566,7 @@ test('counts down moves left, stops at the limit and recovers through Undo and R
 })
 
 test('a win on the last allowed move beats the move limit', async ({ page }) => {
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 4) })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 4) })
   await page.goto('/')
   await action(page, en.continue).click()
   await expect(page.locator('.moves-left')).toHaveText('2 left')
@@ -577,7 +578,7 @@ test('a win on the last allowed move beats the move limit', async ({ page }) => 
 test('a blocked route on the last allowed move shows Route blocked', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
   const start = levels[2].initial
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: progressAfter(2), run: runNearLimit(3, start, 8) })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(2), run: runNearLimit(3, start, 8) })
   await page.goto('/')
   await action(page, en.continue).click()
   await pull(page, 'E3B N2')
@@ -591,7 +592,7 @@ test('a blocked route on the last allowed move shows Route blocked', async ({ pa
 
 test('grants five extra moves once per attempt after a completed rewarded ad', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: progressAfter(2), run: runNearLimit(3, levels[2].initial, 9) })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(2), run: runNearLimit(3, levels[2].initial, 9) })
   await page.goto('/')
   await action(page, en.continue).click()
   await pull(page, 'E3B')
@@ -621,7 +622,7 @@ test('grants five extra moves once per attempt after a completed rewarded ad', a
 })
 
 test('starts afresh when a run saved before the limit is already past it', async ({ page }) => {
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: progressAfter(1), run: runNearLimit(1, levelOneStart, 8) })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(1), run: runNearLimit(1, levelOneStart, 8) })
   await page.goto('/')
   await action(page, en.continue).click()
   await expect(page.locator('.level-label')).toHaveText('Level 2')
@@ -631,7 +632,7 @@ test('starts afresh when a run saved before the limit is already past it', async
 
 test('announces a bonus earned behind a hidden tab once play resumes', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 5) })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 5) })
   await page.goto('/')
   await action(page, en.continue).click()
   await pull(page, 'W1A')
@@ -652,7 +653,7 @@ test('announces a bonus earned behind a hidden tab once play resumes', async ({ 
 test('does not offer a second bonus after the attempt already received one', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
   const run = { ...runNearLimit(1, levelOneStart, 10), bonus: true, bonusRequested: true }
-  await seedProgress(page, { version: 2, sound: true, hints: 0, results: {}, run })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: {}, run })
   await page.goto('/')
   await action(page, en.continue).click()
   await expect(page.locator('.moves-left')).toHaveText('1 left')
@@ -674,7 +675,7 @@ for (const { locale, copy, outcome } of [
 
     test(`keeps the limit and drops the offer when the rewarded ad returns ${outcome}`, async ({ page }) => {
       await installPlatform(page, ['rewarded'])
-      await seedProgress(page, { version: 2, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 5) })
+      await seedProgress(page, { version: 3, sound: true, hints: 0, results: {}, run: runNearLimit(1, levelOneStart, 5) })
       await page.goto('/')
       await action(page, copy.continue).click()
       await expect(page.locator('.moves-left')).toHaveText(copy.movesLeftShort.replace('{count}', '1'))

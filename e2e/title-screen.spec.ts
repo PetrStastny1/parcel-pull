@@ -67,8 +67,8 @@ test.describe('saved progress', () => {
     await page.addInitScript(() => {
       if (sessionStorage.getItem('seeded')) return
       sessionStorage.setItem('seeded', '1')
-      localStorage.setItem('parcel-pull.progress', JSON.stringify({
-        version: 2, sound: true, hints: 0, results: { 1: { moves: 2, stars: 3 }, 2: { moves: 4, stars: 2 } },
+      localStorage.setItem('parcel-pull.campaign', JSON.stringify({
+        version: 3, sound: true, hints: 0, results: { 1: { moves: 2, stars: 3 }, 2: { moves: 4, stars: 2 } },
       }))
     })
     await page.goto('/')
@@ -89,8 +89,8 @@ for (const { locale, copy } of locales) {
 
     test('keeps each progress value on one line inside its tile', async ({ page }) => {
       const results = Object.fromEntries(Array.from({ length: 36 }, (_, index) => [index + 1, { moves: 99, stars: index ? 3 : 2 }]))
-      await page.addInitScript((saved) => localStorage.setItem('parcel-pull.progress', JSON.stringify(saved)),
-        { version: 2, sound: true, hints: 0, results })
+      await page.addInitScript((saved) => localStorage.setItem('parcel-pull.campaign', JSON.stringify(saved)),
+        { version: 3, sound: true, hints: 0, results })
       await page.goto('/')
       await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 107 / 300')
       for (const label of [copy.completedLevels, copy.earnedStars]) {
