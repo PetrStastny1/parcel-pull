@@ -135,8 +135,6 @@ const pauseButton = iconButton('pause', copy('pause'), () => pause())
 toolbar.append(homeButton, soundButton, settingsButton, pauseButton)
 const title = createTitleScreen()
 const titleCard = title.element.querySelector<HTMLElement>('.title-card')!
-// The title screen's own padding, --space-3.
-const titleMargin = 12
 title.element.append(titleSoundButton)
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
@@ -180,7 +178,9 @@ function layoutScene() {
   // The title card sits on the middle of the artwork's panel, which on portrait artwork is above the window's middle,
   // but moves only as far as the room around it allows, so the title never scrolls.
   const panel = panelRect(width, height)
-  const room = Math.max(0, (height - titleCard.offsetHeight) / 2 - titleMargin)
+  // The side padding is the title screen's own margin; the top and bottom ones also carry the shift.
+  const margin = parseFloat(getComputedStyle(title.element).paddingLeft)
+  const room = Math.max(0, (height - titleCard.offsetHeight) / 2 - margin)
   const offset = Math.min(Math.max(panel.y + panel.height / 2 - height / 2, -room), room)
   document.documentElement.style.setProperty('--title-shift', `${2 * offset}px`)
   if (game.hidden) return
