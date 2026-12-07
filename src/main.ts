@@ -505,7 +505,7 @@ function renderTitle(focus: boolean) {
 function renderDialog(focus = true) {
   title.element.hidden = !onTitle
   game.hidden = onTitle
-  audio.setTrack(onTitle ? 'menu' : 'gameplay')
+  audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
   layoutScene()
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) dialog.close()
@@ -888,6 +888,8 @@ function loadTable(entered: Level) {
 async function enter(id: number, reset = false) {
   if (updatingRun) return
   updatingRun = true
+  // The gameplay loop is chosen before the tap unlocks audio, so the menu loop never starts on the way out of the title.
+  audio.setTrack('gameplay')
   audio.unlock()
   const afterAd = screen === 'ad'
   const entered = levels[id - 1]
@@ -1162,7 +1164,8 @@ game.addEventListener('keydown', (event) => {
 
 document.addEventListener('keydown', () => { keyboardInput = true }, true)
 // The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.
-for (const type of ['click', 'keydown'] as const) document.addEventListener(type, () => audio.unlock(), true)
+// It listens after the target's own handler, so a tap that leaves the title has already picked the gameplay loop.
+for (const type of ['click', 'keydown'] as const) document.addEventListener(type, () => audio.unlock())
 document.addEventListener('click', (event) => {
   if (event.target instanceof Element && event.target.closest('button:not(.magnet), select, input')) audio.play('click')
 })

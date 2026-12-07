@@ -745,7 +745,9 @@ button:focus-visible, select:focus-visible {
   .title-logo { font-size: clamp(2rem, 11svh, 3.25rem); }
   .title-panel { gap: var(--space-2); }
   .title-actions .primary { min-height: 48px; }
-  /* With New game the secondary actions share one row, so the card still fits a 320 px tall window. */
+}
+/* With New game the secondary actions share one row, so the card still fits a short window either way round. */
+@media (max-height: 560px) {
   .title-actions { display: flex; flex-wrap: wrap; }
   .title-actions .primary { flex-basis: 100%; }
   .title-actions .action:not(.primary) { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); white-space: nowrap; }

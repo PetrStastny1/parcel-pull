@@ -27,7 +27,8 @@ type Output = {
   master: GainNode
   effects: GainNode
   music: GainNode
-  players: Record<Track, HTMLAudioElement>
+  // A loop's element exists only once it first plays: some engines fetch the file as soon as the element is made.
+  players: Partial<Record<Track, HTMLAudioElement>>
 }
 
 export class GameAudio {
@@ -117,17 +118,19 @@ export class GameAudio {
     master.connect(context.destination)
     effects.connect(master)
     music.connect(master)
-    const extension = this.extension()
-    const player = (track: Track) => {
-      const element = new Audio(`${this.base}audio/${tracks[track]}.${extension}`)
-      element.loop = true
-      // Only the loop that plays is fetched, once it starts.
-      element.preload = 'none'
-      // Routing the element through the graph lets one gain mute it, which iOS ignores on element.volume.
-      context.createMediaElementSource(element).connect(music)
-      return element
-    }
-    return { context, master, effects, music, players: { menu: player('menu'), gameplay: player('gameplay') } }
+    return { context, master, effects, music, players: {} }
+  }
+
+  private player(output: Output, track: Track) {
+    const existing = output.players[track]
+    if (existing) return existing
+    const element = new Audio(`${this.base}audio/${tracks[track]}.${this.extension()}`)
+    element.loop = true
+    element.preload = 'none'
+    // Routing the element through the graph lets one gain mute it, which iOS ignores on element.volume.
+    output.context.createMediaElementSource(element).connect(output.music)
+    output.players[track] = element
+    return element
   }
 
   private extension() {
@@ -156,19 +159,19 @@ export class GameAudio {
 
   // Only the current loop plays, and only while music is on and the game is heard; a muted tab or an ad pauses it.
   private syncMusic() {
-    if (!this.output) return
-    for (const [track, element] of Object.entries(this.output.players) as [Track, HTMLAudioElement][]) {
-      const playing = track === this.track && this.musicOn && this.audible
-      if (!playing) {
-        element.pause()
-        continue
-      }
-      if (!element.paused) continue
-      element.play().catch((error: unknown) => {
-        // Without a fresh gesture the browser may refuse; the next unlock from input tries again.
-        // A pause that lands before playback starts aborts the request, which is the intended outcome.
-        if (!(error instanceof DOMException) || (error.name !== 'NotAllowedError' && error.name !== 'AbortError')) throw error
-      })
+    const output = this.output
+    if (!output) return
+    const current = this.musicOn && this.audible ? this.track : undefined
+    for (const [track, element] of Object.entries(output.players)) {
+      if (track !== current) element.pause()
     }
+    if (!current) return
+    const element = this.player(output, current)
+    if (!element.paused) return
+    element.play().catch((error: unknown) => {
+      // Without a fresh gesture the browser may refuse; the next unlock from input tries again.
+      // A pause that lands before playback starts aborts the request, which is the intended outcome.
+      if (!(error instanceof DOMException) || (error.name !== 'NotAllowedError' && error.name !== 'AbortError')) throw error
+    })
   }
 }

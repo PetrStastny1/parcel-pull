@@ -164,6 +164,8 @@ test('switches the sound from the bar and changes its icon', async ({ page }) =>
   await expect(sound.locator('[data-icon="soundOff"]')).toHaveCount(1)
   await page.reload()
   await button(page, en.continue).click()
+  // The title has its own Sound and Settings, so the board must be in play before the bar is used.
+  await expect(page.locator('.board :focus')).toHaveCount(1)
   await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'false')
   await button(page, en.settings).click()
   await expect(page.getByRole('checkbox', { name: en.sounds })).not.toBeChecked()

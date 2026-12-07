@@ -455,7 +455,7 @@ test('loads audio after the first click and plays the menu or gameplay loop only
     const path = new URL(request.url()).pathname
     if (path.includes('/audio/')) requested.push(path.split('/').pop() ?? '')
   })
-  const music = () => page.evaluate(() => document.documentElement.dataset.music)
+  const music = () => page.evaluate(() => document.documentElement.dataset.music ?? '')
   await page.goto('/')
   await expect(action(page, en.play)).toBeVisible()
   await page.waitForLoadState('networkidle')
@@ -463,10 +463,13 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   await action(page, en.play).click()
   await expect.poll(music).toMatch(/^gameplay-loop\.(ogg|m4a)$/)
   await expect.poll(() => requested.filter((name) => !name.includes('-loop')).length).toBe(10)
+  expect(requested.filter((name) => name.startsWith('menu-loop'))).toEqual([])
   await action(page, en.home).click()
   await expect.poll(music).toMatch(/^menu-loop\.(ogg|m4a)$/)
   await action(page, en.continue).click()
   await expect.poll(music).toMatch(/^gameplay-loop\./)
+  // Hiding the tab only pauses a board that is in play, so the entry must have finished first.
+  await expect(page.locator('.board :focus')).toHaveCount(1)
   await setHidden(page, true)
   await expect.poll(music).toBe('')
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
