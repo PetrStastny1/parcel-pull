@@ -256,4 +256,3 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }
     for (const name of [en.home, en.sound, en.settings, en.pause]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
   })
 }
-
