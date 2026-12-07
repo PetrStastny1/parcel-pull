@@ -219,6 +219,8 @@ button:focus-visible, select:focus-visible {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 6px 2px var(--parcel-color);
+  /* Hidden until its flight starts, so no spark shows before the parcel reaches the dock. */
+  opacity: 0;
   pointer-events: none;
   z-index: 3;
 }

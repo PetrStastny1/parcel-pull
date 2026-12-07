@@ -25,10 +25,15 @@ export type Progress = {
 export const chestInterval = 10
 export const chestCoins = 100
 
-const key = 'parcel-pull.campaign'
-// Older builds only know this key and discard what they cannot read, so this build reads it once and never writes it.
-const legacyKey = 'parcel-pull.progress'
-const preferenceKey = legacyKey
+export const progressKey = 'parcel-pull.profile'
+const key = progressKey
+// Older builds only know these keys and discard what they cannot read, so this build imports the newest of them once
+// and never writes either: the 100-level build keeps version 3 in the campaign key, the 40-level build versions 1 and 2.
+const sources = [
+  { key: 'parcel-pull.campaign', versions: [3] },
+  { key: 'parcel-pull.progress', versions: [1, 2] },
+]
+const preferenceKey = 'parcel-pull.progress'
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -62,14 +67,15 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
 export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
   const empty: Progress = { version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0 }
   let raw: string | null
-  let fromLegacyKey = false
+  let versions = [4]
   let soundPreference: boolean | undefined
   let languagePreference: Language | undefined
   try {
     raw = localStorage.getItem(key)
-    if (raw === null) {
-      raw = localStorage.getItem(legacyKey)
-      fromLegacyKey = raw !== null
+    for (const source of sources) {
+      if (raw !== null) break
+      raw = localStorage.getItem(source.key)
+      versions = source.versions
     }
     const sound = localStorage.getItem(`${preferenceKey}.sound`)
     const language = localStorage.getItem(`${preferenceKey}.language`)
@@ -86,15 +92,14 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   try {
     saved = JSON.parse(raw)
   } catch {
-    return { progress: empty, available: true, converted: fromLegacyKey }
+    return { progress: empty, available: true, converted: false }
   }
 
-  const versions = fromLegacyKey ? [1, 2] : [3, 4]
+  const converted = !versions.includes(4)
   if (!record(saved) || typeof saved.version !== 'number' || !versions.includes(saved.version) ||
       typeof saved.sound !== 'boolean' || !record(saved.results)) {
-    return { progress: empty, available: true, converted: fromLegacyKey }
+    return { progress: empty, available: true, converted: false }
   }
-  const converted = saved.version !== 4
 
   const remapped = saved.version === 1
   const currentId = (id: number) => {

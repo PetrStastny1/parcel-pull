@@ -1,8 +1,6 @@
 /*
- * Design tokens: clean, modern, Apple-inspired.
- * The only source of colors, type, spacing, radii and motion in the project.
- * Light and dark mode follow the system setting.
- * Per client usually change only --accent (and --accent-contrast if needed).
+ * Design tokens: the only source of colors, type, spacing, radii and motion in the project.
+ * The game is always dark; its palette is the Parcel Pull block at the end of this file.
  */
 
 :root {
@@ -58,7 +56,7 @@
   --duration-fast: 150ms;
   --duration: 250ms;
 
-  /* Colors: light */
+  /* Base colors, overridden by the Parcel Pull palette below */
   --accent: #007aff;
   --accent-contrast: #ffffff;
   --accent-tint: rgb(0 122 255 / 0.12);
@@ -80,30 +78,6 @@
   --material-bar: rgb(255 255 255 / 0.72);
   --material-blur: saturate(180%) blur(20px);
   --shadow-overlay: 0 8px 32px rgb(0 0 0 / 0.12); /* only modals and popovers */
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --accent: #0a84ff;
-    --accent-tint: rgb(10 132 255 / 0.18);
-
-    --bg: #000000;
-    --bg-grouped: #000000;
-    --surface: #1c1c1e;
-    --fill: rgb(118 118 128 / 0.24);
-
-    --label: #ffffff;
-    --label-secondary: rgb(235 235 245 / 0.6);
-    --label-tertiary: rgb(235 235 245 / 0.3);
-    --separator: rgb(84 84 88 / 0.65);
-
-    --success: #30d158;
-    --warning: #ff9f0a;
-    --danger: #ff453a;
-
-    --material-bar: rgb(30 30 30 / 0.72);
-    --shadow-overlay: 0 8px 32px rgb(0 0 0 / 0.5);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

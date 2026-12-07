@@ -6,7 +6,7 @@ import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
 import type { SavedRun } from './game/run.ts'
 import {
-  applyProgressChange, canWriteProgress, chestCoins, chestInterval, readProgress, unlockedLevel, writePreference, writeProgress,
+  applyProgressChange, canWriteProgress, chestCoins, chestInterval, progressKey, readProgress, unlockedLevel, writePreference, writeProgress,
 } from './game/storage.ts'
 import type { ProgressChange } from './game/storage.ts'
 import { browserLanguage, translate } from './i18n/index.ts'
@@ -1012,7 +1012,7 @@ window.addEventListener('pagehide', () => {
 })
 
 window.addEventListener('storage', (event) => {
-  if (event.key !== 'parcel-pull.campaign' || !storageAvailable) return
+  if (event.key !== progressKey || !storageAvailable) return
   const latest = readProgress(levels, legacyLevelIds)
   if (!latest.available) return
   progress.hints = latest.progress.hints

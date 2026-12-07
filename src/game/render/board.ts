@@ -178,7 +178,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       const flight = spark.animate([
         { transform: 'translate(0, 0) scale(1)', opacity: 1 },
         { transform: `translate(calc(var(--cell) * ${Math.cos(angle) * reach}), calc(var(--cell) * ${Math.sin(angle) * reach})) scale(.2)`, opacity: 0 },
-      ], { delay, duration: 360, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards' })
+      ], { delay, duration: 360, easing: 'cubic-bezier(.2, .7, .3, 1)' })
       flight.onfinish = () => spark.remove()
       flight.oncancel = () => spark.remove()
     }

@@ -44,3 +44,12 @@ test('centers the board in the artwork panel and fills it on large screens', () 
     assert.ok(board.width <= panel.width && board.height <= panel.height)
   }
 })
+
+test('moves the controls aside so the board stays centered on a small landscape panel', () => {
+  for (const [width, height] of [[844, 390], [1024, 768]]) {
+    const panel = panelRect(width, height)
+    const { board, controls } = gameLayout(width, height, 7, 6, 44, 230)
+    assert.ok(Math.abs(board.x + board.width / 2 - (panel.x + panel.width / 2)) <= 1, `${width}×${height}`)
+    assert.ok(controls.x + controls.width <= board.x, `${width}×${height}`)
+  }
+})

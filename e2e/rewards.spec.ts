@@ -4,7 +4,7 @@ import { boards } from '../src/levels/boards.ts'
 import { levels } from '../src/levels/index.ts'
 import { shortestRoute } from '../tools/solver/solve.ts'
 
-const progressKey = 'parcel-pull.campaign'
+const progressKey = 'parcel-pull.profile'
 const completed = (count: number) => Object.fromEntries(levels.slice(0, count).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
 
 async function seed(page: Page, saved: object) {
@@ -59,6 +59,7 @@ test.describe('rewards', () => {
     await expect(statistic(page, 'Coins')).toHaveText('100')
     await page.reload()
     await expect(statistic(page, 'Coins')).toHaveText('100')
+    await expect(statistic(page, 'Win streak')).toHaveText('3')
   })
 
   test('counts down to the next chest after an ordinary win', async ({ page }) => {

@@ -75,9 +75,12 @@ export function gameLayout(
   const panel = panelRect(width, height)
 
   if (scene.kind === 'landscape') {
-    const left = Math.max(edge + gap, scene.x + scene.width * landscapeControls.start)
-    const zone = scene.x + scene.width * landscapeControls.end - left
-    const columnWidth = clamp(zone, minimumControlsWidth, maximumControlsWidth)
+    const zoneLeft = Math.max(edge + gap, scene.x + scene.width * landscapeControls.start)
+    const columnWidth = clamp(scene.x + scene.width * landscapeControls.end - zoneLeft, minimumControlsWidth, maximumControlsWidth)
+    // On small windows the column steps left into the margin, so it does not push the board off the panel's center.
+    const cell = clamp(Math.floor(Math.min(panel.width / columns, panel.height / rows)), minimumCell, maximumCell)
+    const centeredBoardX = panel.x + (panel.width - cell * columns) / 2
+    const left = clamp(Math.min(zoneLeft, centeredBoardX - gap - columnWidth), edge, zoneLeft)
     const stack = headerHeight + gap + controlsHeight
     const top = clamp((height - stack) / 2, edge, height - stack - edge)
     const header = { x: left, y: top, width: columnWidth, height: headerHeight }
