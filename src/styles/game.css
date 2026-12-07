@@ -748,7 +748,7 @@ button:focus-visible, select:focus-visible {
   /* With New game the secondary actions share one row, so the card still fits a 320 px tall window. */
   .title-actions { display: flex; flex-wrap: wrap; }
   .title-actions .primary { flex-basis: 100%; }
-  .title-actions .action:not(.primary) { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
+  .title-actions .action:not(.primary) { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); white-space: nowrap; }
   .title-actions:has(> :nth-child(4)) .action:not(.primary) { font-size: var(--text-footnote); }
 }
 @media (prefers-reduced-motion: no-preference) {
