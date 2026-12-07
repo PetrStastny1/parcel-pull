@@ -187,10 +187,12 @@ test.describe('vibration', () => {
     await page.addInitScript(() => {
       const calls: unknown[] = []
       Object.defineProperty(window, '__buzzes', { value: calls })
-      navigator.vibrate = (pattern: VibratePattern) => {
-        calls.push(pattern)
-        return true
-      }
+      Object.defineProperty(navigator, 'vibrate', {
+        value: (pattern: unknown) => {
+          calls.push(pattern)
+          return true
+        },
+      })
     })
     await play(page)
     const buzzes = () => page.evaluate(() => (window as unknown as { __buzzes: unknown[] }).__buzzes.length)
