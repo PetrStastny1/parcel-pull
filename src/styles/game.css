@@ -655,7 +655,8 @@ button:focus-visible, select:focus-visible {
   font-size: 12px;
   font-weight: var(--weight-bold);
 }
-.game-dialog[data-screen='daily'] .dialog-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+/* Claim and the longer Double (ad) stack at full width, so neither label breaks. */
+.game-dialog[data-screen='daily'] .dialog-actions { display: grid; }
 @media (max-height: 380px) {
   /* The seven days share one row, so the window fits a 320 px tall window without scrolling. */
   .game-dialog[data-screen='daily'] { width: min(100% - 24px, 520px); }
