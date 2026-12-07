@@ -394,8 +394,8 @@ test('combines real audio gain with portal mute, the user setting and visibility
   await page.evaluate(() => window.__parcelScenario.setMuted(false))
   await expect.poll(gain).toBeCloseTo(0.2)
   await action(page, en.pause).click()
-  await action(page, en.settings).click()
-  const sound = page.getByRole('checkbox', { name: en.sound })
+  await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
+  const sound = page.getByRole('checkbox', { name: en.sounds })
   await expect(sound).toBeChecked()
   await sound.uncheck()
   await page.evaluate(() => {
@@ -411,7 +411,7 @@ test('combines real audio gain with portal mute, the user setting and visibility
   await expect.poll(gain).toBe(0)
   await setHidden(page, false)
   await expect.poll(gain).toBeCloseTo(0.2)
-  await action(page, en.settings).click()
+  await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
   await expect(sound).toBeChecked()
 })
 

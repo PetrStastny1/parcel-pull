@@ -6,13 +6,13 @@ import { expect, test } from './fixtures.ts'
 test.use({ locale: 'en-US', reducedMotion: 'reduce', hasTouch: true })
 
 const english = {
-  close: 'Close', menu: 'Menu', settings: 'Settings', pause: 'Pause',
+  close: 'Close', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
   levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
   won: 'Level 1 complete', summary: 'All levels complete', moves: 'Moves',
   completed: 'Completed levels', stars: 'Earned stars',
 }
 const czech: typeof english = {
-  close: 'Zavřít', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza',
+  close: 'Zavřít', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
   levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
   won: 'Úroveň 1 dokončena', summary: 'Všechny úrovně dokončeny', moves: 'Tahů',
   completed: 'Dokončené úrovně', stars: 'Získané hvězdy',
@@ -24,13 +24,18 @@ function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
 }
 
+function dialogButton(page: Page, name: string) {
+  return page.getByRole('dialog').getByRole('button', { name, exact: true })
+}
+
 function magnet(page: Page, id: string) {
   return page.locator(`[data-magnet="${id}"]`)
 }
 
 async function checkDialog(page: Page, labels: typeof english, name: string) {
   const dialog = page.getByRole('dialog', { name })
-  const close = dialog.getByRole('button', { name: labels.close, exact: true })
+  const close = dialog.locator('.dialog-close')
+  await expect(close).toHaveAccessibleName(labels.close)
   await expect(close).toBeInViewport({ ratio: 1 })
   await expect(dialog.getByRole('button', { name: labels.menu, exact: true })).toBeInViewport({ ratio: 1 })
   const bounds = await dialog.boundingBox()
@@ -102,7 +107,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 1`)
       await button(page, labels.pause).click()
       await checkDialog(page, labels, labels.pause)
-      await button(page, labels.settings).click()
+      await dialogButton(page, labels.settings).click()
       await checkDialog(page, labels, labels.settings)
       const settings = page.getByRole('dialog', { name: labels.settings })
       const settingsBounds = await settings.boundingBox()
@@ -115,7 +120,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await page.mouse.up()
       await expect(settings).toBeVisible()
       await dismiss(page, labels, 'escape')
-      await expect(button(page, labels.settings)).toBeFocused()
+      await expect(dialogButton(page, labels.settings)).toBeFocused()
 
       await button(page, labels.levels).click()
       await checkDialog(page, labels, labels.levels)
@@ -128,12 +133,17 @@ for (const { locale, labels, viewport, method } of cases) {
       await dismiss(page, labels, 'close')
       await expect(page.getByRole('dialog')).toBeHidden()
 
+      // Menu from a board in play asks first; staying keeps the move, leaving starts the board over.
       await button(page, labels.pause).click()
       await dismiss(page, labels, 'menu')
+      await expect(page.getByRole('dialog', { name: labels.leaveLevel })).toBeVisible()
+      await expect(dialogButton(page, labels.stay)).toBeFocused()
+      await dialogButton(page, labels.stay).click()
+      await expect(page.getByRole('dialog', { name: labels.pause })).toBeVisible()
+      await dialogButton(page, labels.menu).click()
+      await dialogButton(page, labels.leave).click()
       await expect(button(page, labels.continue)).toBeFocused()
       await button(page, labels.continue).click()
-      await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 1`)
-      await button(page, labels.undo).click()
       await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 0`)
       for (let move = 0; move < 2; move++) await magnet(page, 'W1A').click()
       await checkDialog(page, labels, labels.won)
@@ -173,7 +183,7 @@ for (const { locale, labels, viewport, method } of cases) {
   })
 }
 
-test('returns from settings to the same board with storage denied', async ({ page }) => {
+test('returns from settings to the same board and leaves it with storage denied', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() { throw new DOMException('Storage denied', 'SecurityError') },
@@ -185,10 +195,15 @@ test('returns from settings to the same board with storage denied', async ({ pag
   await magnet(page, 'W1A').click()
   await expect(page.locator('.moves')).toHaveText('Moves: 1')
   await button(page, 'Pause').click()
-  await button(page, 'Settings').click()
-  await button(page, 'Menu').click()
-  await button(page, 'Continue').click()
+  await dialogButton(page, 'Settings').click()
+  await dialogButton(page, 'Menu').click()
+  await dialogButton(page, 'Stay').click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await dialogButton(page, 'Back').click()
+  await dialogButton(page, 'Resume').click()
   await expect(page.locator('.moves')).toHaveText('Moves: 1')
-  await button(page, 'Undo').click()
+  await button(page, 'Home').click()
+  await dialogButton(page, 'Leave').click()
+  await button(page, 'Continue').click()
   await expect(page.locator('.moves')).toHaveText('Moves: 0')
 })

@@ -77,5 +77,12 @@
   "coins": "Mince",
   "streakResult": "Série výher: {count}",
   "chestOpened": "Truhla otevřena: +{count} mincí",
-  "nextChest": "Do další truhly zbývá úrovní: {count}"
+  "nextChest": "Do další truhly zbývá úrovní: {count}",
+  "home": "Domů",
+  "sounds": "Zvuky",
+  "vibration": "Vibrace",
+  "leaveLevel": "Opustit úroveň?",
+  "leaveDetail": "Postup v ní se ztratí.",
+  "leave": "Opustit",
+  "stay": "Zůstat"
 }

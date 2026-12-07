@@ -15,13 +15,14 @@ import { legacyLevelIds, levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
+import { icon, iconButton, labeledIconButton } from './ui/icons.ts'
 import { gameLayout, sceneRect } from './ui/scene.ts'
 import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
 
 type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
-  'levelLoading' | 'loadFailed'
+  'levelLoading' | 'loadFailed' | 'leave'
 type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
@@ -29,7 +30,12 @@ const dialogDismissals: Partial<Record<Screen, () => void>> = {
   settings: back,
   levels: back,
   won: openMenu,
+  hint: resume,
+  leave: stay,
 }
+const menuScreens: readonly Screen[] = ['pause', 'settings', 'levels', 'won']
+// Desktop Chrome has vibrate() without a motor, so the switch appears only on touch devices that offer the call.
+const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches
 
 const app = document.querySelector<HTMLElement>('#app')
 if (!app) throw new Error('Missing game mount')
@@ -48,7 +54,9 @@ let distances: DistanceTable | undefined
 let failedEntry: { id: number; reset: boolean } | undefined
 let screen: Screen = 'loading'
 let onTitle = true
-let returnTo: LevelPickerSource = 'menu'
+// Settings can also open over the board; the level picker always opens over the title or another window.
+let returnTo: LevelPickerSource | 'game' = 'menu'
+let leaveFrom: Screen = 'game'
 let returnAction: MessageKey = 'levels'
 let dialogReturnFocus: HTMLElement | undefined
 let animationTimer: number | undefined
@@ -90,7 +98,8 @@ game.innerHTML = `<header class="game-header"><div class="brand"></div><div clas
     <div class="remaining"></div>
     <div class="game-actions"></div>
     <div class="sr-only" role="status" aria-atomic="true"></div>
-  </div>`
+  </div>
+  <div class="game-toolbar"></div>`
 const stage = game.querySelector<HTMLElement>('.stage')!
 const header = game.querySelector<HTMLElement>('.game-header')!
 const controls = game.querySelector<HTMLElement>('.controls')!
@@ -101,16 +110,21 @@ const moves = game.querySelector<HTMLElement>('.moves')!
 const movesLeftLabel = game.querySelector<HTMLElement>('.moves-left')!
 const remaining = game.querySelector<HTMLElement>('.remaining')!
 const actions = game.querySelector<HTMLElement>('.game-actions')!
+const toolbar = game.querySelector<HTMLElement>('.game-toolbar')!
 const status = game.querySelector<HTMLElement>('[role="status"]')!
 const dialog = document.createElement('dialog')
 dialog.className = 'game-dialog'
 dialog.setAttribute('aria-labelledby', 'dialog-title')
-const undoButton = actionButton(copy('undo'), undo)
-const restartButton = actionButton(copy('restart'), restart)
-const pauseButton = actionButton(copy('pause'), () => pause())
-const hintButton = actionButton(copy('hint'), openHint)
+const undoButton = labeledIconButton('undo', copy('undo'), undo)
+const restartButton = labeledIconButton('restart', copy('restart'), restart)
+const hintButton = labeledIconButton('hint', copy('hint'), openHint)
 hintButton.classList.add('game-hint')
-actions.append(undoButton, restartButton, hintButton, pauseButton)
+actions.append(undoButton, restartButton, hintButton)
+const homeButton = iconButton('home', copy('home'), requestHome)
+const soundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
+const settingsButton = iconButton('settings', copy('settings'), () => openSettings('game'))
+const pauseButton = iconButton('pause', copy('pause'), () => pause())
+toolbar.append(homeButton, soundButton, settingsButton, pauseButton)
 const title = createTitleScreen()
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
@@ -150,16 +164,39 @@ function layoutScene() {
   if (game.hidden) return
   // The column width changes how the controls wrap, so the second pass measures them at their final width.
   for (let pass = 0; pass < 2; pass++) {
-    const layout = gameLayout(width, height, level.width + 2, level.height + 2, header.offsetHeight, controls.offsetHeight)
+    toolbar.dataset.orientation = 'row'
+    const bar = { width: toolbar.offsetWidth, height: toolbar.offsetHeight }
+    const layout = gameLayout(width, height, level.width + 2, level.height + 2, header.offsetHeight, controls.offsetHeight, bar)
     place(header, layout.header)
     place(controls, layout.controls)
     place(stage, layout.board)
+    toolbar.dataset.orientation = layout.toolbar.vertical ? 'column' : 'row'
+    toolbar.style.left = `${layout.toolbar.x}px`
+    toolbar.style.top = `${layout.toolbar.y}px`
     stage.style.setProperty('--cell', `${layout.cell}px`)
   }
 }
 
 function updateAudio() {
   audio.update(progress.sound && !platformMuted, !document.hidden && screen !== 'ad')
+  soundButton.querySelector('.icon')?.replaceWith(icon(progress.sound ? 'soundOn' : 'soundOff'))
+  soundButton.setAttribute('aria-pressed', String(progress.sound))
+}
+
+function setSound(enabled: boolean) {
+  progress.sound = enabled
+  audio.unlock()
+  updateAudio()
+  if (storageAvailable) storageAvailable = writePreference('sound', enabled)
+}
+
+function toggleSound() {
+  if (screen === 'game') setSound(!progress.sound)
+}
+
+// A short buzz backs up the sound on phones that can vibrate; reduced motion keeps the device still too.
+function vibrate(pattern: number | number[]) {
+  if (canVibrate && progress.vibration && !reducedMotion.matches) navigator.vibrate(pattern)
 }
 
 function eventContext() {
@@ -368,10 +405,15 @@ function updateCopy() {
   brand.textContent = copy('title')
   levelLabel.textContent = copy('level', { count: level.id })
   objective.textContent = copy('objective')
-  undoButton.textContent = copy('undo')
-  restartButton.textContent = copy('restart')
-  pauseButton.textContent = copy('pause')
-  hintButton.textContent = copy('hint')
+  // The rule is a reminder for the first boards only; later boards keep the panel to the numbers and actions.
+  objective.hidden = level.id > 5
+  for (const [button, key] of [[undoButton, 'undo'], [restartButton, 'restart'], [hintButton, 'hint']] as const) {
+    button.querySelector('.icon-action-label')!.textContent = copy(key)
+  }
+  for (const [button, key] of [[homeButton, 'home'], [soundButton, 'sound'], [settingsButton, 'settings'], [pauseButton, 'pause']] as const) {
+    button.setAttribute('aria-label', copy(key))
+    button.title = copy(key)
+  }
 }
 
 function refreshBoard(previous?: State, magnet?: Magnet, duration?: number, announcement = '') {
@@ -454,13 +496,15 @@ function renderDialog(focus = true) {
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
     pause: 'pause', settings: 'settings', levels: 'levels', blocked: 'routeBlocked', outOfMoves: 'outOfMoves',
     won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
-    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed',
+    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel',
   }
   dialog.dataset.screen = screen
   const dismissible = dialogDismissals[screen] !== undefined
-  const { details, actions: buttons } = dialogContent(
-    dialog, copy, screenTitle[screen], { count: level.id }, dismissible ? dismissDialog : undefined,
-  )
+  const { details, actions: buttons } = dialogContent(dialog, copy, screenTitle[screen], { count: level.id }, {
+    dismiss: dismissible ? dismissDialog : undefined,
+    // The arrow names the step back when another window waits underneath; over the board or the title the cross is enough.
+    back: (screen === 'settings' || screen === 'levels') && returnTo !== 'menu' && returnTo !== 'game' ? back : undefined,
+  })
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), () => {
       if (!updatingRun && !claimingHint) handler()
@@ -499,16 +543,24 @@ function renderDialog(focus = true) {
     add('settings', () => openSettings('pause'))
   }
 
+  if (screen === 'leave') {
+    const detail = document.createElement('p')
+    detail.textContent = copy('leaveDetail')
+    details.append(detail)
+    add('leave', () => void leaveLevel())
+    add('stay', stay, true)
+  }
+
   if (screen === 'settings') {
-    const sound = document.createElement('input')
-    sound.type = 'checkbox'
-    sound.checked = progress.sound
-    sound.addEventListener('change', () => {
-      progress.sound = sound.checked
-      audio.unlock()
-      updateAudio()
-      if (storageAvailable) storageAvailable = writePreference('sound', progress.sound)
-    })
+    const toggle = (checked: boolean, change: (checked: boolean) => void) => {
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.className = 'switch'
+      input.checked = checked
+      input.addEventListener('change', () => change(input.checked))
+      return input
+    }
+    const sound = toggle(progress.sound, setSound)
     const select = languageSelect(language, copy, (selected) => {
       language = selected
       progress.language = selected
@@ -518,8 +570,16 @@ function renderDialog(focus = true) {
       renderDialog(false)
       dialog.querySelector('select')?.focus()
     })
-    details.append(labeledControl(copy('language'), select), labeledControl(copy('sound'), sound))
-    add('back', back)
+    details.append(labeledControl(copy('sounds'), sound))
+    if (canVibrate) {
+      details.append(labeledControl(copy('vibration'), toggle(progress.vibration, (enabled) => {
+        progress.vibration = enabled
+        if (storageAvailable) storageAvailable = writePreference('vibration', enabled)
+        vibrate(20)
+      })))
+    }
+    details.append(labeledControl(copy('language'), select))
+    add('close', back, true)
   }
 
   if (screen === 'levels') {
@@ -543,7 +603,6 @@ function renderDialog(focus = true) {
       grid.append(button)
     }
     details.append(grid)
-    add('back', back)
   }
 
   if (screen === 'blocked') {
@@ -610,7 +669,7 @@ function renderDialog(focus = true) {
     add('levels', () => openLevels('won'))
   }
 
-  if (dismissible) add('menu', openMenu)
+  if (menuScreens.includes(screen)) add('menu', requestHome)
 
   celebrate = false
   // An empty container would keep the heading's bottom margin and pad the card below its last line.
@@ -664,7 +723,13 @@ function openLevels(from: LevelPickerSource, opener: MessageKey = 'levels') {
   renderDialog()
 }
 
-function openSettings(from: 'menu' | 'pause') {
+function openSettings(from: 'menu' | 'pause' | 'game') {
+  if (from === 'game') {
+    if (screen !== 'game' || animationTimer !== undefined || updatingRun) return
+    stopGameplay()
+    dialogReturnFocus = settingsButton
+    cancelTutorial()
+  }
   returnTo = from
   returnAction = 'settings'
   screen = 'settings'
@@ -672,6 +737,10 @@ function openSettings(from: 'menu' | 'pause') {
 }
 
 function back() {
+  if (returnTo === 'game') {
+    resume()
+    return
+  }
   const action = returnAction
   screen = returnTo
   renderDialog(false)
@@ -679,9 +748,51 @@ function back() {
   source.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)?.focus()
 }
 
+// Leaving a board that is in play asks first, because leaving throws its moves away; otherwise home is one step.
+function requestHome() {
+  if (updatingRun || claimingHint) return
+  if (onTitle || run.won || run.history.length === 0) {
+    openMenu()
+    return
+  }
+  if (screen === 'game') {
+    if (animationTimer !== undefined) return
+    stopGameplay()
+    dialogReturnFocus = homeButton
+    cancelTutorial()
+  }
+  leaveFrom = screen
+  screen = 'leave'
+  renderDialog()
+}
+
+function stay() {
+  if (screen !== 'leave') return
+  if (leaveFrom === 'game') {
+    resume()
+    return
+  }
+  screen = leaveFrom
+  renderDialog(false)
+  dialog.querySelector<HTMLButtonElement>('[data-action="menu"]')?.focus()
+}
+
+async function leaveLevel() {
+  if (screen !== 'leave' || updatingRun) return
+  exitLevel()
+  clearHint()
+  updatingRun = true
+  // Like Restart on a board in play, leaving it discards the attempt and ends the win streak.
+  run = freshRun(level)
+  await save({ run, breakStreak: true })
+  updatingRun = false
+  refreshBoard()
+  openMenu()
+}
+
 function resume() {
-  if (document.hidden || claimingHint || (screen !== 'pause' && screen !== 'blocked' &&
-      screen !== 'outOfMoves' && screen !== 'hint' && screen !== 'ad')) return
+  if (document.hidden || claimingHint || (screen !== 'pause' && screen !== 'blocked' && screen !== 'outOfMoves' &&
+      screen !== 'hint' && screen !== 'ad' && screen !== 'settings' && screen !== 'levels' && screen !== 'leave')) return
   screen = 'game'
   updateAudio()
   renderDialog()
@@ -811,6 +922,7 @@ function finishAnimation(playWin = true) {
   if (result === 'won' && playWin) {
     celebrate = true
     audio.play('win')
+    vibrate([30, 50, 60])
     if (chestJustOpened) audio.play('chest', 0.7)
   }
   renderDialog()
@@ -834,6 +946,7 @@ async function activate(magnet: Magnet) {
   if (blocked) {
     board.pulse(magnet, true, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play('blocked')
+    vibrate([25, 40, 25])
     refreshBoard(undefined, undefined, undefined, copy('noMove'))
     lock(movementTime)
     return
@@ -880,6 +993,7 @@ async function activate(magnet: Magnet) {
   if (animate) {
     board.pulse(magnet, false, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play(delivered ? 'delivery' : 'move')
+    vibrate(12)
   }
   const gateOpen = isGateOpen(level, positions)
   const announcement = [

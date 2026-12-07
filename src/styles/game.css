@@ -45,8 +45,8 @@ button:focus-visible, select:focus-visible {
 :root[data-scene='portrait'] :is(.backdrop, .scenery) { background-image: url('../assets/bg-p.webp'); }
 
 .game { position: fixed; inset: 0; }
-.game-header, .controls, .stage { position: absolute; }
-.game-header, .controls, .title-card {
+.game-header, .controls, .stage, .game-toolbar { position: absolute; }
+.game-header, .controls, .title-card, .game-toolbar {
   border: 1px solid var(--separator);
   background: var(--surface-glass);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.06), 0 0 0 1px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
@@ -323,8 +323,8 @@ button:focus-visible, select:focus-visible {
 .moves-left[data-low] { border-color: rgb(255 92 108 / 0.6); background: rgb(255 92 108 / 0.16); color: #ff9aa5; }
 .remaining { color: var(--label-secondary); font-size: var(--text-subhead); white-space: nowrap; }
 .objective { color: var(--label-secondary); font-size: var(--text-subhead); line-height: var(--leading-normal); margin: 0; }
-.game-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.game-actions .action { padding-inline: var(--space-1); }
+.game-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.game-actions .action { padding-inline: var(--space-2); }
 :root[data-scene='portrait'] .controls {
   padding: var(--space-2) var(--space-3);
   flex-direction: row;
@@ -333,10 +333,11 @@ button:focus-visible, select:focus-visible {
   justify-content: space-between;
 }
 :root[data-scene='portrait'] .move-count { flex-direction: row; align-items: center; gap: var(--space-2); }
-:root[data-scene='portrait'] .game-actions { flex-basis: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-:root[data-scene='portrait'] .game-actions:has(.game-hint:not([hidden])) { grid-template-columns: repeat(4, minmax(var(--hit-target), 1fr)); }
-:root[data-scene='portrait'] .game-actions:has(.game-hint:not([hidden])) .action { padding-inline: 2px; font-size: var(--text-footnote); }
+:root[data-scene='portrait'] .game-actions { flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-scene='portrait'] .game-actions:has(.game-hint:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 :root[data-scene='portrait'] .objective { display: none; }
+/* On portrait the top row is the level label beside the bar; the title stays on the title screen. */
+:root[data-scene='portrait'] .brand { display: none; }
 @media (max-height: 699px) {
   .objective { display: none; }
 }
@@ -346,6 +347,10 @@ button:focus-visible, select:focus-visible {
 }
 @media (max-height: 420px) {
   .controls { padding: var(--space-2); }
+  /* Three actions stacked would run below a short window, so they pair up with the icon above the label. */
+  :root[data-scene='landscape'] .game-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-scene='landscape'] .icon-action { flex-direction: column; justify-content: center; gap: 2px; padding: var(--space-1) 2px; text-align: center; }
+  :root[data-scene='landscape'] .icon-action .icon { width: 20px; height: 20px; }
   .game-actions .action { font-size: var(--text-footnote); }
   .moves { font-size: var(--text-callout); }
 }
@@ -369,6 +374,54 @@ button:focus-visible, select:focus-visible {
 .action:hover:enabled { border-color: var(--edge-neon); box-shadow: inset 0 1px rgb(255 255 255 / 0.08), 0 2px 0 #02060b, 0 0 12px rgb(46 230 255 / 0.3); }
 .action:active:enabled { translate: 0 1px; }
 .action:disabled { opacity: .45; }
+
+/* Icons are neon line drawings: the stroke takes the text color and glows a little in it. */
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 60%, transparent));
+}
+.game-toolbar {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-lg);
+}
+.game-toolbar[data-orientation='column'] { flex-direction: column; }
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent);
+  transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+.icon-button:hover { border-color: var(--edge-neon); background: var(--accent-tint); }
+.icon-button:active { translate: 0 1px; }
+.icon-button[aria-pressed='false'] { color: var(--label-secondary); }
+/* Undo, Restart and Hint keep their words: an icon beside the label on the side column, above it in the bottom bar. */
+.icon-action { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); text-align: start; }
+.icon-action .icon { color: var(--accent); }
+.icon-action:disabled .icon { color: var(--label-secondary); }
+:root[data-scene='portrait'] .icon-action {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-1) 2px;
+  font-size: var(--text-footnote);
+  text-align: center;
+}
+:root[data-scene='portrait'] .icon-action .icon { width: 20px; height: 20px; }
 .primary {
   border-color: #9df7ff;
   background: linear-gradient(180deg, #74f1ff, #1ccbe8);
@@ -407,14 +460,19 @@ button:focus-visible, select:focus-visible {
   margin-bottom: var(--space-4);
 }
 .game-dialog > h1:last-child { margin-bottom: 0; }
-.dialog-header h1 { margin: 0; align-self: center; }
-.dialog-close { flex: none; padding: 0; font-size: var(--text-title-2); }
+.dialog-header h1 { flex: 1; min-width: 0; margin: 0; align-self: center; overflow-wrap: anywhere; }
+/* With the back arrow and the cross beside it, a long title gets a size smaller on the narrowest phones. */
+@media (max-width: 359px) {
+  .dialog-header:has(.dialog-back) h1 { font-size: var(--text-title-3); }
+}
+.dialog-header .icon-button { flex: none; }
 .dialog-details { display: grid; gap: var(--space-3); }
 .game-dialog[data-dismissible] .dialog-details { min-height: 0; overflow: auto; }
 .game-dialog[data-dismissible] .dialog-actions { flex: none; }
 
 .dialog-details p { margin: 0; color: var(--label-secondary); }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+:root[data-scene='portrait'] .game-dialog[data-screen='pause'] .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .game-dialog:is([data-screen='hint'], [data-screen='outOfMoves']) .dialog-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -454,6 +512,24 @@ button:focus-visible, select:focus-visible {
 }
 .setting-row:has(input) { cursor: pointer; }
 .setting-row input { width: var(--space-5); height: var(--space-5); margin: 0 var(--space-3); accent-color: var(--accent); }
+/* A switch: a steel track whose knob slides right and lights up in cyan when on. */
+.setting-row .switch {
+  appearance: none;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-full);
+  background: var(--magnet-bg) radial-gradient(circle at 13px 50%, var(--label-secondary) 8px, transparent 9px);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+.setting-row .switch:checked {
+  border-color: var(--edge-neon);
+  background: rgb(46 230 255 / 0.3) radial-gradient(circle at 33px 50%, #fff 8px, transparent 9px);
+  box-shadow: 0 0 10px rgb(46 230 255 / 0.35);
+}
 .level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
 .level-grid button { min-width: 0; padding-inline: var(--space-1); }
 .level-grid button:focus-visible { outline-offset: -3px; }

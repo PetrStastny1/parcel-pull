@@ -1,0 +1,258 @@
+import type { Page } from '@playwright/test'
+import cs from '../src/i18n/cs.json' with { type: 'json' }
+import en from '../src/i18n/en.json' with { type: 'json' }
+import { expect, test } from './fixtures.ts'
+
+test.use({ locale: 'en-US', reducedMotion: 'reduce' })
+
+const results = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, index) => [index + 1, { moves: 99, stars: 1 }]))
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+function dialogButton(page: Page, name: string) {
+  return page.getByRole('dialog').getByRole('button', { name, exact: true })
+}
+
+function moves(page: Page) {
+  return page.locator('.moves')
+}
+
+async function seed(page: Page, profile: Record<string, unknown>) {
+  await page.addInitScript((saved) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('parcel-pull.profile', JSON.stringify(saved))
+      sessionStorage.setItem('seeded', '1')
+    }
+  }, { version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0, ...profile })
+}
+
+async function play(page: Page) {
+  await page.goto('/')
+  await button(page, en.play).click()
+  await expect(page.locator('[data-magnet="W1A"]')).toBeVisible()
+}
+
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 320, height: 480 }]) {
+  test(`shows Home, Sound, Settings and Pause as 44 px icons in the top right corner at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await play(page)
+    const bar = page.locator('.game-toolbar')
+    const names = await bar.getByRole('button').evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label')))
+    expect(names).toEqual([en.home, en.sound, en.settings, en.pause])
+    for (const item of await bar.getByRole('button').all()) {
+      const box = await item.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+      await expect(item).toBeInViewport({ ratio: 1 })
+    }
+    const area = await bar.boundingBox()
+    const board = await page.locator('.board').boundingBox()
+    expect(area && board).toBeTruthy()
+    if (!area || !board) return
+    expect(area.y).toBeLessThanOrEqual(12)
+    expect(area.x + area.width).toBeGreaterThan(viewport.width / 2 + area.width / 2)
+    const apart = area.x >= board.x + board.width || board.x >= area.x + area.width ||
+      area.y >= board.y + board.height || board.y >= area.y + area.height
+    expect(apart).toBe(true)
+  })
+}
+
+test('goes home at once from an untouched board and asks first once a move is made', async ({ page }) => {
+  await seed(page, { streak: 4, results: results(3) })
+  await page.goto('/')
+  await button(page, en.continue).click()
+  await expect(moves(page)).toHaveText('Moves: 0')
+  await button(page, en.home).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(button(page, en.continue)).toBeFocused()
+
+  await button(page, en.continue).click()
+  await page.locator('.magnet').first().click()
+  await expect(moves(page)).toHaveText('Moves: 1')
+  await button(page, en.home).click()
+  const confirm = page.getByRole('dialog', { name: en.leaveLevel })
+  await expect(confirm).toContainText(en.leaveDetail)
+  await expect(dialogButton(page, en.stay)).toBeFocused()
+  await expect(confirm.locator('.dialog-close')).toBeVisible()
+  await dialogButton(page, en.stay).click()
+  await expect(confirm).toBeHidden()
+  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(button(page, en.home)).toBeFocused()
+
+  await button(page, en.home).click()
+  await dialogButton(page, en.leave).click()
+  await expect(page.locator('.title-screen')).toBeVisible()
+  await expect(page.locator('.title-streak dd')).toHaveText('0')
+  await button(page, en.continue).click()
+  await expect(moves(page)).toHaveText('Moves: 0')
+})
+
+test('leaves through the keyboard: Tab to Home, Enter, Escape stays and Enter on Leave goes home', async ({ page }) => {
+  await play(page)
+  await page.locator('[data-magnet="W1A"]').focus()
+  await page.keyboard.press('Enter')
+  await expect(moves(page)).toHaveText('Moves: 1')
+  const home = button(page, en.home)
+  for (let step = 0; step < 12 && !(await home.evaluate((element) => element === document.activeElement)); step++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(home).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: en.leaveLevel })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(home).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialogButton(page, en.leave)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button(page, en.continue)).toBeFocused()
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('leaves the board by tapping Home and Leave', async ({ page }) => {
+    await play(page)
+    await page.locator('[data-magnet="W1A"]').tap()
+    await expect(moves(page)).toHaveText('Moves: 1')
+    await button(page, en.home).tap()
+    await dialogButton(page, en.leave).tap()
+    await expect(button(page, en.continue)).toBeVisible()
+  })
+})
+
+test('pauses for settings, turns the sound off and returns to the same board', async ({ page }) => {
+  await play(page)
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect(moves(page)).toHaveText('Moves: 1')
+  await button(page, en.settings).click()
+  const settings = page.getByRole('dialog', { name: en.settings })
+  await expect(settings).toBeVisible()
+  await expect(settings.locator('.dialog-back')).toHaveCount(0)
+  const sounds = settings.getByRole('checkbox', { name: en.sounds })
+  await expect(sounds).toBeChecked()
+  await sounds.uncheck()
+  await settings.locator('.dialog-actions').getByRole('button', { name: en.close, exact: true }).click()
+  await expect(settings).toBeHidden()
+  await expect(button(page, en.settings)).toBeFocused()
+  await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.sound'))).toBe('false')
+  await expect(moves(page)).toHaveText('Moves: 1')
+  await button(page, en.undo).click()
+  await expect(moves(page)).toHaveText('Moves: 0')
+
+  await button(page, en.settings).click()
+  await page.keyboard.press('Escape')
+  await expect(settings).toBeHidden()
+  await expect(button(page, en.settings)).toBeFocused()
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect(moves(page)).toHaveText('Moves: 1')
+})
+
+test('switches the sound from the bar and changes its icon', async ({ page }) => {
+  await play(page)
+  const sound = button(page, en.sound)
+  await expect(sound).toHaveAttribute('aria-pressed', 'true')
+  await expect(sound.locator('[data-icon="soundOn"]')).toHaveCount(1)
+  await sound.click()
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  await expect(sound.locator('[data-icon="soundOff"]')).toHaveCount(1)
+  await page.reload()
+  await button(page, en.continue).click()
+  await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'false')
+  await button(page, en.settings).click()
+  await expect(page.getByRole('checkbox', { name: en.sounds })).not.toBeChecked()
+})
+
+test('offers settings from the title with the language choice and no music or vibration on a desktop', async ({ page }) => {
+  await page.goto('/')
+  await button(page, en.settings).click()
+  const settings = page.getByRole('dialog', { name: en.settings })
+  await expect(settings.getByRole('checkbox')).toHaveCount(1)
+  await expect(settings.getByRole('combobox', { name: en.language })).toBeVisible()
+  await settings.getByRole('combobox').selectOption('cs')
+  const translated = page.getByRole('dialog', { name: cs.settings })
+  await expect(translated.getByRole('checkbox', { name: cs.sounds })).toBeVisible()
+  await translated.locator('.dialog-close').click()
+  await expect(button(page, cs.settings)).toBeFocused()
+})
+
+test.describe('vibration', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' })
+
+  test('buzzes on a move and stops once the switch is off', async ({ page }) => {
+    await page.addInitScript(() => {
+      const calls: unknown[] = []
+      Object.defineProperty(window, '__buzzes', { value: calls })
+      Object.defineProperty(navigator, 'vibrate', {
+        value: (pattern: unknown) => {
+          calls.push(pattern)
+          return true
+        },
+      })
+    })
+    await play(page)
+    const buzzes = () => page.evaluate(() => (window as unknown as { __buzzes: unknown[] }).__buzzes.length)
+    await page.locator('[data-magnet="W1A"]').tap()
+    await expect.poll(buzzes).toBeGreaterThan(0)
+    // Settings wait for the move animation to end, like Pause.
+    await expect(async () => {
+      await button(page, en.settings).tap()
+      await expect(page.getByRole('dialog', { name: en.settings })).toBeVisible({ timeout: 300 })
+    }).toPass()
+    const vibration = page.getByRole('checkbox', { name: en.vibration })
+    await expect(vibration).toBeChecked()
+    await vibration.uncheck()
+    await dialogButton(page, en.close).first().tap()
+    const before = await buzzes()
+    await button(page, en.undo).tap()
+    await expect(moves(page)).toHaveText('Moves: 0')
+    // The magnet takes input again once the Undo animation ends.
+    await expect(async () => {
+      await page.locator('[data-magnet="W1A"]').tap()
+      await expect(moves(page)).toHaveText('Moves: 1', { timeout: 300 })
+    }).toPass()
+    expect(await buzzes()).toBe(before)
+  })
+
+  test('hides the switch where the browser cannot vibrate', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'vibrate', { value: undefined })
+    })
+    await page.goto('/')
+    await button(page, en.settings).tap()
+    await expect(page.getByRole('checkbox', { name: en.vibration })).toHaveCount(0)
+  })
+})
+
+test('puts a cross on the hint window and keeps the rule to the first five levels', async ({ page }) => {
+  await seed(page, { hints: 1, results: results(5) })
+  await page.goto('/')
+  await button(page, en.levels).click()
+  await page.locator('[data-level="5"]').click()
+  await expect(page.locator('.objective')).toBeVisible()
+  await button(page, en.hint).click()
+  const hint = page.getByRole('dialog', { name: en.hint })
+  await hint.locator('.dialog-close').click()
+  await expect(hint).toBeHidden()
+  await button(page, en.home).click()
+  await button(page, en.levels).click()
+  await page.locator('[data-level="6"]').click()
+  await expect(page.locator('.objective')).toBeHidden()
+  await expect(page.locator('.game-actions').getByRole('button')).toHaveText([en.undo, en.restart, en.hint])
+})
+
+for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }, { width: 640, height: 360 }]) {
+  test(`keeps Undo, Restart and Hint inside a ${viewport.width}×${viewport.height} window on a level with hints`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await seed(page, { hints: 1, results: results(9) })
+    await page.goto('/')
+    await button(page, en.levels).click()
+    await page.locator('[data-level="10"]').click()
+    for (const name of [en.undo, en.restart, en.hint]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+    for (const name of [en.home, en.sound, en.settings, en.pause]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+  })
+}
