@@ -1,0 +1,100 @@
+export type SceneKind = 'landscape' | 'portrait'
+export type Rect = { x: number; y: number; width: number; height: number }
+type Span = { start: number; end: number }
+
+// Fractions of the backdrop artwork, measured from the inside of the cyan frame of its empty panel.
+const artwork: Record<SceneKind, { aspect: number; panelX: Span; panelY: Span }> = {
+  landscape: { aspect: 1536 / 1024, panelX: { start: 0.249, end: 0.751 }, panelY: { start: 0.194, end: 0.806 } },
+  portrait: { aspect: 1024 / 1536, panelX: { start: 0.124, end: 0.875 }, panelY: { start: 0.236, end: 0.693 } },
+}
+// The quiet steel wall left of the landscape panel holds the controls.
+const landscapeControls: Span = { start: 0.03, end: 0.232 }
+const minimumCell = 44
+const maximumCell = 120
+const edge = 6
+const gap = 8
+const minimumControlsWidth = 168
+const maximumControlsWidth = 300
+const maximumPortraitWidth = 480
+
+export function sceneKind(width: number, height: number): SceneKind {
+  return width / height >= 1.2 ? 'landscape' : 'portrait'
+}
+
+// The artwork always spans the full height, so it is never cut at the top or bottom; sides crop or get blurred fill.
+export function sceneRect(width: number, height: number) {
+  const kind = sceneKind(width, height)
+  const sceneWidth = height * artwork[kind].aspect
+  return { kind, x: (width - sceneWidth) / 2, y: 0, width: sceneWidth, height }
+}
+
+export function panelRect(width: number, height: number): Rect {
+  const scene = sceneRect(width, height)
+  const { panelX, panelY } = artwork[scene.kind]
+  return {
+    x: scene.x + scene.width * panelX.start,
+    y: scene.height * panelY.start,
+    width: scene.width * (panelX.end - panelX.start),
+    height: scene.height * (panelY.end - panelY.start),
+  }
+}
+
+export type GameLayout = { kind: SceneKind; cell: number; board: Rect; header: Rect; controls: Rect }
+
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
+
+// Centers the board on the artwork panel at the largest cell that fits it, keeps every cell a touch target
+// and, when the panel is too small for that, lets the board reach over the frame but never under the controls.
+function placeBoard(panel: Rect, free: Rect, columns: number, rows: number) {
+  const inside = { x: Math.max(panel.x, free.x), width: 0 }
+  inside.width = Math.min(panel.x + panel.width, free.x + free.width) - inside.x
+  const fitted = Math.floor(Math.min(inside.width / columns, panel.height / rows))
+  const cell = clamp(fitted, minimumCell, maximumCell)
+  const width = cell * columns
+  const height = cell * rows
+  return {
+    cell,
+    board: {
+      x: Math.round(clamp(inside.x + (inside.width - width) / 2, free.x, free.x + free.width - width)),
+      y: Math.round(clamp(panel.y + (panel.height - height) / 2, free.y, free.y + free.height - height)),
+      width,
+      height,
+    },
+  }
+}
+
+export function gameLayout(
+  width: number,
+  height: number,
+  columns: number,
+  rows: number,
+  headerHeight: number,
+  controlsHeight: number,
+): GameLayout {
+  const scene = sceneRect(width, height)
+  const panel = panelRect(width, height)
+
+  if (scene.kind === 'landscape') {
+    const left = Math.max(edge + gap, scene.x + scene.width * landscapeControls.start)
+    const zone = scene.x + scene.width * landscapeControls.end - left
+    const columnWidth = clamp(zone, minimumControlsWidth, maximumControlsWidth)
+    const stack = headerHeight + gap + controlsHeight
+    const top = clamp((height - stack) / 2, edge, height - stack - edge)
+    const header = { x: left, y: top, width: columnWidth, height: headerHeight }
+    const controls = { x: left, y: top + headerHeight + gap, width: columnWidth, height: controlsHeight }
+    const freeX = left + columnWidth + gap
+    const free = { x: freeX, y: edge, width: width - edge - freeX, height: height - 2 * edge }
+    return { kind: scene.kind, header, controls, ...placeBoard(panel, free, columns, rows) }
+  }
+
+  const barWidth = Math.min(width - 2 * edge, maximumPortraitWidth)
+  const barX = (width - barWidth) / 2
+  const header = { x: barX, y: edge, width: barWidth, height: headerHeight }
+  // The controls sit in the band below the panel, as low as the screen allows on short phones.
+  const bandTop = panel.y + panel.height
+  const controlsY = clamp(bandTop + (height - bandTop - controlsHeight) / 2, edge, height - controlsHeight - edge)
+  const controls = { x: barX, y: controlsY, width: barWidth, height: controlsHeight }
+  const freeY = edge + headerHeight + gap
+  const free = { x: edge, y: freeY, width: width - 2 * edge, height: controlsY - gap - freeY }
+  return { kind: scene.kind, header, controls, ...placeBoard(panel, free, columns, rows) }
+}

@@ -72,5 +72,10 @@
   "levelLoading": "Načítáme úroveň…",
   "levelLoadFailed": "Úroveň se nenačetla",
   "levelLoadFailedDetail": "Zkontroluj připojení a zkus to znovu.",
-  "retry": "Zkusit znovu"
+  "retry": "Zkusit znovu",
+  "winStreak": "Série výher",
+  "coins": "Mince",
+  "streakResult": "Série výher: {count}",
+  "chestOpened": "Truhla otevřena: +{count} mincí",
+  "nextChest": "Do další truhly zbývá úrovní: {count}"
 }

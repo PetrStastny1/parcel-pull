@@ -159,7 +159,7 @@ test.describe('crate', () => {
     const moved = route.reduce<State>((state, step) => pull(crateLevel, state, step), crateLevel.initial)
     await expectCrateAt(page, crateLevel, moved.crate!)
     const log = () => page.evaluate(() => (window as unknown as { __animations: string[] }).__animations)
-    await expect.poll(log).toContain('crate:160')
+    await expect.poll(log).toContain('crate:200')
 
     await page.evaluate(() => { (window as unknown as { __animations: string[] }).__animations.length = 0 })
     await expect.poll(() => page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
@@ -180,26 +180,18 @@ test('moves the crate at once with reduced motion and keeps it distinct from wal
   await expectCrateAt(page, crateLevel, moved.crate!)
   expect(await page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
 
-  const style = (selector: string) => page.locator(selector).first().evaluate((element) => {
-    const computed = getComputedStyle(element)
-    return { image: computed.backgroundImage, border: computed.borderTopStyle, radius: computed.borderTopLeftRadius }
-  })
-  const crate = await style('.crate')
-  const parcel = await style('.parcel:not([hidden])')
-  expect(crate.image.match(/linear-gradient/g)).toHaveLength(2)
-  expect(crate.border).toBe('solid')
-  expect(parcel.image).toBe('none')
-  expect(parcel.border).toBe('none')
-  expect(crate.radius).not.toBe(parcel.radius)
-  expect(await style('.cell:not(.wall)')).toMatchObject({ image: 'none' })
+  const image = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundImage)
+  expect(await image('.crate')).toMatch(/crate\.webp/)
+  expect(await image('.parcel:not([hidden])')).toMatch(/parcel-[abc]\.webp/)
+  expect(await image('.cell:not(.wall)')).not.toMatch(/url\(/)
 })
 
 test('shows wall and crate patterns that differ on a board with both', async ({ page }) => {
   const level = levels.find((candidate) => candidate.initial.crate !== undefined && candidate.walls.size > 0)!
   await openLevel(page, level)
   const image = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundImage)
-  expect(await image('.wall')).toMatch(/^repeating-linear-gradient/)
-  expect(await image('.crate')).toMatch(/^linear-gradient/)
+  expect(await image('.wall')).toMatch(/wall\.webp/)
+  expect(await image('.crate')).toMatch(/crate\.webp/)
 })
 
 test('turns the toggle magnet arrow with its polarity after a move, Undo and Restart', async ({ page }) => {
@@ -251,7 +243,7 @@ test('draws the toggle magnet round, unlike a neutral magnet on the same board',
   const neutral = await shape('.magnet:not(.dock):not(.toggle)')
   expect(toggle.radius).not.toBe(neutral.radius)
   expect(toggle.ring).not.toBe(neutral.ring)
-  expect(toggle.ring).toBe(`2px ${await tokenColor(page, '--label-secondary')}`)
+  expect(toggle.ring).toBe(`2px ${await tokenColor(page, '--accent')}`)
 })
 
 test('shows the gate state for the next move after a move, Undo and Restart', async ({ page }) => {

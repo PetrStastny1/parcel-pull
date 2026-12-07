@@ -9,15 +9,21 @@ export type ProgressChange = {
   run?: SavedRun
   result?: { level: number; moves: number; stars: number }
   spendHint?: boolean
+  breakStreak?: boolean
 }
 export type Progress = {
-  version: 3
+  version: 4
   sound: boolean
   language?: Language
   hints: number
   results: Record<number, Result>
   run?: SavedRun
+  streak: number
+  coins: number
 }
+
+export const chestInterval = 10
+export const chestCoins = 100
 
 const key = 'parcel-pull.campaign'
 // Older builds only know this key and discard what they cannot read, so this build reads it once and never writes it.
@@ -54,16 +60,16 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
 }
 
 export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
-  const empty: Progress = { version: 3, sound: true, hints: 0, results: {} }
+  const empty: Progress = { version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0 }
   let raw: string | null
-  let converted = false
+  let fromLegacyKey = false
   let soundPreference: boolean | undefined
   let languagePreference: Language | undefined
   try {
     raw = localStorage.getItem(key)
     if (raw === null) {
       raw = localStorage.getItem(legacyKey)
-      converted = raw !== null
+      fromLegacyKey = raw !== null
     }
     const sound = localStorage.getItem(`${preferenceKey}.sound`)
     const language = localStorage.getItem(`${preferenceKey}.language`)
@@ -80,14 +86,15 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   try {
     saved = JSON.parse(raw)
   } catch {
-    return { progress: empty, available: true, converted }
+    return { progress: empty, available: true, converted: fromLegacyKey }
   }
 
-  const versions = converted ? [1, 2] : [3]
+  const versions = fromLegacyKey ? [1, 2] : [3, 4]
   if (!record(saved) || typeof saved.version !== 'number' || !versions.includes(saved.version) ||
       typeof saved.sound !== 'boolean' || !record(saved.results)) {
-    return { progress: empty, available: true, converted }
+    return { progress: empty, available: true, converted: fromLegacyKey }
   }
+  const converted = saved.version !== 4
 
   const remapped = saved.version === 1
   const currentId = (id: number) => {
@@ -107,6 +114,12 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
       progress.results[level.id] = { moves: result.moves, stars: result.stars }
     }
   }
+
+  const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+  // Profiles from before the chest get the coins of every chest they already passed, once, and start a fresh streak.
+  progress.coins = (converted ? undefined : count(saved.coins)) ??
+    Math.floor(Object.keys(progress.results).length / chestInterval) * chestCoins
+  progress.streak = (converted ? undefined : count(saved.streak)) ?? 0
 
   if (remapped) {
     progress.hints = Math.min(3, Math.floor(Object.keys(progress.results).length / 3))
@@ -154,8 +167,9 @@ export function writePreference<Name extends 'sound' | 'language'>(name: Name, v
   }
 }
 
-export function applyProgressChange(previous: Progress, { result, spendHint, ...change }: ProgressChange) {
+export function applyProgressChange(previous: Progress, { result, spendHint, breakStreak, ...change }: ProgressChange) {
   const progress = { ...previous, ...change }
+  if (breakStreak) progress.streak = 0
   const spent = Boolean(spendHint && progress.hints > 0)
   if (spent) progress.hints--
   const firstCompletion = result !== undefined && !progress.results[result.level]
@@ -169,8 +183,11 @@ export function applyProgressChange(previous: Progress, { result, spendHint, ...
       },
     }
     if (firstCompletion && Object.keys(progress.results).length % 3 === 0) progress.hints = Math.min(3, progress.hints + 1)
+    progress.streak++
   }
-  return { progress, spent, firstCompletion }
+  const chest = firstCompletion && Object.keys(progress.results).length % chestInterval === 0
+  if (chest) progress.coins += chestCoins
+  return { progress, spent, firstCompletion, chest }
 }
 
 export async function writeProgress(

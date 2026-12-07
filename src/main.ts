@@ -5,7 +5,9 @@ import { createBoard } from './game/render/board.ts'
 import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
 import type { SavedRun } from './game/run.ts'
-import { applyProgressChange, canWriteProgress, readProgress, unlockedLevel, writePreference, writeProgress } from './game/storage.ts'
+import {
+  applyProgressChange, canWriteProgress, chestCoins, chestInterval, readProgress, unlockedLevel, writePreference, writeProgress,
+} from './game/storage.ts'
 import type { ProgressChange } from './game/storage.ts'
 import { browserLanguage, translate } from './i18n/index.ts'
 import type { MessageKey } from './i18n/index.ts'
@@ -13,6 +15,7 @@ import { legacyLevelIds, levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
+import { gameLayout, sceneRect } from './ui/scene.ts'
 import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
@@ -62,6 +65,8 @@ let levelAnnounced = false
 let activeSince: number | undefined
 let activeDuration = 0
 let campaignJustCompleted = false
+let chestJustOpened = false
+let celebrate = false
 const usedHints = new Set<number>()
 const requestedVideos = new Set<number>()
 let videoUnavailable = false
@@ -87,6 +92,8 @@ game.innerHTML = `<header class="game-header"><div class="brand"></div><div clas
     <div class="sr-only" role="status" aria-atomic="true"></div>
   </div>`
 const stage = game.querySelector<HTMLElement>('.stage')!
+const header = game.querySelector<HTMLElement>('.game-header')!
+const controls = game.querySelector<HTMLElement>('.controls')!
 const brand = game.querySelector<HTMLElement>('.brand')!
 const levelLabel = game.querySelector<HTMLElement>('.level-label')!
 const objective = game.querySelector<HTMLElement>('.objective')!
@@ -105,7 +112,12 @@ const hintButton = actionButton(copy('hint'), openHint)
 hintButton.classList.add('game-hint')
 actions.append(undoButton, restartButton, hintButton, pauseButton)
 const title = createTitleScreen()
-app.append(title.element, game, dialog)
+const backdrop = document.createElement('div')
+backdrop.className = 'backdrop'
+const scenery = document.createElement('div')
+scenery.className = 'scenery'
+for (const layer of [backdrop, scenery]) layer.setAttribute('aria-hidden', 'true')
+app.append(backdrop, scenery, title.element, game, dialog)
 let board = createBoard(level, activate)
 stage.append(board.element)
 
@@ -117,8 +129,33 @@ async function save(change: ProgressChange) {
   storageAvailable = updated.available
   progress.results = updated.progress.results
   progress.hints = updated.progress.hints
+  progress.streak = updated.progress.streak
+  progress.coins = updated.progress.coins
   updateHintButton()
   return updated
+}
+
+function place(element: HTMLElement, { x, y, width }: { x: number; y: number; width: number }) {
+  element.style.left = `${x}px`
+  element.style.top = `${y}px`
+  element.style.width = `${width}px`
+}
+
+function layoutScene() {
+  const { innerWidth: width, innerHeight: height } = window
+  const scene = sceneRect(width, height)
+  document.documentElement.dataset.scene = scene.kind
+  document.documentElement.style.setProperty('--scene-x', `${scene.x}px`)
+  document.documentElement.style.setProperty('--scene-width', `${scene.width}px`)
+  if (game.hidden) return
+  // The column width changes how the controls wrap, so the second pass measures them at their final width.
+  for (let pass = 0; pass < 2; pass++) {
+    const layout = gameLayout(width, height, level.width + 2, level.height + 2, header.offsetHeight, controls.offsetHeight)
+    place(header, layout.header)
+    place(controls, layout.controls)
+    place(stage, layout.board)
+    stage.style.setProperty('--cell', `${layout.cell}px`)
+  }
 }
 
 function updateAudio() {
@@ -385,7 +422,7 @@ function renderTitle(focus: boolean) {
   const results = Object.values(progress.results)
   const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
   const notice = screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable')
-  const buttons = title.render(copy, results.length, maximum, earnedStars, notice)
+  const buttons = title.render(copy, results.length, maximum, earnedStars, progress.streak, progress.coins, notice)
   if (screen === 'loading') return
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), () => {
@@ -404,6 +441,7 @@ function renderTitle(focus: boolean) {
 function renderDialog(focus = true) {
   title.element.hidden = !onTitle
   game.hidden = onTitle
+  layoutScene()
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) dialog.close()
     if (onTitle) renderTitle(focus)
@@ -545,12 +583,27 @@ function renderDialog(focus = true) {
     add('levels', () => openLevels('loadFailed'))
   }
 
+  dialog.toggleAttribute('data-celebrate', screen === 'won' && celebrate)
   if (screen === 'won') {
     const earned = final ? earnedStars : stars(level, run.history.length)
-    details.append(starRating(earned, final ? maximum * 3 : 3, copy('stars', { count: earned })))
-    const result = document.createElement('p')
-    result.textContent = copy('moves', { count: run.history.length })
-    details.append(result)
+    const rating = starRating(earned, final ? maximum * 3 : 3, copy('stars', { count: earned }))
+    rating.classList.add('result-stars')
+    details.append(rating)
+    const line = (text: string, className = '') => {
+      const paragraph = document.createElement('p')
+      paragraph.className = className
+      paragraph.textContent = text
+      details.append(paragraph)
+      return paragraph
+    }
+    line(copy('moves', { count: run.history.length }))
+    line(copy('streakResult', { count: progress.streak }), 'result-streak')
+    if (chestJustOpened) {
+      line(copy('chestOpened', { count: chestCoins }), 'result-chest')
+    } else if (results.length < maximum) {
+      line(copy('nextChest', { count: chestInterval - results.length % chestInterval }), 'result-next-chest')
+    }
+    if (celebrate && !reducedMotion.matches) dialog.append(confetti())
     const hasNext = !final && level.id < unlockedLevel(progress, maximum)
     if (hasNext) add('next', nextLevel, true)
     add('replay', () => enter(level.id, true), !hasNext)
@@ -559,6 +612,7 @@ function renderDialog(focus = true) {
 
   if (dismissible) add('menu', openMenu)
 
+  celebrate = false
   // An empty container would keep the heading's bottom margin and pad the card below its last line.
   for (const container of [details, buttons]) if (!container.hasChildNodes()) container.remove()
   if (!dialog.open) dialog.showModal()
@@ -574,6 +628,26 @@ function renderDialog(focus = true) {
     if (target && !action) target.tabIndex = -1
     target?.focus()
   }
+}
+
+const confettiColors = ['var(--accent)', 'var(--amber)', 'var(--magenta)', '#fff']
+
+function confetti() {
+  const layer = document.createElement('div')
+  layer.className = 'confetti'
+  layer.setAttribute('aria-hidden', 'true')
+  for (let index = 0; index < 48; index++) {
+    const piece = document.createElement('span')
+    piece.style.setProperty('--x', `${Math.random() * 100}vw`)
+    piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 30}vw`)
+    piece.style.setProperty('--spin', `${(Math.random() - 0.5) * 1440}deg`)
+    piece.style.setProperty('--delay', `${Math.random() * 400}ms`)
+    piece.style.setProperty('--fall', `${1400 + Math.random() * 1000}ms`)
+    piece.style.setProperty('--color', confettiColors[index % confettiColors.length])
+    layer.append(piece)
+  }
+  window.setTimeout(() => layer.remove(), 3000)
+  return layer
 }
 
 function openMenu() {
@@ -692,6 +766,7 @@ async function enter(id: number, reset = false) {
   levelAnnounced = false
   activeDuration = 0
   campaignJustCompleted = false
+  chestJustOpened = false
   updatingRun = false
   onTitle = false
   if (table[positionKey(run.positions)] === undefined) screen = 'blocked'
@@ -733,7 +808,11 @@ function finishAnimation(playWin = true) {
   const result = pendingScreen
   pendingScreen = undefined
   screen = result
-  if (result === 'won' && playWin) audio.play('win')
+  if (result === 'won' && playWin) {
+    celebrate = true
+    audio.play('win')
+    if (chestJustOpened) audio.play('chest', 0.7)
+  }
   renderDialog()
 }
 
@@ -751,7 +830,7 @@ async function activate(magnet: Magnet) {
   const movedRun = moveRun(level, run, magnet)
   const positions = movedRun.positions
   const blocked = movedRun === run
-  const movementTime = reducedMotion.matches ? 0 : blocked ? 100 : 160
+  const movementTime = reducedMotion.matches ? 0 : blocked ? 100 : 200
   if (blocked) {
     board.pulse(magnet, true, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play('blocked')
@@ -781,10 +860,12 @@ async function activate(magnet: Magnet) {
     stopGameplay()
     cancelTutorial()
   }
-  const { firstCompletion } = await save({ run, result })
+  const lost = pendingScreen === 'blocked' || pendingScreen === 'outOfMoves'
+  const { firstCompletion, chest } = await save({ run, result, breakStreak: lost })
   updatingRun = false
 
   if (result) {
+    chestJustOpened = chest
     campaignJustCompleted = firstCompletion && Object.keys(progress.results).length === maximum
     platform.record({ type: 'level_win', durationMs: Math.round(activeDuration), ...eventContext() })
     if (firstCompletion) reportCompletion()
@@ -812,12 +893,12 @@ async function activate(magnet: Magnet) {
   else finishAnimation(false)
 }
 
-async function restore(restoredRun: SavedRun, animate: boolean) {
+async function restore(restoredRun: SavedRun, animate: boolean, breakStreak = false) {
   updatingRun = true
   clearHint()
   const previous = run.positions
   run = restoredRun
-  await save({ run })
+  await save({ run, breakStreak })
   updatingRun = false
   if (screen === 'blocked' || screen === 'outOfMoves') {
     dialogReturnFocus = undefined
@@ -849,7 +930,8 @@ function restart() {
       document.hidden) return
   activeDuration = 0
   if (activeSince !== undefined) activeSince = performance.now()
-  void restore(freshRun(level), false)
+  // Starting over a board that is already in play ends the win streak, like losing it.
+  void restore(freshRun(level), false, run.history.length > 0)
 }
 
 function dismissDialog() {
@@ -935,9 +1017,14 @@ window.addEventListener('storage', (event) => {
   if (!latest.available) return
   progress.hints = latest.progress.hints
   progress.results = latest.progress.results
+  progress.streak = latest.progress.streak
+  progress.coins = latest.progress.coins
   updateHintButton()
   if (screen === 'hint' && !claimingHint) renderDialog()
 })
+
+window.addEventListener('resize', layoutScene)
+new ResizeObserver(layoutScene).observe(controls)
 
 updateCopy()
 renderDialog()

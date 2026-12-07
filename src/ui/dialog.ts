@@ -34,12 +34,14 @@ export function starRating(count: number, maximum: number, label: string) {
   rating.setAttribute('aria-label', label)
   if (maximum > 3) {
     rating.textContent = `★ ${count} / ${maximum}`
-  } else {
-    rating.textContent = '★'.repeat(count)
-    const empty = document.createElement('span')
-    empty.className = 'empty-stars'
-    empty.textContent = '☆'.repeat(maximum - count)
-    rating.append(empty)
+    return rating
+  }
+  for (let index = 0; index < maximum; index++) {
+    const star = document.createElement('span')
+    star.className = index < count ? 'star' : 'star empty-stars'
+    star.textContent = index < count ? '★' : '☆'
+    star.style.setProperty('--order', String(index))
+    rating.append(star)
   }
   return rating
 }

@@ -6,7 +6,7 @@
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   /* Typography: SF Pro on Apple devices, self-hosted Inter elsewhere */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Inter', 'Segoe UI', Roboto, sans-serif;
@@ -140,43 +140,47 @@ h1, h2, h3 {
   outline-offset: 2px;
 }
 
+/* Parcel Pull: an industrial neon sorting hall. Always dark: blackened steel, cyan and amber neon. */
 :root {
-  --accent: #175b96;
-  --accent-tint: #dcecf9;
-  --bg-grouped: #f2f5f8;
-  --label: #172434;
-  --label-secondary: #506174;
-  --separator: #ccd7e2;
-  --stage: #e7edf3;
-  --cell-bg: #f9fbfd;
-  --wall: #48596b;
-  --wall-stripe: #5a6b7d;
-  --magnet-bg: #eef3f8;
-  --lane-pulse: #a4c9ec;
-  --blocked-pulse: #d3a890;
-  --parcel-a: #1367a5;
-  --parcel-b: #805111;
-  --parcel-c: #623f8c;
-  --parcel-ink: #fff;
-  --star: #825510;
-  --star-empty: #526275;
-}
+  --accent: #2ee6ff;
+  --accent-contrast: #021219;
+  --accent-tint: rgb(46 230 255 / 0.14);
+  --amber: #ffb627;
+  --magenta: #ff4fd8;
+  --focus: #ffffff;
+  --glow-accent: 0 0 6px rgb(46 230 255 / 0.85), 0 0 18px rgb(46 230 255 / 0.45);
+  --glow-amber: 0 0 6px rgb(255 182 39 / 0.85), 0 0 18px rgb(255 182 39 / 0.4);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --accent: #8cc9ff;
-    --accent-tint: #233d56;
-    --accent-contrast: #112031;
-    --bg-grouped: #151c26;
-    --label: #f1f6fa;
-    --label-secondary: #b7c7d7;
-    --separator: #43536a;
-    --stage: #202c3c;
-    --cell-bg: #2e3c50;
-    --magnet-bg: #263548;
-    --lane-pulse: #547da8;
-    --blocked-pulse: #a87363;
-    --star: #ffd88c;
-    --star-empty: #b4c4d6;
-  }
+  --bg: #05090f;
+  --bg-grouped: #05090f;
+  --surface: #0d1622;
+  --surface-glass: rgb(9 16 26 / 0.86);
+  --steel: linear-gradient(180deg, #1c2a3b, #111b28);
+  --steel-raised: linear-gradient(180deg, #24364b, #16222f);
+  --fill: rgb(150 180 210 / 0.14);
+
+  --label: #eef6ff;
+  --label-secondary: #a8bdd2;
+  --label-tertiary: #6f859b;
+  --separator: #2a3d54;
+  --edge-neon: rgb(46 230 255 / 0.55);
+
+  --success: #4ff08a;
+  --warning: #ffb627;
+  --danger: #ff5c6c;
+
+  --stage: #031627;
+  --cell-bg: #172433;
+  --cell-seam: #060c14;
+  --wall: #48596b;
+  --magnet-bg: #1b2938;
+  --lane-pulse: #1d6b80;
+  --blocked-pulse: #6e2a35;
+  --parcel-a: #1fa2ff;
+  --parcel-b: #ffad1f;
+  --parcel-c: #c94dff;
+  --parcel-ink: #fff;
+  --star: #ffc53d;
+  --star-empty: #6f859b;
+  --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
 }

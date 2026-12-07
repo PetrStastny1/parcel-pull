@@ -41,7 +41,7 @@ test('an older tab writing the legacy key never touches levels 41+ or the curren
   await expect(page.locator('.moves')).toHaveText('Moves: 1')
 
   const converted = JSON.parse((await stored(page, campaignKey)) ?? 'null')
-  expect(converted.version).toBe(3)
+  expect(converted.version).toBe(4)
   expect(Object.keys(converted.results)).toHaveLength(41)
   expect(converted.run.level).toBe(42)
   expect(await stored(page, legacyKey)).toBe(seeded)

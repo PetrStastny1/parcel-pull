@@ -12,11 +12,13 @@ declare global {
 const progressKey = 'parcel-pull.campaign'
 const levelOneTable = /\/levels\/distances\/1\.json(\?|$)/
 const saved = {
-  version: 3,
+  version: 4,
   sound: true,
   hints: 0,
   results: { 1: { moves: 2, stars: 3 } },
-  run: { level: 2, positions: { A: 0, B: -1, C: -1 }, history: [{ A: 1, B: -1, C: -1 }], won: false },
+  run: { level: 2, positions: { A: 0, B: -1, C: -1 }, history: [{ A: 1, B: -1, C: -1 }], won: false, bonus: false, bonusRequested: false },
+  streak: 0,
+  coins: 0,
 }
 
 async function prepare(page: Page) {

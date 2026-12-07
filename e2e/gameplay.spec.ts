@@ -433,7 +433,7 @@ test('migrates legacy wins and the real partial board without granting adjacent 
   await expect(action(page, cs.continue)).toBeVisible()
   expect((await collected(page)).completion).toEqual([1300 / levels.length])
   const saved = await storedProgress(page)
-  expect(saved?.version).toBe(3)
+  expect(saved?.version).toBe(4)
   expect(saved?.run.level).toBe(previousRun)
   expect(saved?.results[previousWin]).toEqual({ moves: winLevel.minimum + 2, stars: 2 })
   expect(saved?.hints).toBe(3)
