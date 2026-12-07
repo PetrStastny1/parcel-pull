@@ -634,7 +634,7 @@ button:focus-visible, select:focus-visible {
   background: #fff3c4;
   transform: translateX(-50%);
 }
-.daily-day[data-state='claimed'] { opacity: .62; }
+.daily-day[data-state='claimed'] :is(.daily-coin, .daily-chest, .daily-amount) { opacity: .55; }
 .daily-day[data-state='today'] {
   border-color: var(--accent);
   background: linear-gradient(180deg, rgb(46 230 255 / 0.2), rgb(46 230 255 / 0.04)), var(--steel);

@@ -82,6 +82,8 @@ const usedHints = new Set<number>()
 const requestedVideos = new Set<number>()
 let videoUnavailable = false
 let dailyAdFailed = false
+// The day the reward window shows; claiming pays that day even when midnight passes while the window is open.
+let dailyShownFor = ''
 let bonusAnnouncementPending = false
 let claimingHint = false
 let hintMagnet: Magnet | undefined
@@ -374,6 +376,7 @@ function offerDaily() {
   if (import.meta.env.DEV && window.__parcelNoDailyReward) return false
   if (!storageAvailable || !dailyOffer(progress.daily, today()).claimable) return false
   dailyAdFailed = false
+  dailyShownFor = today()
   screen = 'daily'
   updateAudio()
   renderDialog()
@@ -384,7 +387,7 @@ async function claimDaily(doubled: boolean) {
   if (screen !== 'daily' || updatingRun) return
   const source = dialog.querySelector('.daily-day[aria-current]')?.getBoundingClientRect()
   updatingRun = true
-  const { dailyCoins } = await save({ claimDaily: { date: today(), doubled } })
+  const { dailyCoins } = await save({ claimDaily: { date: dailyShownFor, doubled } })
   updatingRun = false
   screen = 'menu'
   updateAudio()
@@ -396,6 +399,12 @@ async function claimDaily(doubled: boolean) {
 
 async function doubleDaily() {
   if (screen !== 'daily' || updatingRun || document.hidden || !platform.supportsAd('rewarded')) return
+  // Another tab may have claimed the day meanwhile; then there is nothing left to double.
+  if (!dailyOffer(progress.daily, dailyShownFor).claimable) {
+    screen = 'menu'
+    renderDialog()
+    return
+  }
   const outcome = await playAd('rewarded')
   screen = 'daily'
   if (outcome === 'completed') {
@@ -660,7 +669,7 @@ function renderDialog(focus = true) {
   }
 
   if (screen === 'daily') {
-    const offer = dailyOffer(progress.daily, today())
+    const offer = dailyOffer(progress.daily, dailyShownFor)
     const row = document.createElement('ol')
     row.className = 'daily-row'
     dailyRewards.forEach((coins, index) => {
@@ -1359,11 +1368,13 @@ new ResizeObserver(layoutScene).observe(controls)
 updateCopy()
 renderDialog()
 platform = await createPlatform()
-if (platform.store) {
-  useSaveStore(platform.store)
+if (platform.store && useSaveStore(platform.store)) {
   loaded = readProgress(levels, legacyLevelIds)
   Object.assign(progress, loaded.progress)
+  // Fields the portal's profile lacks must not keep the values read from localStorage.
   progress.run = loaded.progress.run
+  progress.daily = loaded.progress.daily
+  progress.language = loaded.progress.language
   storageAvailable = loaded.available && canWriteProgress()
   language = progress.language ?? language
   run = progress.run ?? freshRun(levels[0])

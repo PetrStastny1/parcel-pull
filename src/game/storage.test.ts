@@ -365,3 +365,15 @@ test('a portal store takes over the local save once and then keeps its own', asy
     useSaveStore(localStorage)
   }
 })
+
+test('keeps localStorage when the portal store fails while taking over the local save', () => {
+  saved.clear()
+  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 70 }))
+  const failing = {
+    getItem: () => null,
+    setItem: () => { throw new Error('quota') },
+    removeItem: () => undefined,
+  }
+  assert.equal(useSaveStore(failing), false)
+  assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 70)
+})
