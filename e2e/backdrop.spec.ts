@@ -10,8 +10,8 @@ const sizes = [
   { width: 1920, height: 1080, cover: true },
   { width: 2560, height: 1440, cover: true },
   { width: 1366, height: 768, cover: true },
-  { width: 2560, height: 1080, cover: false },
-  { width: 390, height: 844, cover: false },
+  { width: 2560, height: 1080, cover: false, blurredSides: true },
+  { width: 390, height: 844, cover: false, croppedSides: true },
 ]
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
@@ -44,6 +44,11 @@ for (const size of sizes) {
       expect(box.x + box.width).toBeGreaterThanOrEqual(size.width)
       expect(box.y + box.height).toBeGreaterThan(size.height)
     }
+    if ('blurredSides' in size) {
+      expect(Math.abs(box.width - size.height * 1.78)).toBeLessThanOrEqual(1)
+      expect(box.x).toBeGreaterThan(0)
+    }
+    if ('croppedSides' in size) expect(box.x).toBeLessThan(0)
 
     const card = await page.locator('.title-card').boundingBox()
     if (!card) throw new Error('The title card must be on screen')
