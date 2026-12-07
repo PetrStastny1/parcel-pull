@@ -22,7 +22,7 @@ import './styles/tokens.css'
 import './styles/game.css'
 
 type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
-  'levelLoading' | 'loadFailed' | 'leave'
+  'levelLoading' | 'loadFailed' | 'leave' | 'newGame'
 type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
@@ -32,6 +32,7 @@ const dialogDismissals: Partial<Record<Screen, () => void>> = {
   won: openMenu,
   hint: resume,
   leave: stay,
+  newGame: cancelNewGame,
 }
 const menuScreens: readonly Screen[] = ['pause', 'settings', 'levels', 'won']
 // Desktop Chrome has vibrate() without a motor, so the switch appears only on touch devices that offer the call.
@@ -122,10 +123,13 @@ hintButton.classList.add('game-hint')
 actions.append(undoButton, restartButton, hintButton)
 const homeButton = iconButton('home', copy('home'), requestHome)
 const soundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
+const titleSoundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
+titleSoundButton.classList.add('title-sound')
 const settingsButton = iconButton('settings', copy('settings'), () => openSettings('game'))
 const pauseButton = iconButton('pause', copy('pause'), () => pause())
 toolbar.append(homeButton, soundButton, settingsButton, pauseButton)
 const title = createTitleScreen()
+title.element.append(titleSoundButton)
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
 const scenery = document.createElement('div')
@@ -181,8 +185,10 @@ function layoutScene() {
 function updateAudio() {
   audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && screen !== 'ad')
   const audible = progress.sound || progress.music
-  soundButton.querySelector('.icon')?.replaceWith(icon(audible ? 'soundOn' : 'soundOff'))
-  soundButton.setAttribute('aria-pressed', String(audible))
+  for (const button of [soundButton, titleSoundButton]) {
+    button.querySelector('.icon')?.replaceWith(icon(audible ? 'soundOn' : 'soundOff'))
+    button.setAttribute('aria-pressed', String(audible))
+  }
 }
 
 function setSound(enabled: boolean) {
@@ -201,7 +207,7 @@ function setMusic(enabled: boolean) {
 
 // The bar's speaker is a quick mute for both: off while anything plays, otherwise music and sounds come back together.
 function toggleSound() {
-  if (screen !== 'game') return
+  if (screen !== 'game' && screen !== 'menu') return
   const enabled = !(progress.sound || progress.music)
   setSound(enabled)
   setMusic(enabled)
@@ -423,7 +429,7 @@ function updateCopy() {
   for (const [button, key] of [[undoButton, 'undo'], [restartButton, 'restart'], [hintButton, 'hint']] as const) {
     button.querySelector('.icon-action-label')!.textContent = copy(key)
   }
-  for (const [button, key] of [[homeButton, 'home'], [soundButton, 'sound'], [settingsButton, 'settings'], [pauseButton, 'pause']] as const) {
+  for (const [button, key] of [[homeButton, 'home'], [soundButton, 'sound'], [titleSoundButton, 'sound'], [settingsButton, 'settings'], [pauseButton, 'pause']] as const) {
     button.setAttribute('aria-label', copy(key))
     button.title = copy(key)
   }
@@ -478,6 +484,7 @@ function renderTitle(focus: boolean) {
   const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
   const notice = screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable')
   const buttons = title.render(copy, results.length, maximum, earnedStars, progress.streak, progress.coins, notice)
+  titleSoundButton.hidden = screen === 'loading'
   if (screen === 'loading') return
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), () => {
@@ -487,7 +494,9 @@ function renderTitle(focus: boolean) {
     buttons.append(button)
     return button
   }
-  const play = add(progress.run || results.length > 0 ? 'continue' : 'play', continueGame, true)
+  const started = Boolean(progress.run) || results.length > 0
+  const play = add(started ? 'continue' : 'play', continueGame, true)
+  if (started) add('newGame', requestNewGame)
   add('levels', () => openLevels('menu'))
   add('settings', () => openSettings('menu'))
   if (focus) play.focus()
@@ -510,7 +519,7 @@ function renderDialog(focus = true) {
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
     pause: 'pause', settings: 'settings', levels: 'levels', blocked: 'routeBlocked', outOfMoves: 'outOfMoves',
     won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
-    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel',
+    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle',
   }
   dialog.dataset.screen = screen
   const dismissible = dialogDismissals[screen] !== undefined
@@ -563,6 +572,14 @@ function renderDialog(focus = true) {
     details.append(detail)
     add('leave', () => void leaveLevel())
     add('stay', stay, true)
+  }
+
+  if (screen === 'newGame') {
+    const detail = document.createElement('p')
+    detail.textContent = copy('newGameDetail')
+    details.append(detail)
+    add('startOver', () => void startOver())
+    add('cancel', cancelNewGame, true)
   }
 
   if (screen === 'settings') {
@@ -803,6 +820,28 @@ async function leaveLevel() {
   updatingRun = false
   refreshBoard()
   openMenu()
+}
+
+function requestNewGame() {
+  if (screen !== 'menu') return
+  screen = 'newGame'
+  renderDialog()
+}
+
+function cancelNewGame() {
+  if (screen !== 'newGame') return
+  screen = 'menu'
+  renderDialog(false)
+  title.element.querySelector<HTMLButtonElement>('[data-action="newGame"]')?.focus()
+}
+
+async function startOver() {
+  if (screen !== 'newGame' || updatingRun) return
+  updatingRun = true
+  progress.run = undefined
+  await save({ reset: true })
+  updatingRun = false
+  await enter(1, true)
 }
 
 function resume() {

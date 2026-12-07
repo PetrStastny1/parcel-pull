@@ -33,7 +33,7 @@ for (const { locale, copy } of locales) {
         await expect(progressValue(page, copy.completedLevels)).toHaveText('0 / 100')
         await expect(progressValue(page, copy.earnedStars)).toHaveText('★ 0 / 300')
 
-        const actions = await title.getByRole('button').allTextContents()
+        const actions = await title.locator('.title-actions').getByRole('button').allTextContents()
         expect(actions).toEqual([copy.play, copy.levels, copy.settings])
         const play = await button(page, copy.play).boundingBox()
         const levels = await button(page, copy.levels).boundingBox()

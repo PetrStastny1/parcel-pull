@@ -394,6 +394,19 @@ button:focus-visible, select:focus-visible {
   border-radius: var(--radius-lg);
 }
 .game-toolbar[data-orientation='column'] { flex-direction: column; }
+/* The title keeps the quick mute in the same corner as the game bar, on the same glass. */
+.icon-button.title-sound {
+  position: fixed;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  border: 1px solid var(--separator);
+  background: var(--surface-glass);
+  backdrop-filter: blur(6px);
+}
+/* On short landscape windows the progress tiles reach the right corner, while the logo column leaves the left one free. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .icon-button.title-sound { right: auto; left: max(var(--space-3), env(safe-area-inset-left)); }
+}
 .icon-button {
   display: grid;
   place-items: center;
@@ -717,6 +730,8 @@ button:focus-visible, select:focus-visible {
 .title-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .title-actions .action { font-size: var(--text-callout); }
 .title-actions .primary { grid-column: 1 / -1; min-height: 56px; font-size: var(--text-title-3); text-transform: uppercase; letter-spacing: 0.04em; }
+/* After the full-width main action, a lone last button takes the whole row instead of leaving a gap. */
+.title-actions .action:last-child:nth-child(even) { grid-column: 1 / -1; }
 @media (max-height: 560px) and (orientation: landscape) {
   .title-card {
     width: min(100%, 720px);

@@ -85,5 +85,10 @@
   "leaveDetail": "Postup v ní se ztratí.",
   "leave": "Opustit",
   "stay": "Zůstat",
-  "music": "Hudba"
+  "music": "Hudba",
+  "newGame": "Nová hra",
+  "newGameTitle": "Opravdu začít znovu?",
+  "newGameDetail": "Smaže se postup (úrovně, hvězdy, série).",
+  "cancel": "Zrušit",
+  "startOver": "Začít znovu"
 }

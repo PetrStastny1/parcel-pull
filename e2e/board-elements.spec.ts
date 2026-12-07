@@ -537,6 +537,8 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
   await page.goto('/')
   await expect(action(page, en.continue)).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(action(page, en.newGame)).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(action(page, en.levels)).toBeFocused()
   await page.keyboard.press('Enter')
   const upcoming = page.locator('[data-level="41"]')

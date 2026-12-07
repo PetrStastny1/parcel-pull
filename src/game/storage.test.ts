@@ -250,3 +250,22 @@ test('opens a chest with coins on every tenth first completion only', () => {
   const eleventh = applyProgressChange(progress, { result: { level: 11, moves: levels[10].minimum, stars: 3 } })
   assert.equal(eleventh.chest, false)
 })
+
+test('a new game clears levels, stars, the streak and the run but keeps coins, hints and settings', async () => {
+  saved.clear()
+  saved.set(profileKey, JSON.stringify({
+    version: 4, sound: true, hints: 2, results: completedLevels(12), streak: 5, coins: 100, run: freshRun(levels[12]),
+  }))
+  writePreference('music', false)
+  writePreference('language', 'cs')
+  const before = readProgress(levels, legacyLevelIds).progress
+  await writeProgress(levels, legacyLevelIds, before, { reset: true })
+  const after = readProgress(levels, legacyLevelIds).progress
+  assert.deepEqual(after.results, {})
+  assert.equal(after.streak, 0)
+  assert.equal(after.run, undefined)
+  assert.equal(after.coins, 100)
+  assert.equal(after.hints, 2)
+  assert.equal(after.music, false)
+  assert.equal(after.language, 'cs')
+})

@@ -10,6 +10,8 @@ export type ProgressChange = {
   result?: { level: number; moves: number; stars: number }
   spendHint?: boolean
   breakStreak?: boolean
+  // A new game clears levels, stars, the streak and the run; coins, hints and settings stay.
+  reset?: boolean
 }
 export type Progress = {
   version: 4
@@ -182,8 +184,8 @@ export function writePreference<Name extends 'sound' | 'music' | 'vibration' | '
   }
 }
 
-export function applyProgressChange(previous: Progress, { result, spendHint, breakStreak, ...change }: ProgressChange) {
-  const progress = { ...previous, ...change }
+export function applyProgressChange(previous: Progress, { result, spendHint, breakStreak, reset, ...change }: ProgressChange) {
+  const progress: Progress = { ...(reset ? { ...previous, results: {}, streak: 0, run: undefined } : previous), ...change }
   if (breakStreak) progress.streak = 0
   const spent = Boolean(spendHint && progress.hints > 0)
   if (spent) progress.hints--
