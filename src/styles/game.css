@@ -198,6 +198,7 @@ button:focus-visible, select:focus-visible {
 
 /* A parcel symbol is a neon tube: a thick stroke in the parcel's color around a white core, with a glow. */
 .parcel-symbol {
+  position: relative;
   display: block;
   aspect-ratio: 1;
   filter: drop-shadow(0 0 2px var(--parcel-neon)) drop-shadow(0 0 5px var(--parcel-neon));
