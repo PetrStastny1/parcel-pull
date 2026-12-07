@@ -154,8 +154,18 @@ test('starts empty without either key and keeps preferences in their shared keys
   const loaded = readProgress(levels, legacyLevelIds)
   assert.equal(loaded.converted, false)
   assert.deepEqual(loaded.progress, {
-    version: 4, sound: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0,
+    version: 4, sound: true, music: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0,
   })
+})
+
+test('reads the music choice from its shared key, apart from the sound', () => {
+  saved.clear()
+  saved.set(`${legacyKey}.music`, 'false')
+  const loaded = readProgress(levels, legacyLevelIds).progress
+  assert.equal(loaded.music, false)
+  assert.equal(loaded.sound, true)
+  assert.equal(writePreference('music', true), true)
+  assert.equal(readProgress(levels, legacyLevelIds).progress.music, true)
 })
 
 test('reads the vibration choice from its shared key and keeps it out of the older keys', async () => {
@@ -207,7 +217,7 @@ test('keeps a saved streak and coins and repairs malformed values in a version 4
   saved.clear()
   saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350 }))
   assert.deepEqual(readProgress(levels, legacyLevelIds).progress, {
-    version: 4, sound: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
+    version: 4, sound: true, music: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
   })
   saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: -1, coins: 'many' }))
   const repaired = readProgress(levels, legacyLevelIds).progress
@@ -239,4 +249,23 @@ test('opens a chest with coins on every tenth first completion only', () => {
   assert.equal(replay.progress.coins, chestCoins)
   const eleventh = applyProgressChange(progress, { result: { level: 11, moves: levels[10].minimum, stars: 3 } })
   assert.equal(eleventh.chest, false)
+})
+
+test('a new game clears levels, stars, the streak and the run but keeps coins, hints and settings', async () => {
+  saved.clear()
+  saved.set(profileKey, JSON.stringify({
+    version: 4, sound: true, hints: 2, results: completedLevels(12), streak: 5, coins: 100, run: freshRun(levels[12]),
+  }))
+  writePreference('music', false)
+  writePreference('language', 'cs')
+  const before = readProgress(levels, legacyLevelIds).progress
+  await writeProgress(levels, legacyLevelIds, before, { reset: true })
+  const after = readProgress(levels, legacyLevelIds).progress
+  assert.deepEqual(after.results, {})
+  assert.equal(after.streak, 0)
+  assert.equal(after.run, undefined)
+  assert.equal(after.coins, 100)
+  assert.equal(after.hints, 2)
+  assert.equal(after.music, false)
+  assert.equal(after.language, 'cs')
 })

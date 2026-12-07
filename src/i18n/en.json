@@ -84,5 +84,11 @@
   "leaveLevel": "Leave the level?",
   "leaveDetail": "Your progress in it will be lost.",
   "leave": "Leave",
-  "stay": "Stay"
+  "stay": "Stay",
+  "music": "Music",
+  "newGame": "New game",
+  "newGameTitle": "Really start over?",
+  "newGameDetail": "Your progress will be erased (levels, stars, streak).",
+  "cancel": "Cancel",
+  "startOver": "Start over"
 }

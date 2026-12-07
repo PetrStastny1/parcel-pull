@@ -22,7 +22,7 @@ import './styles/tokens.css'
 import './styles/game.css'
 
 type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
-  'levelLoading' | 'loadFailed' | 'leave'
+  'levelLoading' | 'loadFailed' | 'leave' | 'newGame'
 type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
@@ -32,6 +32,7 @@ const dialogDismissals: Partial<Record<Screen, () => void>> = {
   won: openMenu,
   hint: resume,
   leave: stay,
+  newGame: cancelNewGame,
 }
 const menuScreens: readonly Screen[] = ['pause', 'settings', 'levels', 'won']
 // Desktop Chrome has vibrate() without a motor, so the switch appears only on touch devices that offer the call.
@@ -45,7 +46,7 @@ const progress = loaded.progress
 let storageAvailable = loaded.available && canWriteProgress()
 let language = progress.language ?? browserLanguage(navigator.languages, navigator.language)
 const copy: Copy = (key, values) => translate(language, key, values)
-const audio = new GameAudio()
+const audio = new GameAudio(import.meta.env.BASE_URL)
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const maximum = levels.length
 let run = progress.run ?? freshRun(levels[0])
@@ -122,10 +123,13 @@ hintButton.classList.add('game-hint')
 actions.append(undoButton, restartButton, hintButton)
 const homeButton = iconButton('home', copy('home'), requestHome)
 const soundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
+const titleSoundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
+titleSoundButton.classList.add('title-sound')
 const settingsButton = iconButton('settings', copy('settings'), () => openSettings('game'))
 const pauseButton = iconButton('pause', copy('pause'), () => pause())
 toolbar.append(homeButton, soundButton, settingsButton, pauseButton)
 const title = createTitleScreen()
+title.element.append(titleSoundButton)
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
 const scenery = document.createElement('div')
@@ -177,10 +181,14 @@ function layoutScene() {
   }
 }
 
+// Portals ask for silence during ads and in hidden tabs; their own mute switch silences the game as well.
 function updateAudio() {
-  audio.update(progress.sound && !platformMuted, !document.hidden && screen !== 'ad')
-  soundButton.querySelector('.icon')?.replaceWith(icon(progress.sound ? 'soundOn' : 'soundOff'))
-  soundButton.setAttribute('aria-pressed', String(progress.sound))
+  audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && screen !== 'ad')
+  const audible = progress.sound || progress.music
+  for (const button of [soundButton, titleSoundButton]) {
+    button.querySelector('.icon')?.replaceWith(icon(audible ? 'soundOn' : 'soundOff'))
+    button.setAttribute('aria-pressed', String(audible))
+  }
 }
 
 function setSound(enabled: boolean) {
@@ -190,8 +198,19 @@ function setSound(enabled: boolean) {
   if (storageAvailable) storageAvailable = writePreference('sound', enabled)
 }
 
+function setMusic(enabled: boolean) {
+  progress.music = enabled
+  audio.unlock()
+  updateAudio()
+  if (storageAvailable) storageAvailable = writePreference('music', enabled)
+}
+
+// The bar's speaker is a quick mute for both: off while anything plays, otherwise music and sounds come back together.
 function toggleSound() {
-  if (screen === 'game') setSound(!progress.sound)
+  if (screen !== 'game' && screen !== 'menu') return
+  const enabled = !(progress.sound || progress.music)
+  setSound(enabled)
+  setMusic(enabled)
 }
 
 // A short buzz backs up the sound on phones that can vibrate; reduced motion keeps the device still too.
@@ -410,7 +429,7 @@ function updateCopy() {
   for (const [button, key] of [[undoButton, 'undo'], [restartButton, 'restart'], [hintButton, 'hint']] as const) {
     button.querySelector('.icon-action-label')!.textContent = copy(key)
   }
-  for (const [button, key] of [[homeButton, 'home'], [soundButton, 'sound'], [settingsButton, 'settings'], [pauseButton, 'pause']] as const) {
+  for (const [button, key] of [[homeButton, 'home'], [soundButton, 'sound'], [titleSoundButton, 'sound'], [settingsButton, 'settings'], [pauseButton, 'pause']] as const) {
     button.setAttribute('aria-label', copy(key))
     button.title = copy(key)
   }
@@ -465,6 +484,7 @@ function renderTitle(focus: boolean) {
   const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
   const notice = screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable')
   const buttons = title.render(copy, results.length, maximum, earnedStars, progress.streak, progress.coins, notice)
+  titleSoundButton.hidden = screen === 'loading'
   if (screen === 'loading') return
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), () => {
@@ -474,7 +494,9 @@ function renderTitle(focus: boolean) {
     buttons.append(button)
     return button
   }
-  const play = add(progress.run || results.length > 0 ? 'continue' : 'play', continueGame, true)
+  const started = Boolean(progress.run) || results.length > 0
+  const play = add(started ? 'continue' : 'play', continueGame, true)
+  if (started) add('newGame', requestNewGame)
   add('levels', () => openLevels('menu'))
   add('settings', () => openSettings('menu'))
   if (focus) play.focus()
@@ -483,6 +505,7 @@ function renderTitle(focus: boolean) {
 function renderDialog(focus = true) {
   title.element.hidden = !onTitle
   game.hidden = onTitle
+  audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
   layoutScene()
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) dialog.close()
@@ -496,7 +519,7 @@ function renderDialog(focus = true) {
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
     pause: 'pause', settings: 'settings', levels: 'levels', blocked: 'routeBlocked', outOfMoves: 'outOfMoves',
     won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
-    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel',
+    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle',
   }
   dialog.dataset.screen = screen
   const dismissible = dialogDismissals[screen] !== undefined
@@ -551,6 +574,14 @@ function renderDialog(focus = true) {
     add('stay', stay, true)
   }
 
+  if (screen === 'newGame') {
+    const detail = document.createElement('p')
+    detail.textContent = copy('newGameDetail')
+    details.append(detail)
+    add('startOver', () => void startOver())
+    add('cancel', cancelNewGame, true)
+  }
+
   if (screen === 'settings') {
     const toggle = (checked: boolean, change: (checked: boolean) => void) => {
       const input = document.createElement('input')
@@ -560,6 +591,7 @@ function renderDialog(focus = true) {
       input.addEventListener('change', () => change(input.checked))
       return input
     }
+    const music = toggle(progress.music, setMusic)
     const sound = toggle(progress.sound, setSound)
     const select = languageSelect(language, copy, (selected) => {
       language = selected
@@ -570,7 +602,7 @@ function renderDialog(focus = true) {
       renderDialog(false)
       dialog.querySelector('select')?.focus()
     })
-    details.append(labeledControl(copy('sounds'), sound))
+    details.append(labeledControl(copy('music'), music), labeledControl(copy('sounds'), sound))
     if (canVibrate) {
       details.append(labeledControl(copy('vibration'), toggle(progress.vibration, (enabled) => {
         progress.vibration = enabled
@@ -790,6 +822,28 @@ async function leaveLevel() {
   openMenu()
 }
 
+function requestNewGame() {
+  if (screen !== 'menu') return
+  screen = 'newGame'
+  renderDialog()
+}
+
+function cancelNewGame() {
+  if (screen !== 'newGame') return
+  screen = 'menu'
+  renderDialog(false)
+  title.element.querySelector<HTMLButtonElement>('[data-action="newGame"]')?.focus()
+}
+
+async function startOver() {
+  if (screen !== 'newGame' || updatingRun) return
+  updatingRun = true
+  progress.run = undefined
+  await save({ reset: true })
+  updatingRun = false
+  await enter(1, true)
+}
+
 function resume() {
   if (document.hidden || claimingHint || (screen !== 'pause' && screen !== 'blocked' && screen !== 'outOfMoves' &&
       screen !== 'hint' && screen !== 'ad' && screen !== 'settings' && screen !== 'levels' && screen !== 'leave')) return
@@ -834,6 +888,8 @@ function loadTable(entered: Level) {
 async function enter(id: number, reset = false) {
   if (updatingRun) return
   updatingRun = true
+  // The gameplay loop is chosen before the tap unlocks audio, so the menu loop never starts on the way out of the title.
+  audio.setTrack('gameplay')
   audio.unlock()
   const afterAd = screen === 'ad'
   const entered = levels[id - 1]
@@ -922,6 +978,9 @@ function finishAnimation(playWin = true) {
   if (result === 'won' && playWin) {
     celebrate = true
     audio.play('win')
+    // One chime per star as it drops into the result, in step with the star animation.
+    const earned = stars(level, run.history.length)
+    for (let index = 0; index < earned; index++) audio.play('star', 0.4 + index * 0.26)
     vibrate([30, 50, 60])
     if (chestJustOpened) audio.play('chest', 0.7)
   }
@@ -993,6 +1052,7 @@ async function activate(magnet: Magnet) {
   if (animate) {
     board.pulse(magnet, false, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play(delivered ? 'delivery' : 'move')
+    if (positions.polarity !== previous.polarity) audio.play('toggle')
     vibrate(12)
   }
   const gateOpen = isGateOpen(level, positions)
@@ -1103,6 +1163,12 @@ game.addEventListener('keydown', (event) => {
 })
 
 document.addEventListener('keydown', () => { keyboardInput = true }, true)
+// The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.
+// It listens after the target's own handler, so a tap that leaves the title has already picked the gameplay loop.
+for (const type of ['click', 'keydown'] as const) document.addEventListener(type, () => audio.unlock())
+document.addEventListener('click', (event) => {
+  if (event.target instanceof Element && event.target.closest('button:not(.magnet), select, input')) audio.play('click')
+})
 document.addEventListener('pointerdown', () => { keyboardInput = false }, true)
 
 document.addEventListener('visibilitychange', () => {
