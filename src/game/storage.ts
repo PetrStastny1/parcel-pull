@@ -61,10 +61,12 @@ function readLocal(name: string) {
 
 // Returns false and keeps localStorage when the portal store fails while taking over the local save.
 export function useSaveStore(next: SaveStore) {
-  const names = [key, ...sources.map((source) => source.key), ...preferenceNames.map((name) => `${preferenceKey}.${name}`)]
+  const profiles = [...sources.map((source) => source.key), key]
+  // The profile goes last, so a store holding it has taken over everything, and a transfer cut short repeats.
+  const names = [...preferenceNames.map((name) => `${preferenceKey}.${name}`), ...profiles]
   try {
     // Players from builds before the portal store keep their progress: it moves over once, while the store holds none.
-    if (names.every((name) => next.getItem(name) === null)) {
+    if (profiles.every((name) => next.getItem(name) === null)) {
       for (const name of names) {
         const value = readLocal(name)
         if (value !== null) next.setItem(name, value)

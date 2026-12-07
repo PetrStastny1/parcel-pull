@@ -376,4 +376,25 @@ test('keeps localStorage when the portal store fails while taking over the local
   }
   assert.equal(useSaveStore(failing), false)
   assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 70)
+
+  const portal = new Map<string, string>()
+  const cutShort = {
+    getItem: (key: string) => portal.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (key === profileKey && !portal.has('retry')) {
+        portal.set('retry', '1')
+        throw new Error('quota')
+      }
+      portal.set(key, value)
+    },
+    removeItem: (key: string) => { portal.delete(key) },
+  }
+  saved.set(`${legacyKey}.music`, 'false')
+  assert.equal(useSaveStore(cutShort), false)
+  try {
+    assert.equal(useSaveStore(cutShort), true)
+    assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 70)
+  } finally {
+    useSaveStore(localStorage)
+  }
 })

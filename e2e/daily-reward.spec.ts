@@ -103,6 +103,19 @@ test('a game left open past midnight offers the new day on the way back to the t
   await expect(coins(page)).toHaveText('70')
 })
 
+test('a window opened before midnight pays the day it shows, and the next visit offers the new day', async ({ page }) => {
+  await seed(page, profile({ daily: { date: '2026-12-06', day: 2 }, coins: 25 }))
+  await page.clock.install({ time: at('2026-12-07T23:59:50') })
+  await page.goto('/')
+  await expectRow(page, 3)
+  await page.clock.setFixedTime(at('2026-12-08T00:00:20'))
+  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await expect(coins(page)).toHaveText('45')
+  expect((await stored(page)).daily).toEqual({ date: '2026-12-07', day: 3 })
+  await page.reload()
+  await expectRow(page, 4)
+})
+
 test('a missed day starts the row again, and the day after day 6 pays the chest', async ({ page }) => {
   await seed(page, profile({ daily: { date: '2026-12-05', day: 5 }, coins: 5 }))
   await page.clock.install({ time: at('2026-12-07T09:00:00') })
@@ -152,10 +165,14 @@ test('the Czech window names the reward and its actions', async ({ page }) => {
 async function installPortal(page: Page, outcome: AdOutcome, portalStore = false) {
   await page.addInitScript(({ outcome, portalStore }) => {
     const saves = new Map<string, string>()
-    Object.assign(window, { portalSaves: saves })
+    let adRequests = 0
+    Object.assign(window, { portalSaves: saves, adRequests: () => adRequests })
     window.__parcelTestPlatform = {
       supportsAd: (kind) => kind === 'rewarded',
-      requestAd: async () => outcome,
+      requestAd: async () => {
+        adRequests++
+        return outcome
+      },
       loadingStart: () => undefined,
       loadingStop: () => undefined,
       gameplayStart: () => undefined,
@@ -188,6 +205,24 @@ test('an unfinished ad keeps the window with a notice and the plain reward', asy
   await expect(page.getByRole('button', { name: en.doubleDaily })).toHaveCount(0)
   await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
   await expect(coins(page)).toHaveText('10')
+})
+
+test('Double (ad) skips the ad when another tab already claimed the day', async ({ page }) => {
+  await installPortal(page, 'completed')
+  await page.goto('/')
+  await expect(daily(page)).toBeVisible()
+  await page.evaluate((key) => {
+    const now = new Date()
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const value = JSON.stringify({ version: 4, sound: false, hints: 0, results: {}, streak: 0, coins: 10, daily: { date, day: 1 } })
+    localStorage.setItem(key, value)
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }))
+  }, progressKey)
+  await page.getByRole('button', { name: en.doubleDaily }).click()
+  await expect(daily(page)).toBeHidden()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(coins(page)).toHaveText('10')
+  expect(await page.evaluate(() => (window as unknown as { adRequests: () => number }).adRequests())).toBe(0)
 })
 
 test('a portal save module takes over the local progress once and keeps the daily claim', async ({ page }) => {

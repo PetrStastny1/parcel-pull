@@ -402,6 +402,7 @@ async function doubleDaily() {
   // Another tab may have claimed the day meanwhile; then there is nothing left to double.
   if (!dailyOffer(progress.daily, dailyShownFor).claimable) {
     screen = 'menu'
+    updateAudio()
     renderDialog()
     return
   }
