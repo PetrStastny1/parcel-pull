@@ -33,7 +33,7 @@ type Output = {
 export class GameAudio {
   private output: Output | undefined
   private readonly buffers = new Map<Sample, AudioBuffer>()
-  private loading = false
+  private readonly requested = new Set<Sample>()
   private effectsOn = true
   private musicOn = true
   private audible = true
@@ -55,14 +55,8 @@ export class GameAudio {
       this.update(this.effectsOn, this.musicOn, this.audible)
     }
 
-    const output = this.output
-    if (output.context.state !== 'running') {
-      void output.context.resume().catch((error: unknown) => {
-        if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error
-        if (this.output === output) this.output = undefined
-      })
-    }
-    this.load(output.context)
+    this.resume()
+    this.load(this.output.context)
     this.syncMusic()
   }
 
@@ -74,6 +68,8 @@ export class GameAudio {
       this.output.master.gain.value = audible && (effects || music) ? masterVolume : 0
       this.output.effects.gain.value = effects ? 1 : 0
       this.output.music.gain.value = music ? musicVolume : 0
+      // iOS leaves the context interrupted after a hidden tab or an ad; coming back is worth a try before the next tap.
+      if (audible) this.resume()
     }
     this.syncMusic()
   }
@@ -101,6 +97,18 @@ export class GameAudio {
     }
   }
 
+  private resume() {
+    const output = this.output
+    if (!output || output.context.state === 'running') return
+    void output.context.resume().catch((error: unknown) => {
+      if (!(error instanceof DOMException)) throw error
+      // Outside a gesture the browser may refuse; the next tap resumes it.
+      if (error.name === 'NotAllowedError') return
+      if (error.name !== 'InvalidStateError') throw error
+      if (this.output === output) this.output = undefined
+    })
+  }
+
   private connect(context: AudioContext): Output {
     // The master gain is created first: portal tests read it as the overall volume.
     const master = context.createGain()
@@ -113,7 +121,8 @@ export class GameAudio {
     const player = (track: Track) => {
       const element = new Audio(`${this.base}audio/${tracks[track]}.${extension}`)
       element.loop = true
-      element.preload = 'auto'
+      // Only the loop that plays is fetched, once it starts.
+      element.preload = 'none'
       // Routing the element through the graph lets one gain mute it, which iOS ignores on element.volume.
       context.createMediaElementSource(element).connect(music)
       return element
@@ -126,10 +135,10 @@ export class GameAudio {
   }
 
   private load(context: AudioContext) {
-    if (this.loading) return
-    this.loading = true
     const extension = this.extension()
     for (const sample of samples) {
+      if (this.requested.has(sample)) continue
+      this.requested.add(sample)
       void fetch(`${this.base}audio/${sample}.${extension}`)
         .then((response) => {
           if (!response.ok) throw new Error(`Sound ${sample} failed to load: ${response.status}`)
@@ -137,7 +146,11 @@ export class GameAudio {
         })
         .then((data) => context.decodeAudioData(data))
         .then((buffer) => this.buffers.set(sample, buffer))
-        .catch(reportError)
+        .catch((error: unknown) => {
+          // The next tap asks for the missing effect again.
+          this.requested.delete(sample)
+          reportError(error)
+        })
     }
   }
 

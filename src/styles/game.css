@@ -556,6 +556,10 @@ button:focus-visible, select:focus-visible {
 @media (max-height: 380px) {
   .game-dialog { padding: var(--space-4); }
   .game-dialog[data-screen='outOfMoves'] .dialog-details + .dialog-actions { margin-top: var(--space-3); }
+  /* Music, Sounds and Language fit above the actions on a 320 px tall window without scrolling. */
+  .game-dialog[data-screen='settings'] .dialog-header { margin-bottom: var(--space-2); }
+  .game-dialog[data-screen='settings'] .dialog-details { gap: var(--space-1); }
+  .game-dialog[data-screen='settings'] .setting-row { padding-block: 0; }
 }
 
 .result-stars { font-size: 2.75rem; line-height: 1; letter-spacing: 0.08em; }
