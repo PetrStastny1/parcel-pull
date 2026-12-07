@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { gameLayout, panelRect, sceneRect } from './scene.ts'
 import type { Rect } from './scene.ts'
 
-const viewports = [[1920, 1080], [1366, 768], [390, 844], [844, 390], [320, 480], [568, 320], [1024, 768], [800, 800]]
+const viewports = [[1920, 1080], [1366, 768], [390, 844], [844, 390], [320, 480], [568, 320], [640, 360], [1024, 768], [800, 800]]
 const overlaps = (first: Rect, second: Rect) => first.x < second.x + second.width && second.x < first.x + first.width &&
   first.y < second.y + second.height && second.y < first.y + first.height
 const inside = (rect: Rect, width: number, height: number) =>
