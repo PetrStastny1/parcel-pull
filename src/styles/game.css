@@ -460,7 +460,11 @@ button:focus-visible, select:focus-visible {
   margin-bottom: var(--space-4);
 }
 .game-dialog > h1:last-child { margin-bottom: 0; }
-.dialog-header h1 { flex: 1; margin: 0; align-self: center; }
+.dialog-header h1 { flex: 1; min-width: 0; margin: 0; align-self: center; overflow-wrap: anywhere; }
+/* With the back arrow and the cross beside it, a long title gets a size smaller on the narrowest phones. */
+@media (max-width: 359px) {
+  .dialog-header:has(.dialog-back) h1 { font-size: var(--text-title-3); }
+}
 .dialog-header .icon-button { flex: none; }
 .dialog-details { display: grid; gap: var(--space-3); }
 .game-dialog[data-dismissible] .dialog-details { min-height: 0; overflow: auto; }
