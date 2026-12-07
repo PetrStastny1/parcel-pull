@@ -19,6 +19,8 @@ type Controls = {
   finishAd(outcome: AdOutcome): void
   setMuted(muted: boolean): void
   masterGain(): number | undefined
+  effectsGain(): number | undefined
+  musicGain(): number | undefined
   releaseLock?: () => void
 }
 
@@ -51,17 +53,20 @@ async function installPlatform(page: Page, supportedAds: AdKind[] = [], initiall
     let mutedListener: ((muted: boolean) => void) | undefined
     let hidden = false
     let resolveAd: ((outcome: AdOutcome) => void) | undefined
-    let master: GainNode | undefined
+    // The game creates its master, effects and music gains in this order.
+    const gains: GainNode[] = []
     const createGain = AudioContext.prototype.createGain
     AudioContext.prototype.createGain = function () {
       const gain = createGain.call(this)
-      master ??= gain
+      gains.push(gain)
       return gain
     }
     Object.defineProperty(document, 'hidden', { get: () => hidden })
     window.__parcelScenario = {
       trace,
-      masterGain: () => master?.gain.value,
+      masterGain: () => gains[0]?.gain.value,
+      effectsGain: () => gains[1]?.gain.value,
+      musicGain: () => gains[2]?.gain.value,
       setHidden: (value) => {
         hidden = value
         document.dispatchEvent(new Event('visibilitychange'))
@@ -279,7 +284,7 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   await setHidden(page, false)
   await action(page, en.resume).click()
   expect((await collected(page)).signals).toEqual([...beforeAd, 'gameplayStart'])
-  await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBeCloseTo(0.2)
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBeCloseTo(0.8)
   await pull(page, firstSix[1])
   await action(page, en.next).click()
   await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
@@ -385,19 +390,27 @@ for (const { locale, copy, outcome, viewport } of [
   })
 }
 
-test('combines real audio gain with portal mute, the user setting and visibility', async ({ page }) => {
+test('combines real audio gain with portal mute, the music and sound settings and visibility', async ({ page }) => {
   await installPlatform(page, [], true)
   await page.goto('/')
   await action(page, en.play).click()
   const gain = () => page.evaluate(() => window.__parcelScenario.masterGain())
+  const effects = () => page.evaluate(() => window.__parcelScenario.effectsGain())
+  const music = () => page.evaluate(() => window.__parcelScenario.musicGain())
   await expect.poll(gain).toBe(0)
   await page.evaluate(() => window.__parcelScenario.setMuted(false))
-  await expect.poll(gain).toBeCloseTo(0.2)
+  await expect.poll(gain).toBeCloseTo(0.8)
   await action(page, en.pause).click()
   await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
   const sound = page.getByRole('checkbox', { name: en.sounds })
+  const tune = page.getByRole('checkbox', { name: en.music })
   await expect(sound).toBeChecked()
+  await expect(tune).toBeChecked()
   await sound.uncheck()
+  await expect.poll(effects).toBe(0)
+  await expect.poll(music).toBeCloseTo(0.45)
+  await expect.poll(gain).toBeCloseTo(0.8)
+  await tune.uncheck()
   await page.evaluate(() => {
     window.__parcelScenario.setMuted(true)
     window.__parcelScenario.setMuted(false)
@@ -405,14 +418,83 @@ test('combines real audio gain with portal mute, the user setting and visibility
   await expect.poll(gain).toBe(0)
   await expect(sound).not.toBeChecked()
   await sound.check()
+  await tune.check()
+  await expect.poll(effects).toBe(1)
   await action(page, en.back).click()
   await action(page, en.resume).click()
   await setHidden(page, true)
   await expect.poll(gain).toBe(0)
   await setHidden(page, false)
-  await expect.poll(gain).toBeCloseTo(0.2)
+  await expect.poll(gain).toBeCloseTo(0.8)
   await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
   await expect(sound).toBeChecked()
+  await expect(tune).toBeChecked()
+})
+
+test('loads audio after the first click and plays the menu or gameplay loop only while the game is heard', async ({ page }) => {
+  await installPlatform(page, ['interstitial'])
+  await page.addInitScript(() => {
+    // Tracks which loops the game asked to play, since the audio elements live outside the DOM.
+    const playing = new Set<string>()
+    const show = () => { document.documentElement.dataset.music = [...playing].sort().join(' ') }
+    const play = HTMLMediaElement.prototype.play
+    const pause = HTMLMediaElement.prototype.pause
+    HTMLMediaElement.prototype.play = function () {
+      playing.add(this.src.split('/').pop() ?? '')
+      show()
+      return play.call(this)
+    }
+    HTMLMediaElement.prototype.pause = function () {
+      playing.delete(this.src.split('/').pop() ?? '')
+      show()
+      pause.call(this)
+    }
+  })
+  const requested: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.includes('/audio/')) requested.push(path.split('/').pop() ?? '')
+  })
+  const music = () => page.evaluate(() => document.documentElement.dataset.music)
+  await page.goto('/')
+  await expect(action(page, en.play)).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(requested).toEqual([])
+  await action(page, en.play).click()
+  await expect.poll(music).toMatch(/^gameplay-loop\.(ogg|m4a)$/)
+  await expect.poll(() => requested.filter((name) => !name.includes('-loop')).length).toBe(10)
+  await action(page, en.home).click()
+  await expect.poll(music).toMatch(/^menu-loop\.(ogg|m4a)$/)
+  await action(page, en.continue).click()
+  await expect.poll(music).toMatch(/^gameplay-loop\./)
+  await setHidden(page, true)
+  await expect.poll(music).toBe('')
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
+  await setHidden(page, false)
+  await expect.poll(music).toMatch(/^gameplay-loop\./)
+  await action(page, en.resume).click()
+  await pull(page, firstSix[0])
+  await action(page, en.replay).click()
+  await pull(page, firstSix[0])
+  await action(page, en.next).click()
+  await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
+  await expect.poll(music).toBe('')
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
+  await finishAd(page, 'cancelled')
+  await expect(page.locator('.level-label')).toHaveText('Level 2')
+  await expect.poll(music).toMatch(/^gameplay-loop\./)
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBeCloseTo(0.8)
+  await action(page, en.pause).click()
+  await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
+  await page.getByRole('checkbox', { name: en.music }).uncheck()
+  expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.music'))).toBe('false')
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.musicGain())).toBe(0)
+  await expect.poll(music).toBe('')
+  await page.reload()
+  await action(page, en.continue).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 2')
+  await expect.poll(music).toBe('')
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.musicGain())).toBe(0)
 })
 
 test('migrates legacy wins and the real partial board without granting adjacent levels', async ({ page }) => {
@@ -442,7 +524,7 @@ test('migrates legacy wins and the real partial board without granting adjacent 
   await action(page, cs.continue).click()
   await expect(page.locator('.level-label')).toHaveText(cs.level.replace('{count}', String(previousRun)))
   await expect(page.locator('.moves')).toHaveText(cs.moves.replace('{count}', '1'))
-  await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
+  await expect.poll(() => page.evaluate(() => window.__parcelScenario.effectsGain())).toBe(0)
   await action(page, cs.pause).click()
   await action(page, cs.levels).click()
   await expect(page.locator(`button[data-level="${previousWin}"]`)).toBeEnabled()

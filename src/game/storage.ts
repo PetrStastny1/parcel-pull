@@ -14,6 +14,7 @@ export type ProgressChange = {
 export type Progress = {
   version: 4
   sound: boolean
+  music: boolean
   vibration: boolean
   language?: Language
   hints: number
@@ -66,11 +67,12 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
 }
 
 export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
-  const empty: Progress = { version: 4, sound: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0 }
+  const empty: Progress = { version: 4, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0 }
   let raw: string | null
   let versions = [4]
   let soundPreference: boolean | undefined
   let vibrationPreference: boolean | undefined
+  let musicPreference: boolean | undefined
   let languagePreference: Language | undefined
   try {
     raw = localStorage.getItem(key)
@@ -82,6 +84,8 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
     const sound = localStorage.getItem(`${preferenceKey}.sound`)
     const language = localStorage.getItem(`${preferenceKey}.language`)
     if (sound === 'true' || sound === 'false') soundPreference = sound === 'true'
+    const music = localStorage.getItem(`${preferenceKey}.music`)
+    if (music === 'true' || music === 'false') musicPreference = music === 'true'
     const vibration = localStorage.getItem(`${preferenceKey}.vibration`)
     if (vibration === 'true' || vibration === 'false') vibrationPreference = vibration === 'true'
     if (language === 'en' || language === 'cs') languagePreference = language
@@ -90,6 +94,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   }
   if (soundPreference !== undefined) empty.sound = soundPreference
   if (vibrationPreference !== undefined) empty.vibration = vibrationPreference
+  if (musicPreference !== undefined) empty.music = musicPreference
   if (languagePreference !== undefined) empty.language = languagePreference
   if (raw === null) return { progress: empty, available: true, converted: false }
 
@@ -168,7 +173,7 @@ export function canWriteProgress() {
   }
 }
 
-export function writePreference<Name extends 'sound' | 'vibration' | 'language'>(name: Name, value: NonNullable<Progress[Name]>) {
+export function writePreference<Name extends 'sound' | 'music' | 'vibration' | 'language'>(name: Name, value: NonNullable<Progress[Name]>) {
   try {
     localStorage.setItem(`${preferenceKey}.${name}`, String(value))
     return true

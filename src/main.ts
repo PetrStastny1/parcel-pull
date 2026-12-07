@@ -45,7 +45,7 @@ const progress = loaded.progress
 let storageAvailable = loaded.available && canWriteProgress()
 let language = progress.language ?? browserLanguage(navigator.languages, navigator.language)
 const copy: Copy = (key, values) => translate(language, key, values)
-const audio = new GameAudio()
+const audio = new GameAudio(import.meta.env.BASE_URL)
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const maximum = levels.length
 let run = progress.run ?? freshRun(levels[0])
@@ -177,10 +177,12 @@ function layoutScene() {
   }
 }
 
+// Portals ask for silence during ads and in hidden tabs; their own mute switch silences the game as well.
 function updateAudio() {
-  audio.update(progress.sound && !platformMuted, !document.hidden && screen !== 'ad')
-  soundButton.querySelector('.icon')?.replaceWith(icon(progress.sound ? 'soundOn' : 'soundOff'))
-  soundButton.setAttribute('aria-pressed', String(progress.sound))
+  audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && screen !== 'ad')
+  const audible = progress.sound || progress.music
+  soundButton.querySelector('.icon')?.replaceWith(icon(audible ? 'soundOn' : 'soundOff'))
+  soundButton.setAttribute('aria-pressed', String(audible))
 }
 
 function setSound(enabled: boolean) {
@@ -190,8 +192,19 @@ function setSound(enabled: boolean) {
   if (storageAvailable) storageAvailable = writePreference('sound', enabled)
 }
 
+function setMusic(enabled: boolean) {
+  progress.music = enabled
+  audio.unlock()
+  updateAudio()
+  if (storageAvailable) storageAvailable = writePreference('music', enabled)
+}
+
+// The bar's speaker is a quick mute for both: off while anything plays, otherwise music and sounds come back together.
 function toggleSound() {
-  if (screen === 'game') setSound(!progress.sound)
+  if (screen !== 'game') return
+  const enabled = !(progress.sound || progress.music)
+  setSound(enabled)
+  setMusic(enabled)
 }
 
 // A short buzz backs up the sound on phones that can vibrate; reduced motion keeps the device still too.
@@ -483,6 +496,7 @@ function renderTitle(focus: boolean) {
 function renderDialog(focus = true) {
   title.element.hidden = !onTitle
   game.hidden = onTitle
+  audio.setTrack(onTitle ? 'menu' : 'gameplay')
   layoutScene()
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) dialog.close()
@@ -560,6 +574,7 @@ function renderDialog(focus = true) {
       input.addEventListener('change', () => change(input.checked))
       return input
     }
+    const music = toggle(progress.music, setMusic)
     const sound = toggle(progress.sound, setSound)
     const select = languageSelect(language, copy, (selected) => {
       language = selected
@@ -570,7 +585,7 @@ function renderDialog(focus = true) {
       renderDialog(false)
       dialog.querySelector('select')?.focus()
     })
-    details.append(labeledControl(copy('sounds'), sound))
+    details.append(labeledControl(copy('music'), music), labeledControl(copy('sounds'), sound))
     if (canVibrate) {
       details.append(labeledControl(copy('vibration'), toggle(progress.vibration, (enabled) => {
         progress.vibration = enabled
@@ -922,6 +937,9 @@ function finishAnimation(playWin = true) {
   if (result === 'won' && playWin) {
     celebrate = true
     audio.play('win')
+    // One chime per star as it drops into the result, in step with the star animation.
+    const earned = stars(level, run.history.length)
+    for (let index = 0; index < earned; index++) audio.play('star', 0.4 + index * 0.26)
     vibrate([30, 50, 60])
     if (chestJustOpened) audio.play('chest', 0.7)
   }
@@ -993,6 +1011,7 @@ async function activate(magnet: Magnet) {
   if (animate) {
     board.pulse(magnet, false, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play(delivered ? 'delivery' : 'move')
+    if (positions.polarity !== previous.polarity) audio.play('toggle')
     vibrate(12)
   }
   const gateOpen = isGateOpen(level, positions)
@@ -1103,6 +1122,11 @@ game.addEventListener('keydown', (event) => {
 })
 
 document.addEventListener('keydown', () => { keyboardInput = true }, true)
+// The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.
+for (const type of ['click', 'keydown'] as const) document.addEventListener(type, () => audio.unlock(), true)
+document.addEventListener('click', (event) => {
+  if (event.target instanceof Element && event.target.closest('button:not(.magnet), select, input')) audio.play('click')
+})
 document.addEventListener('pointerdown', () => { keyboardInput = false }, true)
 
 document.addEventListener('visibilitychange', () => {
