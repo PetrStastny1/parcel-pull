@@ -567,3 +567,41 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
   expect(focused.outline).toBe('solid')
   expect(focused.background).not.toBe(accent)
 })
+
+test('shows a pull arrow on every magnet and dock, next to the dock symbol', async ({ page }) => {
+  await openLevel(page, levels[9])
+  for (const { id, side, parcel } of levels[9].magnets) {
+    const arrow = magnet(page, id).locator('.magnet-arrow')
+    await expect(arrow).toHaveText(pullArrows[side])
+    await expect(arrow).toHaveAttribute('data-direction', side)
+    const size = await arrow.boundingBox()
+    expect(size?.width).toBeGreaterThanOrEqual(16)
+    if (parcel) await expect(magnet(page, id).locator('.parcel-symbol')).toBeVisible()
+  }
+})
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test.describe(`toggle arrow with ${reducedMotion} motion`, () => {
+    test.use({ reducedMotion })
+
+    test('turns the arrow into the board when the toggle magnet switches to pushing', async ({ page }) => {
+      await openLevel(page, toggleLevel)
+      const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
+      const arrow = magnet(page, toggle.id).locator('.magnet-arrow')
+      await expect(arrow).toHaveAttribute('data-direction', toggle.side)
+      await arrow.evaluate((element) => {
+        const animate = element.animate.bind(element)
+        element.animate = (keyframes, options) => {
+          (window as unknown as { __turns: number }).__turns = ((window as unknown as { __turns?: number }).__turns ?? 0) + 1
+          return animate(keyframes, options)
+        }
+      })
+      await magnet(page, toggle.id).click()
+      await moves(page, 1)
+      await expect(arrow).toHaveText(pushArrows[toggle.side])
+      await expect(arrow).not.toHaveAttribute('data-direction', toggle.side)
+      const turns = await page.evaluate(() => (window as unknown as { __turns?: number }).__turns ?? 0)
+      expect(turns).toBe(reducedMotion === 'reduce' ? 0 : 1)
+    })
+  })
+}

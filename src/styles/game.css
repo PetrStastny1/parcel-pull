@@ -130,10 +130,16 @@ button:focus-visible, select:focus-visible {
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   z-index: 1;
 }
+/* The arrow sits on the grid side of a dock's symbol. */
+.magnet[data-side='N'], .magnet[data-side='S'] { flex-direction: column; gap: 0; }
+.magnet[data-side='N'] { flex-direction: column-reverse; }
+.magnet[data-side='W'] { flex-direction: row-reverse; }
 /* The artwork faces up; each magnet turns so its face looks into the grid. */
 .magnet::before {
   content: '';
@@ -192,25 +198,32 @@ button:focus-visible, select:focus-visible {
 .parcel-symbol[data-parcel='C'] { width: calc(var(--cell) * .19); }
 .parcel .parcel-symbol[data-parcel='C'] { width: calc(var(--cell) * .22); }
 
-/* The toggle magnet is the white magnet in a round ring with an arrow badge: solid cyan pulling, dashed amber pushing. */
+/* The arrow shows where the magnet moves parcels: a bold white arrow with a dark outline, apart from the neon glow.
+   Its glyph stays in the markup for tests; the drawn arrow turns with data-direction. */
+.magnet-arrow {
+  position: relative;
+  flex: none;
+  width: max(18px, calc(var(--cell) * .4));
+  aspect-ratio: 1;
+  color: transparent;
+  font-size: 0;
+  filter: drop-shadow(0 0 1px #02060b) drop-shadow(0 0 1px #02060b) drop-shadow(0 0 2px #02060b);
+}
+.magnet-arrow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 22.5 12.5H16V22.5H8V12.5H1.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.magnet-arrow[data-direction='E']::before { rotate: 90deg; }
+.magnet-arrow[data-direction='S']::before { rotate: 180deg; }
+.magnet-arrow[data-direction='W']::before { rotate: -90deg; }
+.dock .magnet-arrow { width: max(16px, calc(var(--cell) * .32)); }
+/* The toggle magnet is the white magnet in a round ring: solid cyan pulling, dashed amber pushing. */
 .toggle { border-radius: var(--radius-full); }
 .toggle::before { border: 2px solid var(--accent); box-shadow: 0 0 8px rgb(46 230 255 / 0.45); }
 .toggle[data-polarity='push']::before { border-style: dashed; border-color: var(--amber); box-shadow: 0 0 8px rgb(255 182 39 / 0.45); }
-.magnet-arrow {
-  display: grid;
-  place-items: center;
-  width: calc(var(--cell) * .4);
-  aspect-ratio: 1;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: rgb(2 14 22 / 0.9);
-  color: var(--accent);
-  font-size: clamp(13px, calc(var(--cell) * .24), 22px);
-  font-weight: var(--weight-bold);
-  line-height: 1;
-  text-shadow: var(--glow-accent);
-}
-.toggle[data-polarity='push'] .magnet-arrow { border-style: dashed; border-color: var(--amber); color: var(--amber); text-shadow: var(--glow-amber); }
 
 .spark {
   width: calc(var(--cell) * .12);
@@ -511,10 +524,13 @@ button:focus-visible, select:focus-visible {
 }
 .scene-dock {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   color: var(--parcel-ink);
 }
+.scene-dock .magnet-arrow { width: calc(var(--scene-cell) * .3); }
 .scene-dock::before {
   content: '';
   position: absolute;

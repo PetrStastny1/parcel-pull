@@ -189,7 +189,8 @@ Industriální neonová třídírna. Hra je vždy tmavá: zčernalá ocel, cyan 
 
 - Symbol zásilky je bílý: na prázdném štítku krabice s tmavým lemem a září v barvě zásilky, na doku uprostřed těla magnetu. Rozlišení tvarem zůstává, takže symboly jsou čitelné i v odstínech šedi.
 - Magnet má na obrázku čelo nahoře. Otáčí se podle hrany čelem do mřížky (spodní hrana 0°, horní 180°, levá 90°, pravá −90°), symbol a šipka zůstávají svisle. Splněný dok trvale svítí.
-- **Přepínací magnet** je bílý magnet v kruhovém prstenci s odznakem šipky. Šipka ukazuje aktuální směr jako dřív. Přitahování má plný cyan prstenec, odpuzování čárkovaný jantarový, takže režim rozliší i hráč, který nevnímá barvu ani směr šipky.
+- Každý magnet i dok má přes sprite velkou plnou bílou šipku s tmavým obrysem (asi 40 % buňky, na doku 32 %, nejméně 16 px), která ukazuje, kam magnet posouvá krabice, tedy k magnetu. Na doku stojí vedle symbolu na straně mřížky, jako ve staré verzi. Tmavý obrys ji odděluje od neonové záře spritu.
+- **Přepínací magnet** je bílý magnet v kruhovém prstenci se stejnou šipkou. Šipka ukazuje aktuální režim: při přitahování k magnetu, při odpuzování do desky. Při přepnutí se šipka viditelně otočí za 260 ms, při omezeném pohybu hned. Přitahování má plný cyan prstenec, odpuzování čárkovaný jantarový, takže režim rozliší i hráč, který nevnímá barvu ani směr šipky.
 - **Volná pole** jsou tmavá kovová podlaha s jemným vzorem a zkosením, spáry tvoří tmavé lože desky mezi poli. Zeď, spínač a brána jsou obrázky na poli, brána přepíná mezi zavřeným a otevřeným obrázkem. Bedna se pohybuje stejnou animací jako krabice a při omezeném pohybu se přesune hned.
 - Výukové a nápovědní zvýraznění zůstávají obrysy: cyan pro výuku, jantar pro nápovědu.
 
