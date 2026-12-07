@@ -9,7 +9,7 @@ const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
 const arrows: Record<Side, string> = { N: '↑', E: '→', S: '↓', W: '←' }
-const repelArrows: Record<Side, string> = { N: '↓', E: '←', S: '↑', W: '→' }
+const opposite: Record<Side, Side> = { N: 'S', E: 'W', S: 'N', W: 'E' }
 const directions: Record<Side, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
 
 function tile(column: number, row: number, className: string) {
@@ -43,6 +43,12 @@ function slide(dx: number, dy: number): Keyframe[] {
     { transform: `${at(0)} ${along(1.1, 1.1)}`, offset: 0.84, easing: 'ease-in' },
     { transform: `${at(0)} ${along(1, 1)}` },
   ]
+}
+
+// The glyph names the direction for tests and copy; CSS draws a bold arrow from data-direction.
+function point(arrow: HTMLElement, direction: Side) {
+  arrow.textContent = arrows[direction]
+  arrow.dataset.direction = direction
 }
 
 function cellPosition(level: Level, index: number): [number, number] {
@@ -94,13 +100,11 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     button.dataset.magnet = magnet.id
     button.dataset.side = magnet.side
     place(button, ...magnetPosition(magnet, level))
-    if (magnet.toggle !== undefined) {
-      const arrow = document.createElement('span')
-      arrow.className = 'magnet-arrow'
-      arrow.textContent = arrows[magnet.side]
-      arrow.setAttribute('aria-hidden', 'true')
-      button.append(arrow)
-    }
+    const arrow = document.createElement('span')
+    arrow.className = 'magnet-arrow'
+    point(arrow, magnet.side)
+    arrow.setAttribute('aria-hidden', 'true')
+    button.append(arrow)
     if (magnet.parcel) {
       button.classList.add('dock')
       button.dataset.parcel = magnet.parcel
@@ -198,9 +202,14 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     for (const [candidate, button] of magnets) {
       if (candidate.toggle === undefined) continue
       const repelling = isRepelling(state, candidate)
-      button.dataset.polarity = repelling ? 'push' : 'pull'
-      const arrow = button.querySelector('.magnet-arrow')
-      if (arrow) arrow.textContent = (repelling ? repelArrows : arrows)[candidate.side]
+      const polarity = repelling ? 'push' : 'pull'
+      const arrow = button.querySelector<HTMLElement>('.magnet-arrow')
+      if (arrow) point(arrow, repelling ? opposite[candidate.side] : candidate.side)
+      // The new arrow swings in from the old direction, so the switch reads as the magnet turning over.
+      if (arrow && duration && button.dataset.polarity !== polarity) {
+        arrow.animate([{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 260, easing: 'cubic-bezier(.3, 1.3, .5, 1)' })
+      }
+      button.dataset.polarity = polarity
     }
     for (const [piece, box] of pieces) {
       for (const animation of box.getAnimations()) {
