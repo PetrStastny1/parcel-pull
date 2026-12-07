@@ -45,7 +45,7 @@ function slide(dx: number, dy: number): Keyframe[] {
   ]
 }
 
-// The glyph names the direction for tests and copy; CSS draws a bold arrow from data-direction.
+// The glyph names the direction for tests and copy; CSS draws the neon chevron from data-direction.
 function point(arrow: HTMLElement, direction: Side) {
   arrow.textContent = arrows[direction]
   arrow.dataset.direction = direction
@@ -205,10 +205,6 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       const polarity = repelling ? 'push' : 'pull'
       const arrow = button.querySelector<HTMLElement>('.magnet-arrow')
       if (arrow) point(arrow, repelling ? opposite[candidate.side] : candidate.side)
-      // The new arrow swings in from the old direction, so the switch reads as the magnet turning over.
-      if (arrow && duration && button.dataset.polarity !== polarity) {
-        arrow.animate([{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 260, easing: 'cubic-bezier(.3, 1.3, .5, 1)' })
-      }
       button.dataset.polarity = polarity
     }
     for (const [piece, box] of pieces) {
@@ -264,6 +260,12 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       magnets.get(magnet)?.animate([
         { translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' },
       ], { duration: 240, easing: 'ease-out' })
+    }
+    if (!staticPulse) {
+      magnets.get(magnet)?.querySelector('.magnet-arrow')?.animate([
+        { filter: 'brightness(1.8) drop-shadow(0 0 3px currentColor) drop-shadow(0 0 10px currentColor)' },
+        { filter: 'drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 4px currentColor)' },
+      ], { duration: 360, easing: 'ease-out' })
     }
     const paint = blocked ? 'var(--blocked-pulse)' : 'var(--lane-pulse)'
     const easing = staticPulse ? 'steps(1, end)' : 'ease-out'

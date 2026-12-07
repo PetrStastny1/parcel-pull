@@ -153,7 +153,11 @@ h1, h2, h3 {
   --parcel-a: #1fa2ff;
   --parcel-b: #ffad1f;
   --parcel-c: #c94dff;
-  --parcel-ink: #fff;
+  --neon-a: #2ee6ff;
+  --neon-b: #ffb627;
+  --neon-c: #d27bff;
+  --plate-light: #2a3542;
+  --plate-dark: #111922;
   --star: #ffc53d;
   --star-empty: #6f859b;
   --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
