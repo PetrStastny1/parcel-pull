@@ -581,8 +581,8 @@ test('draws a neon chevron between every magnet and the board, apart from the do
     const cell = await button.boundingBox()
     expect(chevron && cell && board).toBeTruthy()
     if (!chevron || !cell || !board) continue
-    expect(Math.min(chevron.width, chevron.height)).toBeGreaterThanOrEqual(12)
-    expect(Math.max(chevron.width, chevron.height)).toBeGreaterThanOrEqual(24)
+    expect(Math.min(chevron.width, chevron.height)).toBeGreaterThanOrEqual(14)
+    expect(Math.max(chevron.width, chevron.height)).toBeGreaterThanOrEqual(27)
     // The chevron fills the band on the grid side of the magnet's cell, so it sits between the magnet and the board.
     const toward = { N: chevron.y + chevron.height - (cell.y + cell.height), S: cell.y - chevron.y, E: cell.x - chevron.x, W: chevron.x + chevron.width - (cell.x + cell.width) }[side]
     expect(Math.abs(toward)).toBeLessThanOrEqual(cell.width * 0.05)
@@ -591,7 +591,6 @@ test('draws a neon chevron between every magnet and the board, apart from the do
       lines: getComputedStyle(element, '::before').backgroundColor,
     }))
     expect(paint.lines).toBe(paint.color)
-    expect(paint.color).not.toBe('rgb(255, 255, 255)')
     if (!parcel) continue
     const symbol = button.locator('.parcel-symbol')
     const shape = await symbol.boundingBox()

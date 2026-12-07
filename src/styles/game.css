@@ -132,7 +132,7 @@ button:focus-visible, select:focus-visible {
   border-radius: var(--radius-md);
   background: transparent;
   z-index: 1;
-  --chevron: #eaf6ff;
+  --chevron: #fff;
 }
 .magnet[data-side='N'] { --sprite-inset: 0 15% 30%; --band-x: 50%; --band-y: 85%; --face-x: 50%; --face-y: 28%; }
 .magnet[data-side='S'] { --sprite-inset: 30% 15% 0; --band-x: 50%; --band-y: 15%; --face-x: 50%; --face-y: 72%; }
@@ -229,8 +229,8 @@ button:focus-visible, select:focus-visible {
   position: absolute;
   left: var(--band-x);
   top: var(--band-y);
-  width: max(24px, calc(var(--cell) * .56));
-  height: max(12px, calc(var(--cell) * .27));
+  width: max(27px, calc(var(--cell) * .6));
+  height: max(14px, calc(var(--cell) * .28));
   translate: -50% -50%;
   color: var(--chevron);
   font-size: 0;
@@ -244,7 +244,7 @@ button:focus-visible, select:focus-visible {
   right: 0;
   height: 56%;
   background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 9'%3E%3Cpath d='M2.5 7.6 12 1.8l9.5 5.8' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 9'%3E%3Cpath d='M2.5 7.6 12 1.8l9.5 5.8' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 /* Drawn pointing up: the lower chevron is the one nearer the grid, so the light runs from it to the upper one. */
 .magnet-arrow::before { bottom: 0; }
@@ -567,8 +567,8 @@ button:focus-visible, select:focus-visible {
 .scene-dock {
   position: relative;
   --cell: var(--scene-cell);
-  --sprite-inset: 15% 30% 15% 0;
-  --band-x: 85%;
+  --sprite-inset: 18% 36% 18% 0;
+  --band-x: 84%;
   --band-y: 50%;
   --chevron: var(--parcel-neon);
 }
@@ -579,7 +579,8 @@ button:focus-visible, select:focus-visible {
   background: url('../assets/pieces/dock-a.webp') center / contain no-repeat;
   rotate: 90deg;
 }
-.scene-dock .parcel-symbol { position: absolute; left: 28%; top: 50%; translate: -50% -50%; width: calc(var(--cell) * .28); }
+.scene-dock .magnet-arrow { width: calc(var(--cell) * .46); height: calc(var(--cell) * .2); }
+.scene-dock .parcel-symbol { position: absolute; left: 32%; top: 50%; translate: -50% -50%; width: calc(var(--cell) * .28); }
 .scene-parcel {
   position: absolute;
   top: calc(var(--space-2) + var(--scene-cell) * .05);
