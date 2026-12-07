@@ -1,4 +1,4 @@
-type SoundEvent = 'move' | 'delivery' | 'blocked' | 'undo' | 'win'
+type SoundEvent = 'move' | 'delivery' | 'blocked' | 'undo' | 'win' | 'chest'
 
 interface Note {
   offset: number
@@ -6,18 +6,36 @@ interface Note {
   pitch: number
   endPitch?: number
   type: OscillatorType
+  level?: number
 }
 
 const masterVolume = 0.2
+// The magnet clicks at once; the thud and the dock tone land when the sliding parcel arrives.
+const arrival = 0.12
+const magnetClick: Note = { offset: 0, duration: 0.03, pitch: 1400, endPitch: 900, type: 'square', level: 0.18 }
 const events: Record<SoundEvent, readonly Note[]> = {
-  move: [{ offset: 0, duration: 0.045, pitch: 330, endPitch: 220, type: 'triangle' }],
-  delivery: [{ offset: 0, duration: 0.14, pitch: 495, type: 'sine' }],
-  blocked: [{ offset: 0, duration: 0.055, pitch: 145, endPitch: 90, type: 'sine' }],
+  move: [magnetClick, { offset: arrival, duration: 0.09, pitch: 150, endPitch: 62, type: 'sine', level: 0.95 }],
+  delivery: [
+    magnetClick,
+    { offset: arrival, duration: 0.14, pitch: 660, type: 'sine' },
+    { offset: arrival + 0.05, duration: 0.12, pitch: 1320, endPitch: 1760, type: 'triangle', level: 0.3 },
+  ],
+  blocked: [
+    { offset: 0, duration: 0.07, pitch: 120, endPitch: 80, type: 'square', level: 0.25 },
+    { offset: 0.06, duration: 0.07, pitch: 110, endPitch: 70, type: 'square', level: 0.2 },
+  ],
   undo: [{ offset: 0, duration: 0.09, pitch: 310, endPitch: 170, type: 'triangle' }],
   win: [
-    { offset: 0, duration: 0.11, pitch: 392, type: 'sine' },
-    { offset: 0.09, duration: 0.11, pitch: 494, type: 'sine' },
-    { offset: 0.18, duration: 0.16, pitch: 587, type: 'sine' },
+    { offset: 0, duration: 0.12, pitch: 523, type: 'triangle' },
+    { offset: 0.1, duration: 0.12, pitch: 659, type: 'triangle' },
+    { offset: 0.2, duration: 0.12, pitch: 784, type: 'triangle' },
+    { offset: 0.3, duration: 0.34, pitch: 1047, type: 'triangle' },
+    { offset: 0.3, duration: 0.34, pitch: 523, type: 'sine', level: 0.5 },
+  ],
+  chest: [
+    { offset: 0, duration: 0.08, pitch: 1568, type: 'sine', level: 0.4 },
+    { offset: 0.07, duration: 0.08, pitch: 2093, type: 'sine', level: 0.4 },
+    { offset: 0.14, duration: 0.16, pitch: 2637, type: 'sine', level: 0.35 },
   ],
 }
 
@@ -52,11 +70,11 @@ export class GameAudio {
     if (this.output) this.output.gain.gain.value = enabled && visible ? masterVolume : 0
   }
 
-  play(event: SoundEvent): void {
+  play(event: SoundEvent, delay = 0): void {
     if (!this.output || !this.enabled || !this.visible) return
 
     const { context, gain } = this.output
-    const now = context.currentTime
+    const now = context.currentTime + delay
 
     for (const note of events[event]) {
       const oscillator = context.createOscillator()
@@ -68,7 +86,7 @@ export class GameAudio {
       oscillator.frequency.setValueAtTime(note.pitch, start)
       if (note.endPitch) oscillator.frequency.exponentialRampToValueAtTime(note.endPitch, end)
       envelope.gain.setValueAtTime(0, start)
-      envelope.gain.linearRampToValueAtTime(0.75, start + 0.004)
+      envelope.gain.linearRampToValueAtTime(0.75 * (note.level ?? 1), start + 0.004)
       envelope.gain.exponentialRampToValueAtTime(0.001, end)
 
       oscillator.connect(envelope).connect(gain)

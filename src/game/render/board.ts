@@ -32,6 +32,19 @@ function symbol(parcel: Parcel) {
   return shape
 }
 
+// A slide from an offset in cells: the parcel stretches along its path, squashes as it stops and hops once.
+function slide(dx: number, dy: number): Keyframe[] {
+  const along = dx === 0 ? (scale: number, across: number) => `scale(${across}, ${scale})` : (scale: number, across: number) => `scale(${scale}, ${across})`
+  const at = (share: number) => `translate(calc(var(--cell) * ${dx * share}), calc(var(--cell) * ${dy * share}))`
+  return [
+    { transform: `${at(1)} ${along(1, 1)}`, easing: 'cubic-bezier(.45, 0, .7, 1)' },
+    { transform: `${at(0.2)} ${along(1.1, 0.92)}`, offset: 0.5, easing: 'ease-out' },
+    { transform: `${at(0)} ${along(0.86, 1.1)}`, offset: 0.68, easing: 'ease-out' },
+    { transform: `${at(0)} ${along(1.1, 1.1)}`, offset: 0.84, easing: 'ease-in' },
+    { transform: `${at(0)} ${along(1, 1)}` },
+  ]
+}
+
 function cellPosition(level: Level, index: number): [number, number] {
   return [index % level.width + 1, Math.floor(index / level.width) + 1]
 }
@@ -81,11 +94,13 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     button.dataset.magnet = magnet.id
     button.dataset.side = magnet.side
     place(button, ...magnetPosition(magnet, level))
-    const arrow = document.createElement('span')
-    arrow.className = 'magnet-arrow'
-    arrow.textContent = arrows[magnet.side]
-    arrow.setAttribute('aria-hidden', 'true')
-    button.append(arrow)
+    if (magnet.toggle !== undefined) {
+      const arrow = document.createElement('span')
+      arrow.className = 'magnet-arrow'
+      arrow.textContent = arrows[magnet.side]
+      arrow.setAttribute('aria-hidden', 'true')
+      button.append(arrow)
+    }
     if (magnet.parcel) {
       button.classList.add('dock')
       button.dataset.parcel = magnet.parcel
@@ -151,6 +166,24 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     ].join(' ')
   }
 
+  const sparks = (magnet: Magnet, piece: Piece, delay: number) => {
+    const [column, row] = magnetPosition(magnet, level)
+    for (let index = 0; index < 10; index++) {
+      const spark = tile(column, row, 'spark')
+      spark.dataset.parcel = piece
+      spark.setAttribute('aria-hidden', 'true')
+      element.append(spark)
+      const angle = (index / 10) * 2 * Math.PI
+      const reach = 0.35 + (index % 3) * 0.12
+      const flight = spark.animate([
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(calc(var(--cell) * ${Math.cos(angle) * reach}), calc(var(--cell) * ${Math.sin(angle) * reach})) scale(.2)`, opacity: 0 },
+      ], { delay, duration: 360, easing: 'cubic-bezier(.2, .7, .3, 1)' })
+      flight.onfinish = () => spark.remove()
+      flight.oncancel = () => spark.remove()
+    }
+  }
+
   const dockAfterglows = new Set<Animation>()
   const cancelDockAfterglows = () => {
     for (const animation of dockAfterglows) animation.cancel()
@@ -186,14 +219,17 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       if (next < 0 && magnet) {
         const [dx, dy] = directions[magnet.side]
         box.hidden = false
+        // The parcel slides into the dock's mouth and shrinks into it, then the dock flares and sparks.
         const delivery = box.animate([
           { transform: 'translate(0, 0)', opacity: 1 },
-          { transform: `translate(calc(var(--cell) * ${dx}), calc(var(--cell) * ${dy})) scale(.65)`, opacity: 0 },
-        ], { duration, easing: 'ease-out', fill: 'forwards' })
+          { transform: `translate(calc(var(--cell) * ${dx * 0.8}), calc(var(--cell) * ${dy * 0.8})) scale(.8)`, opacity: 1, offset: 0.7 },
+          { transform: `translate(calc(var(--cell) * ${dx}), calc(var(--cell) * ${dy})) scale(.35)`, opacity: 0 },
+        ], { duration, easing: 'ease-in', fill: 'forwards' })
+        sparks(magnet, piece, duration * 0.7)
         const afterglow = magnets.get(magnet)?.animate([
-          { boxShadow: '0 0 0 4px var(--lane-pulse)' },
-          { boxShadow: '0 0 0 8px transparent' },
-        ], { delay: duration, duration: 120, easing: 'ease-out' })
+          { filter: 'brightness(1.9) drop-shadow(0 0 calc(var(--cell) * .25) var(--parcel-color))' },
+          { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' },
+        ], { delay: duration * 0.7, duration: 320, easing: 'ease-out' })
         if (afterglow) {
           dockAfterglows.add(afterglow)
           const forgetAfterglow = () => dockAfterglows.delete(afterglow)
@@ -206,16 +242,20 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
           delivery.oncancel = null
           delivery.cancel()
         }
+      } else if (old < 0) {
+        box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration, easing: 'ease-out' })
       } else {
-        const start = old < 0
-          ? { transform: 'scale(.5)', opacity: 0 }
-          : { transform: `translate(calc(var(--cell) * ${old % level.width + 1 - column}), calc(var(--cell) * ${Math.floor(old / level.width) + 1 - row}))` }
-        box.animate([start, { transform: 'none', opacity: 1 }], { duration, easing: 'ease-out' })
+        box.animate(slide(old % level.width + 1 - column, Math.floor(old / level.width) + 1 - row), { duration })
       }
     }
   }
 
   const pulse = (magnet: Magnet, blocked: boolean, duration: number, mismatch: Parcel | undefined, staticPulse: boolean) => {
+    if (blocked && !staticPulse) {
+      magnets.get(magnet)?.animate([
+        { translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' },
+      ], { duration: 240, easing: 'ease-out' })
+    }
     const paint = blocked ? 'var(--blocked-pulse)' : 'var(--lane-pulse)'
     const easing = staticPulse ? 'steps(1, end)' : 'ease-out'
     for (const index of magnet.lane) {

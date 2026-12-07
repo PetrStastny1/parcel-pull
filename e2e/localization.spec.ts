@@ -101,5 +101,5 @@ test('warns at startup when storage is readable but writes exceed its quota', as
   await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
   await page.getByRole('button', { name: 'Next level' }).click()
   await expect(page.locator('.level-label')).toHaveText('Level 2')
-  expect(await page.evaluate(() => localStorage.getItem('parcel-pull.campaign'))).toBeNull()
+  expect(await page.evaluate(() => localStorage.getItem('parcel-pull.profile'))).toBeNull()
 })

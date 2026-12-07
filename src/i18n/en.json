@@ -72,5 +72,10 @@
   "levelLoading": "Loading level…",
   "levelLoadFailed": "Level didn't load",
   "levelLoadFailedDetail": "Check your connection and try again.",
-  "retry": "Retry"
+  "retry": "Retry",
+  "winStreak": "Win streak",
+  "coins": "Coins",
+  "streakResult": "Win streak: {count}",
+  "chestOpened": "Chest opened: +{count} coins",
+  "nextChest": "Levels to the next chest: {count}"
 }

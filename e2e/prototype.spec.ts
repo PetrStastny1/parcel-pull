@@ -270,7 +270,7 @@ test.describe('animated input', () => {
     await dock.dblclick()
     await expect(moves(page, 1)).toBeVisible()
     await expect.poll(() => dock.evaluate((button) => button.getAnimations().some(
-      (animation) => animation.effect?.getTiming().duration === 160,
+      (animation) => animation.effect?.getTiming().duration === 200,
     ))).toBe(false)
     await dock.click()
     await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
@@ -302,10 +302,11 @@ test.describe('Czech compact layout', () => {
       expect(stage).not.toBeNull()
       expect(board).not.toBeNull()
       if (stage && board) expect(board.x + board.width).toBeLessThanOrEqual(stage.x + stage.width)
-      if (viewport.width > viewport.height) {
-        const controls = await page.locator('.controls').boundingBox()
-        expect(controls?.x).toBeGreaterThan(stage?.x ?? 0)
-      }
+      // The controls stand left of the board in the landscape hall and below it in the portrait one.
+      const controls = await page.locator('.controls').boundingBox()
+      if (!stage || !controls) throw new Error('Stage and controls must be visible')
+      if (viewport.width / viewport.height >= 1.2) expect(controls.x + controls.width).toBeLessThanOrEqual(stage.x)
+      else expect(controls.y).toBeGreaterThanOrEqual(stage.y + stage.height)
       if (viewport.width === 568 && viewport.height === 320) {
         const moves = await page.locator('.moves').boundingBox()
         const badge = await page.locator('.moves-left').boundingBox()
@@ -333,7 +334,7 @@ for (const { locale, resume, label } of [
       for (const id of elementBoards) {
         const results = Object.fromEntries(boards.slice(0, id - 1).map((board) => [board.id, { moves: 99, stars: 1 }]))
         await page.evaluate((results) => {
-          localStorage.setItem('parcel-pull.campaign', JSON.stringify({ version: 3, sound: false, hints: 0, results }))
+          localStorage.setItem('parcel-pull.profile', JSON.stringify({ version: 4, sound: false, hints: 0, results, streak: 0, coins: 0 }))
         }, results)
         await page.reload()
         await action(page, resume).click()

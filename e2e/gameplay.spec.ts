@@ -28,7 +28,9 @@ declare global {
   }
 }
 
-const progressKey = 'parcel-pull.campaign'
+const progressKey = 'parcel-pull.profile'
+// Seeds go to the 100-level build's key, so every seeded test also covers the one-time import.
+const importedKey = 'parcel-pull.campaign'
 const legacyProgressKey = 'parcel-pull.progress'
 const recommendation = '.magnet.hint-magnet'
 const firstSix = [
@@ -131,7 +133,7 @@ function progressAfter(wins: number) {
   return Object.fromEntries(levels.slice(0, wins).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
 }
 
-function seedProgress(page: Page, progress: object, key = progressKey) {
+function seedProgress(page: Page, progress: object, key = importedKey) {
   return page.addInitScript(({ key, saved }) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(saved))
   }, { key, saved: progress })
@@ -433,7 +435,7 @@ test('migrates legacy wins and the real partial board without granting adjacent 
   await expect(action(page, cs.continue)).toBeVisible()
   expect((await collected(page)).completion).toEqual([1300 / levels.length])
   const saved = await storedProgress(page)
-  expect(saved?.version).toBe(3)
+  expect(saved?.version).toBe(4)
   expect(saved?.run.level).toBe(previousRun)
   expect(saved?.results[previousWin]).toEqual({ moves: winLevel.minimum + 2, stars: 2 })
   expect(saved?.hints).toBe(3)
