@@ -90,5 +90,14 @@
   "newGameTitle": "Really start over?",
   "newGameDetail": "Your progress will be erased (levels, stars, streak).",
   "cancel": "Cancel",
-  "startOver": "Start over"
+  "startOver": "Start over",
+  "dailyReward": "Daily reward",
+  "dailyDayShort": "Day {count}",
+  "dailyDay": "Day {count}: {coins} coins",
+  "dailyChestDay": "Day {count}: chest with {coins} coins",
+  "dailyDayClaimed": "Day {count}: {coins} coins, claimed",
+  "claimDaily": "Claim",
+  "doubleDaily": "Double (ad)",
+  "buyHint": "Hint for {count} coins",
+  "coinBalance": "Coins: {count}"
 }

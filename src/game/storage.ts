@@ -3,6 +3,9 @@ import type { Level, State } from './logic/game.ts'
 import { bonusMoves } from './run.ts'
 import type { SavedRun } from './run.ts'
 import type { Language } from '../i18n/index.ts'
+import type { SaveStore } from '../platform/contract.ts'
+import { dailyOffer, dailyRewards, isLocalDate } from './daily.ts'
+import type { DailyClaim } from './daily.ts'
 
 type Result = { moves: number; stars: number }
 export type ProgressChange = {
@@ -10,8 +13,10 @@ export type ProgressChange = {
   result?: { level: number; moves: number; stars: number }
   spendHint?: boolean
   breakStreak?: boolean
-  // A new game clears levels, stars, the streak and the run; coins, hints and settings stay.
+  // A new game clears levels, stars, the streak and the run; coins, hints, the daily row, opened chests and settings stay.
   reset?: boolean
+  claimDaily?: { date: string; doubled: boolean }
+  buyHint?: boolean
 }
 export type Progress = {
   version: 4
@@ -24,10 +29,14 @@ export type Progress = {
   run?: SavedRun
   streak: number
   coins: number
+  // Chests already paid, counted in tens of completed levels, so replaying after a new game never pays one twice.
+  chestsOpened: number
+  daily?: DailyClaim
 }
 
 export const chestInterval = 10
 export const chestCoins = 100
+export const hintPrice = 20
 
 export const progressKey = 'parcel-pull.profile'
 const key = progressKey
@@ -38,6 +47,29 @@ const sources = [
   { key: 'parcel-pull.progress', versions: [1, 2] },
 ]
 const preferenceKey = 'parcel-pull.progress'
+const preferenceNames = ['sound', 'music', 'vibration', 'language'] as const
+let store = (): SaveStore => localStorage
+
+function readLocal(name: string) {
+  try {
+    return localStorage.getItem(name)
+  } catch {
+    // A browser that blocks storage has nothing to bring over.
+    return null
+  }
+}
+
+export function useSaveStore(next: SaveStore) {
+  const names = [key, ...sources.map((source) => source.key), ...preferenceNames.map((name) => `${preferenceKey}.${name}`)]
+  // Players from builds before the portal store keep their progress: it moves over once, while the store holds none.
+  if (names.every((name) => next.getItem(name) === null)) {
+    for (const name of names) {
+      const value = readLocal(name)
+      if (value !== null) next.setItem(name, value)
+    }
+  }
+  store = () => next
+}
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -69,7 +101,9 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
 }
 
 export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
-  const empty: Progress = { version: 4, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0 }
+  const empty: Progress = {
+    version: 4, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
+  }
   let raw: string | null
   let versions = [4]
   let soundPreference: boolean | undefined
@@ -77,18 +111,19 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   let musicPreference: boolean | undefined
   let languagePreference: Language | undefined
   try {
-    raw = localStorage.getItem(key)
+    const saves = store()
+    raw = saves.getItem(key)
     for (const source of sources) {
       if (raw !== null) break
-      raw = localStorage.getItem(source.key)
+      raw = saves.getItem(source.key)
       versions = source.versions
     }
-    const sound = localStorage.getItem(`${preferenceKey}.sound`)
-    const language = localStorage.getItem(`${preferenceKey}.language`)
+    const sound = saves.getItem(`${preferenceKey}.sound`)
+    const language = saves.getItem(`${preferenceKey}.language`)
     if (sound === 'true' || sound === 'false') soundPreference = sound === 'true'
-    const music = localStorage.getItem(`${preferenceKey}.music`)
+    const music = saves.getItem(`${preferenceKey}.music`)
     if (music === 'true' || music === 'false') musicPreference = music === 'true'
-    const vibration = localStorage.getItem(`${preferenceKey}.vibration`)
+    const vibration = saves.getItem(`${preferenceKey}.vibration`)
     if (vibration === 'true' || vibration === 'false') vibrationPreference = vibration === 'true'
     if (language === 'en' || language === 'cs') languagePreference = language
   } catch {
@@ -137,6 +172,13 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   progress.coins = (converted ? undefined : count(saved.coins)) ??
     Math.floor(Object.keys(progress.results).length / chestInterval) * chestCoins
   progress.streak = (converted ? undefined : count(saved.streak)) ?? 0
+  const chestsPassed = Math.floor(Object.keys(progress.results).length / chestInterval)
+  progress.chestsOpened = Math.max(chestsPassed, (converted ? undefined : count(saved.chestsOpened)) ?? 0)
+  const daily = saved.daily
+  if (!converted && record(daily) && isLocalDate(daily.date) && typeof daily.day === 'number' && Number.isInteger(daily.day) &&
+      daily.day >= 1 && daily.day <= dailyRewards.length) {
+    progress.daily = { date: daily.date, day: daily.day }
+  }
 
   if (remapped) {
     progress.hints = Math.min(3, Math.floor(Object.keys(progress.results).length / 3))
@@ -166,9 +208,10 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
 export function canWriteProgress() {
   try {
     let probe = `${key}.write-test`
-    while (localStorage.getItem(probe) !== null) probe += '.'
-    localStorage.setItem(probe, '1')
-    localStorage.removeItem(probe)
+    const saves = store()
+    while (saves.getItem(probe) !== null) probe += '.'
+    saves.setItem(probe, '1')
+    saves.removeItem(probe)
     return true
   } catch {
     return false
@@ -177,18 +220,30 @@ export function canWriteProgress() {
 
 export function writePreference<Name extends 'sound' | 'music' | 'vibration' | 'language'>(name: Name, value: NonNullable<Progress[Name]>) {
   try {
-    localStorage.setItem(`${preferenceKey}.${name}`, String(value))
+    store().setItem(`${preferenceKey}.${name}`, String(value))
     return true
   } catch {
     return false
   }
 }
 
-export function applyProgressChange(previous: Progress, { result, spendHint, breakStreak, reset, ...change }: ProgressChange) {
+export function applyProgressChange(
+  previous: Progress,
+  { result, spendHint, breakStreak, reset, claimDaily, buyHint, ...change }: ProgressChange,
+) {
   const progress: Progress = { ...(reset ? { ...previous, results: {}, streak: 0, run: undefined } : previous), ...change }
   if (breakStreak) progress.streak = 0
   const spent = Boolean(spendHint && progress.hints > 0)
   if (spent) progress.hints--
+  const bought = Boolean(buyHint && progress.coins >= hintPrice)
+  if (bought) progress.coins -= hintPrice
+  let dailyCoins = 0
+  const offer = claimDaily && dailyOffer(progress.daily, claimDaily.date)
+  if (claimDaily && offer?.claimable) {
+    dailyCoins = dailyRewards[offer.day - 1] * (claimDaily.doubled ? 2 : 1)
+    progress.coins += dailyCoins
+    progress.daily = { date: claimDaily.date, day: offer.day }
+  }
   const firstCompletion = result !== undefined && !progress.results[result.level]
   if (result) {
     const best = progress.results[result.level]
@@ -202,9 +257,13 @@ export function applyProgressChange(previous: Progress, { result, spendHint, bre
     if (firstCompletion && Object.keys(progress.results).length % 3 === 0) progress.hints = Math.min(3, progress.hints + 1)
     progress.streak++
   }
-  const chest = firstCompletion && Object.keys(progress.results).length % chestInterval === 0
-  if (chest) progress.coins += chestCoins
-  return { progress, spent, firstCompletion, chest }
+  const completed = Object.keys(progress.results).length
+  const chest = firstCompletion && completed % chestInterval === 0 && completed / chestInterval > progress.chestsOpened
+  if (chest) {
+    progress.coins += chestCoins
+    progress.chestsOpened = completed / chestInterval
+  }
+  return { progress, spent, bought, dailyCoins, firstCompletion, chest }
 }
 
 export async function writeProgress(
@@ -218,7 +277,7 @@ export async function writeProgress(
     const updated = applyProgressChange(latest.available ? latest.progress : fallback, change)
     if (!latest.available) return { ...updated, available: false }
     try {
-      localStorage.setItem(key, JSON.stringify(updated.progress))
+      store().setItem(key, JSON.stringify(updated.progress))
       return { ...updated, available: true }
     } catch {
       return { ...updated, available: false }

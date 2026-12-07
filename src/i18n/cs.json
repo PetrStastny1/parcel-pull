@@ -90,5 +90,14 @@
   "newGameTitle": "Opravdu začít znovu?",
   "newGameDetail": "Smaže se postup (úrovně, hvězdy, série).",
   "cancel": "Zrušit",
-  "startOver": "Začít znovu"
+  "startOver": "Začít znovu",
+  "dailyReward": "Denní odměna",
+  "dailyDayShort": "Den {count}",
+  "dailyDay": "Den {count}: {coins} mincí",
+  "dailyChestDay": "Den {count}: truhla se {coins} mincemi",
+  "dailyDayClaimed": "Den {count}: {coins} mincí, vyzvednuto",
+  "claimDaily": "Vyzvednout",
+  "doubleDaily": "Zdvojnásobit (reklama)",
+  "buyHint": "Nápověda za {count} mincí",
+  "coinBalance": "Mince: {count}"
 }

@@ -579,7 +579,7 @@ button:focus-visible, select:focus-visible {
 .dialog-details .result-streak { color: var(--accent); font-weight: var(--weight-semibold); }
 .result-chest, .result-next-chest { display: flex; align-items: center; gap: var(--space-2); }
 .dialog-details .result-chest { color: var(--amber); font-weight: var(--weight-bold); }
-.result-chest::before, .title-coins dd::before {
+.result-chest::before, .title-coins dd::before, .daily-coin, .coin-flight {
   content: '';
   flex: none;
   width: 1em;
@@ -588,6 +588,89 @@ button:focus-visible, select:focus-visible {
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff3c4, var(--amber) 60%, #b36b00);
   box-shadow: var(--glow-amber);
+}
+.daily-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.daily-day {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--steel);
+  font-variant-numeric: tabular-nums;
+}
+.daily-day:last-child { grid-column: span 2; }
+.daily-label { color: var(--label-secondary); font-size: var(--text-caption); white-space: nowrap; }
+.daily-amount { color: var(--star); font-size: var(--text-callout); font-weight: var(--weight-bold); }
+.daily-coin { display: block; font-size: var(--text-title-3); }
+.daily-chest {
+  position: relative;
+  display: block;
+  width: 2.2em;
+  height: 1.5em;
+  font-size: var(--text-title-3);
+  border: 2px solid #ffe08a;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #ffcf5a 0 38%, #b36b00 38% 44%, var(--amber) 44%);
+  box-shadow: var(--glow-amber);
+}
+.daily-chest::after {
+  content: '';
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  width: .32em;
+  height: .42em;
+  border-radius: 2px;
+  background: #fff3c4;
+  transform: translateX(-50%);
+}
+.daily-day[data-state='claimed'] { opacity: .62; }
+.daily-day[data-state='today'] {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, rgb(46 230 255 / 0.2), rgb(46 230 255 / 0.04)), var(--steel);
+  box-shadow: var(--glow-accent), inset 0 0 12px rgb(46 230 255 / 0.25);
+}
+.daily-day[data-state='today'] .daily-label { color: var(--accent); font-weight: var(--weight-semibold); }
+.daily-check {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #04110a;
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+}
+.game-dialog[data-screen='daily'] .dialog-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (max-height: 380px) {
+  /* The seven days share one row, so the window fits a 320 px tall window without scrolling. */
+  .game-dialog[data-screen='daily'] { width: min(100% - 24px, 520px); }
+  .game-dialog[data-screen='daily'] .dialog-header { margin-bottom: var(--space-3); }
+  .daily-row { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+  .daily-day:last-child { grid-column: auto; }
+  .daily-chest { width: 1.6em; height: 1.1em; }
+}
+.hint-wallet { color: var(--star); }
+.coin-flight {
+  position: fixed;
+  z-index: 20;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
 }
 .confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 10; }
 .confetti span {

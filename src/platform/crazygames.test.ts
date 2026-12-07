@@ -1,4 +1,4 @@
-import { deepStrictEqual, equal } from 'node:assert/strict'
+import { deepStrictEqual, equal, throws } from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { createCrazyGamesPlatform } from './crazygames.ts'
@@ -9,6 +9,7 @@ function fakeSdk(requestAd: CrazyGamesSdk['ad']['requestAd'], signals: string[] 
     init: async () => undefined,
     environment: 'local',
     ad: { requestAd },
+    data: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     game: {
       loadingStart: () => { signals.push('loadingStart') },
       loadingStop: () => { signals.push('loadingStop') },
@@ -132,4 +133,16 @@ test('CrazyGames reports whole campaign percentages when supported by the SDK', 
   platform.recordCompletion?.(100)
   createCrazyGamesPlatform(sdk, false).recordCompletion?.(100)
   deepStrictEqual(percentages, [2, 97, 100])
+})
+
+test('CrazyGames keeps saves in the data module, or leaves them to localStorage while the module is disabled', () => {
+  const sdk = fakeSdk(async () => undefined)
+  equal(createCrazyGamesPlatform(sdk, false).store, sdk.data)
+
+  const disabled = { code: 'dataModuleDisabled' }
+  const withoutModule = { ...sdk, data: { ...sdk.data, getItem: () => { throw disabled } } }
+  equal(createCrazyGamesPlatform(withoutModule, false).store, undefined)
+
+  const broken = { ...sdk, data: { ...sdk.data, getItem: () => { throw new Error('other') } } }
+  throws(() => createCrazyGamesPlatform(broken, false), /other/)
 })

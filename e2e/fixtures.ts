@@ -2,7 +2,7 @@ import { test as base } from '@playwright/test'
 
 export { expect } from '@playwright/test'
 
-export const test = process.env.PARCEL_TEST_SINGLE_PROCESS
+const singleProcess = process.env.PARCEL_TEST_SINGLE_PROCESS
   ? base.extend({
     context: async ({
       playwright, baseURL, viewport, locale, colorScheme, reducedMotion, hasTouch,
@@ -21,3 +21,12 @@ export const test = process.env.PARCEL_TEST_SINGLE_PROCESS
     },
   })
   : base
+
+// The day's reward window opens over the title on every first visit of a day; only the tests about it turn it on.
+export const test = singleProcess.extend<{ dailyReward: boolean }>({
+  dailyReward: [false, { option: true }],
+  context: async ({ context, dailyReward }, use) => {
+    if (!dailyReward) await context.addInitScript(() => Object.assign(window, { __parcelNoDailyReward: true }))
+    await use(context)
+  },
+})

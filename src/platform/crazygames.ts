@@ -1,4 +1,4 @@
-import type { AdOutcome, Platform } from './contract.ts'
+import type { AdOutcome, Platform, SaveStore } from './contract.ts'
 
 interface CrazyGamesAdCallbacks {
   adStarted(): void
@@ -12,6 +12,8 @@ export interface CrazyGamesSdk {
   readonly ad: {
     requestAd(kind: 'midgame' | 'rewarded', callbacks: CrazyGamesAdCallbacks): Promise<void>
   }
+  // Keeps a player's saves in their CrazyGames account, or in localStorage for guests; it is ready after init().
+  readonly data: SaveStore
   readonly game: {
     loadingStart(): void
     loadingStop(): void
@@ -41,8 +43,20 @@ function adFailure(cause: unknown): AdOutcome {
   }
 }
 
+// The module throws dataModuleDisabled until a submission selects Progress Save; the game then keeps localStorage.
+function dataModule(sdk: CrazyGamesSdk) {
+  try {
+    sdk.data.getItem('parcel-pull.profile')
+    return sdk.data
+  } catch (cause) {
+    if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'dataModuleDisabled') return undefined
+    throw cause
+  }
+}
+
 export function createCrazyGamesPlatform(sdk: CrazyGamesSdk, basicLaunch: boolean): Platform {
   return {
+    store: dataModule(sdk),
     supportsAd: () => !basicLaunch,
     requestAd: async (kind) => {
       if (basicLaunch) return 'unavailable'

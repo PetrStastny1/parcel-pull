@@ -1,4 +1,5 @@
 import { GameAudio } from './game/audio.ts'
+import { dailyOffer, dailyRewards, localDate } from './game/daily.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
 import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
@@ -6,7 +7,8 @@ import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts
 import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
 import type { SavedRun } from './game/run.ts'
 import {
-  applyProgressChange, canWriteProgress, chestCoins, chestInterval, progressKey, readProgress, unlockedLevel, writePreference, writeProgress,
+  applyProgressChange, canWriteProgress, chestCoins, chestInterval, hintPrice, progressKey, readProgress, unlockedLevel, useSaveStore,
+  writePreference, writeProgress,
 } from './game/storage.ts'
 import type { ProgressChange } from './game/storage.ts'
 import { browserLanguage, translate } from './i18n/index.ts'
@@ -22,7 +24,7 @@ import './styles/tokens.css'
 import './styles/game.css'
 
 type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
-  'levelLoading' | 'loadFailed' | 'leave' | 'newGame'
+  'levelLoading' | 'loadFailed' | 'leave' | 'newGame' | 'daily'
 type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
@@ -41,7 +43,7 @@ const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(any-p
 const app = document.querySelector<HTMLElement>('#app')
 if (!app) throw new Error('Missing game mount')
 
-const loaded = readProgress(levels, legacyLevelIds)
+let loaded = readProgress(levels, legacyLevelIds)
 const progress = loaded.progress
 let storageAvailable = loaded.available && canWriteProgress()
 let language = progress.language ?? browserLanguage(navigator.languages, navigator.language)
@@ -79,6 +81,7 @@ let celebrate = false
 const usedHints = new Set<number>()
 const requestedVideos = new Set<number>()
 let videoUnavailable = false
+let dailyAdFailed = false
 let bonusAnnouncementPending = false
 let claimingHint = false
 let hintMagnet: Magnet | undefined
@@ -149,6 +152,8 @@ async function save(change: ProgressChange) {
   progress.hints = updated.progress.hints
   progress.streak = updated.progress.streak
   progress.coins = updated.progress.coins
+  progress.chestsOpened = updated.progress.chestsOpened
+  progress.daily = updated.progress.daily
   updateHintButton()
   return updated
 }
@@ -262,9 +267,13 @@ function canWatchVideo() {
     platform.supportsAd('rewarded')
 }
 
+function canBuyHint() {
+  return level.id >= 4 && !usedHints.has(level.id) && progress.coins >= hintPrice
+}
+
 function updateHintButton() {
   hintButton.hidden = level.id < 4 || screen === 'loading'
-  hintButton.disabled = hintButton.hidden || (!canUseFreeHint() && !canWatchVideo())
+  hintButton.disabled = hintButton.hidden || (!canUseFreeHint() && !canWatchVideo() && !canBuyHint())
 }
 
 function clearHint() {
@@ -309,7 +318,7 @@ function findHint() {
 
 function openHint() {
   if (screen !== 'game' || updatingRun || animationTimer !== undefined || document.hidden ||
-      (!canUseFreeHint() && !canWatchVideo())) return
+      (!canUseFreeHint() && !canWatchVideo() && !canBuyHint())) return
   dialogReturnFocus = hintButton
   stopGameplay()
   cancelTutorial()
@@ -318,7 +327,7 @@ function openHint() {
   renderDialog()
 }
 
-function rewardHint(magnet: Magnet, source: 'free' | 'rewarded') {
+function rewardHint(magnet: Magnet, source: 'free' | 'rewarded' | 'coins') {
   usedHints.add(level.id)
   hintMagnet = magnet
   hintRemaining = 3000
@@ -342,6 +351,89 @@ async function useFreeHint() {
   claimingHint = false
   if (spent) rewardHint(magnet, 'free')
   else renderDialog()
+}
+
+async function buyHint() {
+  if (screen !== 'hint' || claimingHint || document.hidden || !canBuyHint()) return
+  const magnet = findHint()
+  if (!magnet) return
+  claimingHint = true
+  const { bought } = await save({ buyHint: true })
+  claimingHint = false
+  if (bought) rewardHint(magnet, 'coins')
+  else renderDialog()
+}
+
+function today() {
+  return localDate(new Date())
+}
+
+// Shows the day's reward when the title is reached; without saving it could be claimed again on every visit.
+function offerDaily() {
+  // Development builds let browser tests that do not cover the reward reach the title without it.
+  if (import.meta.env.DEV && window.__parcelNoDailyReward) return false
+  if (!storageAvailable || !dailyOffer(progress.daily, today()).claimable) return false
+  dailyAdFailed = false
+  screen = 'daily'
+  updateAudio()
+  renderDialog()
+  return true
+}
+
+async function claimDaily(doubled: boolean) {
+  if (screen !== 'daily' || updatingRun) return
+  const source = dialog.querySelector('.daily-day[aria-current]')?.getBoundingClientRect()
+  updatingRun = true
+  const { dailyCoins } = await save({ claimDaily: { date: today(), doubled } })
+  updatingRun = false
+  screen = 'menu'
+  updateAudio()
+  renderDialog()
+  if (dailyCoins === 0) return
+  audio.play('chest', 0.7)
+  flyCoins(source)
+}
+
+async function doubleDaily() {
+  if (screen !== 'daily' || updatingRun || document.hidden || !platform.supportsAd('rewarded')) return
+  const outcome = await playAd('rewarded')
+  screen = 'daily'
+  if (outcome === 'completed') {
+    await claimDaily(true)
+    return
+  }
+  dailyAdFailed = true
+  updateAudio()
+  renderDialog()
+}
+
+function flyCoins(source: DOMRect | undefined) {
+  const counter = title.element.querySelector<HTMLElement>('.title-coins dd')
+  if (!counter) return
+  const pulse = () => counter.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' })
+  if (reducedMotion.matches) return
+  const target = counter.getBoundingClientRect()
+  const from = source ?? new DOMRect(innerWidth / 2, innerHeight / 2, 0, 0)
+  const dx = target.left + target.width / 2 - (from.left + from.width / 2)
+  const dy = target.top + target.height / 2 - (from.top + from.height / 2)
+  for (let index = 0; index < 8; index++) {
+    const coin = document.createElement('span')
+    coin.className = 'coin-flight'
+    coin.setAttribute('aria-hidden', 'true')
+    coin.style.left = `${from.left + from.width / 2}px`
+    coin.style.top = `${from.top + from.height / 2}px`
+    document.body.append(coin)
+    const spread = (index - 3.5) * 10
+    const flight = coin.animate([
+      { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${spread}px), calc(-50% - 36px)) scale(1)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.7)`, opacity: 1 },
+    ], { duration: 760, delay: index * 55, easing: 'cubic-bezier(.5, 0, .75, 1)', fill: 'backwards' })
+    flight.finished.then(() => {
+      coin.remove()
+      pulse()
+    }, () => coin.remove())
+  }
 }
 
 async function watchVideo() {
@@ -519,7 +611,7 @@ function renderDialog(focus = true) {
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
     pause: 'pause', settings: 'settings', levels: 'levels', blocked: 'routeBlocked', outOfMoves: 'outOfMoves',
     won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
-    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle',
+    levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
   }
   dialog.dataset.screen = screen
   const dismissible = dialogDismissals[screen] !== undefined
@@ -550,6 +642,13 @@ function renderDialog(focus = true) {
       details.append(stock)
       add('useHint', useFreeHint, true)
     }
+    const wallet = document.createElement('p')
+    wallet.className = 'hint-wallet'
+    wallet.textContent = copy('coinBalance', { count: progress.coins })
+    details.append(wallet)
+    const purchase = add('buyHint', () => void buyHint(), !canUseFreeHint() && canBuyHint())
+    purchase.textContent = copy('buyHint', { count: hintPrice })
+    purchase.disabled = !canBuyHint()
     if (canWatchVideo()) {
       const video = add('watchAd', watchVideo)
       const icon = document.createElement('span')
@@ -558,6 +657,55 @@ function renderDialog(focus = true) {
       video.prepend(icon)
     }
     add('resume', resume)
+  }
+
+  if (screen === 'daily') {
+    const offer = dailyOffer(progress.daily, today())
+    const row = document.createElement('ol')
+    row.className = 'daily-row'
+    dailyRewards.forEach((coins, index) => {
+      const day = index + 1
+      const tile = document.createElement('li')
+      tile.className = 'daily-day'
+      const chest = day === dailyRewards.length
+      const state = day < offer.day ? 'claimed' : day === offer.day ? 'today' : 'upcoming'
+      tile.dataset.state = state
+      if (state === 'today') tile.setAttribute('aria-current', 'date')
+      tile.setAttribute('aria-label', copy(state === 'claimed' ? 'dailyDayClaimed' : chest ? 'dailyChestDay' : 'dailyDay', { count: day, coins }))
+      const label = document.createElement('span')
+      label.className = 'daily-label'
+      label.textContent = copy('dailyDayShort', { count: day })
+      const symbol = document.createElement('span')
+      symbol.className = chest ? 'daily-chest' : 'daily-coin'
+      const amount = document.createElement('span')
+      amount.className = 'daily-amount'
+      amount.textContent = String(coins)
+      for (const part of [label, symbol, amount]) part.setAttribute('aria-hidden', 'true')
+      tile.append(label, symbol, amount)
+      if (state === 'claimed') {
+        const check = document.createElement('span')
+        check.className = 'daily-check'
+        check.setAttribute('aria-hidden', 'true')
+        check.textContent = '✓'
+        tile.append(check)
+      }
+      row.append(tile)
+    })
+    details.append(row)
+    if (dailyAdFailed) {
+      const notice = document.createElement('p')
+      notice.setAttribute('role', 'alert')
+      notice.textContent = copy('videoUnavailable')
+      details.append(notice)
+    }
+    add('claimDaily', () => void claimDaily(false), true)
+    if (platform.supportsAd('rewarded') && !dailyAdFailed) {
+      const video = add('doubleDaily', () => void doubleDaily())
+      const icon = document.createElement('span')
+      icon.setAttribute('aria-hidden', 'true')
+      icon.className = 'video-icon'
+      video.prepend(icon)
+    }
   }
 
   if (screen === 'pause') {
@@ -745,7 +893,7 @@ function openMenu() {
   exitLevel()
   onTitle = true
   screen = 'menu'
-  renderDialog()
+  if (!offerDaily()) renderDialog()
 }
 
 function openLevels(from: LevelPickerSource, opener: MessageKey = 'levels') {
@@ -1199,6 +1347,8 @@ window.addEventListener('storage', (event) => {
   progress.results = latest.progress.results
   progress.streak = latest.progress.streak
   progress.coins = latest.progress.coins
+  progress.chestsOpened = latest.progress.chestsOpened
+  progress.daily = latest.progress.daily
   updateHintButton()
   if (screen === 'hint' && !claimingHint) renderDialog()
 })
@@ -1209,6 +1359,19 @@ new ResizeObserver(layoutScene).observe(controls)
 updateCopy()
 renderDialog()
 platform = await createPlatform()
+if (platform.store) {
+  useSaveStore(platform.store)
+  loaded = readProgress(levels, legacyLevelIds)
+  Object.assign(progress, loaded.progress)
+  progress.run = loaded.progress.run
+  storageAvailable = loaded.available && canWriteProgress()
+  language = progress.language ?? language
+  run = progress.run ?? freshRun(levels[0])
+  level = levels[run.level - 1]
+  board = createBoard(level, activate)
+  stage.replaceChildren(board.element)
+  updateCopy()
+}
 platform.loadingStart()
 platform.watchMuted?.((muted) => {
   platformMuted = muted
@@ -1219,4 +1382,4 @@ reportCompletion()
 screen = 'menu'
 updateAudio()
 refreshBoard()
-renderDialog()
+if (!offerDaily()) renderDialog()
