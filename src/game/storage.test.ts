@@ -4,7 +4,7 @@ import { legacyLevelIds, levels } from '../levels/index.ts'
 import { parseBoard } from '../levels/boards.ts'
 import { moveLimit } from './logic/game.ts'
 import { freshRun, moveRun, undoRun } from './run.ts'
-import { applyProgressChange, chestCoins, readProgress, writeProgress } from './storage.ts'
+import { applyProgressChange, chestCoins, readProgress, writePreference, writeProgress } from './storage.ts'
 
 const saved = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -153,7 +153,19 @@ test('starts empty without either key and keeps preferences in their shared keys
   saved.set(`${legacyKey}.language`, 'cs')
   const loaded = readProgress(levels, legacyLevelIds)
   assert.equal(loaded.converted, false)
-  assert.deepEqual(loaded.progress, { version: 4, sound: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0 })
+  assert.deepEqual(loaded.progress, {
+    version: 4, sound: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0,
+  })
+})
+
+test('reads the vibration choice from its shared key and keeps it out of the older keys', async () => {
+  saved.clear()
+  saved.set(`${legacyKey}.vibration`, 'false')
+  assert.equal(readProgress(levels, legacyLevelIds).progress.vibration, false)
+  assert.equal(writePreference('vibration', true), true)
+  assert.equal(saved.get(`${legacyKey}.vibration`), 'true')
+  assert.equal(readProgress(levels, legacyLevelIds).progress.vibration, true)
+  assert.equal(saved.has('parcel-pull.campaign'), false)
 })
 
 test('never writes the older keys', async () => {
@@ -195,7 +207,7 @@ test('keeps a saved streak and coins and repairs malformed values in a version 4
   saved.clear()
   saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350 }))
   assert.deepEqual(readProgress(levels, legacyLevelIds).progress, {
-    version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
+    version: 4, sound: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
   })
   saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: -1, coins: 'many' }))
   const repaired = readProgress(levels, legacyLevelIds).progress

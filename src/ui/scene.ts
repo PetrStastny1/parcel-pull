@@ -39,7 +39,18 @@ export function panelRect(width: number, height: number): Rect {
   }
 }
 
-export type GameLayout = { kind: SceneKind; cell: number; board: Rect; header: Rect; controls: Rect }
+export type Size = { width: number; height: number }
+export type GameLayout = {
+  kind: SceneKind
+  cell: number
+  board: Rect
+  header: Rect
+  controls: Rect
+  toolbar: Rect & { vertical: boolean }
+}
+
+const overlaps = (first: Rect, second: Rect) => first.x < second.x + second.width && second.x < first.x + first.width &&
+  first.y < second.y + second.height && second.y < first.y + first.height
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
 
@@ -70,6 +81,7 @@ export function gameLayout(
   rows: number,
   headerHeight: number,
   controlsHeight: number,
+  toolbar: Size,
 ): GameLayout {
   const scene = sceneRect(width, height)
   const panel = panelRect(width, height)
@@ -87,17 +99,24 @@ export function gameLayout(
     const controls = { x: left, y: top + headerHeight + gap, width: columnWidth, height: controlsHeight }
     const freeX = left + columnWidth + gap
     const free = { x: freeX, y: edge, width: width - edge - freeX, height: height - 2 * edge }
-    return { kind: scene.kind, header, controls, ...placeBoard(panel, free, columns, rows) }
+    const placed = placeBoard(panel, free, columns, rows)
+    // The bar runs along the top right corner; where a short window brings the board up to it, it stands on end instead.
+    const across = { x: width - edge - toolbar.width, y: edge, width: toolbar.width, height: toolbar.height, vertical: false }
+    const upright = { x: width - edge - toolbar.height, y: edge, width: toolbar.height, height: toolbar.width, vertical: true }
+    return { kind: scene.kind, header, controls, ...placed, toolbar: overlaps(across, placed.board) ? upright : across }
   }
 
   const barWidth = Math.min(width - 2 * edge, maximumPortraitWidth)
   const barX = (width - barWidth) / 2
-  const header = { x: barX, y: edge, width: barWidth, height: headerHeight }
+  // The bar shares the top row with the level label, on its right.
+  const rowHeight = Math.max(headerHeight, toolbar.height)
+  const header = { x: barX, y: edge + (rowHeight - headerHeight) / 2, width: barWidth - toolbar.width - gap, height: headerHeight }
+  const bar = { x: barX + barWidth - toolbar.width, y: edge + (rowHeight - toolbar.height) / 2, ...toolbar, vertical: false }
   // The controls sit in the band below the panel, as low as the screen allows on short phones.
   const bandTop = panel.y + panel.height
   const controlsY = clamp(bandTop + (height - bandTop - controlsHeight) / 2, edge, height - controlsHeight - edge)
   const controls = { x: barX, y: controlsY, width: barWidth, height: controlsHeight }
-  const freeY = edge + headerHeight + gap
+  const freeY = edge + rowHeight + gap
   const free = { x: edge, y: freeY, width: width - 2 * edge, height: controlsY - gap - freeY }
-  return { kind: scene.kind, header, controls, ...placeBoard(panel, free, columns, rows) }
+  return { kind: scene.kind, header, controls, toolbar: bar, ...placeBoard(panel, free, columns, rows) }
 }

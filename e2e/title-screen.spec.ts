@@ -123,7 +123,7 @@ test.describe('title navigation', () => {
 
     await button(page, cs.levels).click()
     await expect(page.getByRole('dialog', { name: cs.levels })).toBeVisible()
-    await button(page, cs.back).click()
+    await button(page, cs.close).click()
     await expect(button(page, cs.levels)).toBeFocused()
 
     await button(page, cs.levels).click()
