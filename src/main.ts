@@ -18,7 +18,7 @@ import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
 import { icon, iconButton, labeledIconButton } from './ui/icons.ts'
-import { gameLayout, sceneRect } from './ui/scene.ts'
+import { gameLayout, panelRect, sceneRect } from './ui/scene.ts'
 import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
@@ -172,6 +172,11 @@ function layoutScene() {
   document.documentElement.dataset.scene = scene.kind
   document.documentElement.style.setProperty('--scene-x', `${scene.x}px`)
   document.documentElement.style.setProperty('--scene-width', `${scene.width}px`)
+  document.documentElement.style.setProperty('--scene-y', `${scene.y}px`)
+  document.documentElement.style.setProperty('--scene-height', `${scene.height}px`)
+  // The title card sits on the middle of the artwork's panel, which on portrait artwork is above the window's middle.
+  const panel = panelRect(width, height)
+  document.documentElement.style.setProperty('--title-shift', `${2 * (panel.y + panel.height / 2) - height}px`)
   if (game.hidden) return
   // The column width changes how the controls wrap, so the second pass measures them at their final width.
   for (let pass = 0; pass < 2; pass++) {

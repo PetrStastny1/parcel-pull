@@ -2,11 +2,23 @@ export type SceneKind = 'landscape' | 'portrait'
 export type Rect = { x: number; y: number; width: number; height: number }
 type Span = { start: number; end: number }
 
-// Fractions of the backdrop artwork, measured from the inside of the cyan frame of its empty panel.
-const artwork: Record<SceneKind, { aspect: number; panelX: Span; panelY: Span }> = {
-  landscape: { aspect: 1536 / 1024, panelX: { start: 0.249, end: 0.751 }, panelY: { start: 0.194, end: 0.806 } },
-  portrait: { aspect: 1024 / 1536, panelX: { start: 0.124, end: 0.875 }, panelY: { start: 0.236, end: 0.693 } },
+// Fractions of the backdrop artwork: the panel is measured from the inside of the cyan frame of its empty panel,
+// the frame around its outer neon edge, which must stay whole on screen.
+const artwork: Record<SceneKind, { aspect: number; panelX: Span; panelY: Span; frameX: Span; frameY: Span }> = {
+  landscape: {
+    aspect: 1536 / 1024,
+    panelX: { start: 0.249, end: 0.751 }, panelY: { start: 0.194, end: 0.806 },
+    frameX: { start: 0.25, end: 0.75 }, frameY: { start: 0.14, end: 0.86 },
+  },
+  portrait: {
+    aspect: 1024 / 1536,
+    panelX: { start: 0.124, end: 0.875 }, panelY: { start: 0.236, end: 0.693 },
+    frameX: { start: 0.12, end: 0.88 }, frameY: { start: 0.22, end: 0.70 },
+  },
 }
+// Up to 16:9 the landscape artwork covers the window and loses only some of its top and bottom; wider windows
+// show it at the 16:9 size between blurred sides. 1.78 also takes in 1366 × 768, a hair wider than 16:9.
+const widestCover = 1.78
 // The quiet steel wall left of the landscape panel holds the controls.
 const landscapeControls: Span = { start: 0.03, end: 0.232 }
 const minimumCell = 44
@@ -21,11 +33,18 @@ export function sceneKind(width: number, height: number): SceneKind {
   return width / height >= 1.2 ? 'landscape' : 'portrait'
 }
 
-// The artwork always spans the full height, so it is never cut at the top or bottom; sides crop or get blurred fill.
+// The artwork covers the window, centered, but never grows so far that its frame is cut; where it then falls short,
+// the blurred copy behind it fills the rest.
 export function sceneRect(width: number, height: number) {
   const kind = sceneKind(width, height)
-  const sceneWidth = height * artwork[kind].aspect
-  return { kind, x: (width - sceneWidth) / 2, y: 0, width: sceneWidth, height }
+  const { aspect, frameX, frameY } = artwork[kind]
+  const reach = (half: number, { start, end }: Span) => half / Math.max(0.5 - start, end - 0.5)
+  const limits = [reach(width / 2, frameX), reach(height / 2, frameY) * aspect]
+  // Portrait artwork crops only at the sides: the band below its panel holds the controls.
+  limits.push(kind === 'landscape' ? height * widestCover : height * aspect)
+  const sceneWidth = Math.min(Math.max(width, height * aspect), ...limits)
+  const sceneHeight = sceneWidth / aspect
+  return { kind, x: (width - sceneWidth) / 2, y: (height - sceneHeight) / 2, width: sceneWidth, height: sceneHeight }
 }
 
 export function panelRect(width: number, height: number): Rect {
@@ -33,7 +52,7 @@ export function panelRect(width: number, height: number): Rect {
   const { panelX, panelY } = artwork[scene.kind]
   return {
     x: scene.x + scene.width * panelX.start,
-    y: scene.height * panelY.start,
+    y: scene.y + scene.height * panelY.start,
     width: scene.width * (panelX.end - panelX.start),
     height: scene.height * (panelY.end - panelY.start),
   }
@@ -66,7 +85,9 @@ function placeBoard(panel: Rect, free: Rect, columns: number, rows: number) {
   return {
     cell,
     board: {
-      x: Math.round(clamp(inside.x + (inside.width - width) / 2, free.x, free.x + free.width - width)),
+      // On the panel's middle when the free part of the panel allows it, otherwise moved just enough into that part.
+      x: Math.round(clamp(clamp(panel.x + (panel.width - width) / 2, inside.x, inside.x + inside.width - width),
+        free.x, free.x + free.width - width)),
       y: Math.round(clamp(panel.y + (panel.height - height) / 2, free.y, free.y + free.height - height)),
       width,
       height,

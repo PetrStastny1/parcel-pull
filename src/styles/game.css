@@ -25,7 +25,7 @@ button:focus-visible, select:focus-visible {
 }
 #app { min-height: 100svh; display: grid; place-items: center; }
 
-/* The sorting hall: the artwork spans the full height; wider windows show a blurred continuation at the sides. */
+/* The sorting hall covers the window as far as its frame stays whole; beyond that a blurred continuation fills the rest. */
 .backdrop, .scenery { position: fixed; pointer-events: none; }
 .backdrop {
   inset: -48px;
@@ -34,10 +34,10 @@ button:focus-visible, select:focus-visible {
   z-index: -2;
 }
 .scenery {
-  top: 0;
+  top: var(--scene-y, 0);
   left: var(--scene-x, 0);
   width: var(--scene-width, 100%);
-  height: 100%;
+  height: var(--scene-height, 100%);
   background: center / 100% 100% no-repeat;
   z-index: -1;
 }
@@ -713,6 +713,9 @@ button:focus-visible, select:focus-visible {
   display: grid;
   place-items: center;
   padding: var(--space-3);
+  /* Moves the card's middle onto the panel's middle; the shift is the panel's offset from the window's middle, doubled. */
+  padding-top: calc(var(--space-3) + max(0px, var(--title-shift, 0px)));
+  padding-bottom: calc(var(--space-3) + max(0px, -1 * var(--title-shift, 0px)));
 }
 .title-card {
   width: min(100%, 420px);
