@@ -194,7 +194,7 @@ test('shows wall and crate patterns that differ on a board with both', async ({ 
   expect(await image('.crate')).toMatch(/crate\.webp/)
 })
 
-test('turns the toggle magnet arrow with its polarity after a move, Undo and Restart', async ({ page }) => {
+test('turns the toggle magnet chevron with its polarity after a move, Undo and Restart', async ({ page }) => {
   await openLevel(page, toggleLevel)
   const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
   const button = magnet(page, toggle.id)
@@ -568,31 +568,86 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
   expect(focused.background).not.toBe(accent)
 })
 
-test('shows a pull arrow on every magnet and dock, next to the dock symbol', async ({ page }) => {
+test('draws a neon chevron between every magnet and the board, apart from the dock symbol', async ({ page }) => {
   await openLevel(page, levels[9])
+  const board = await page.locator('.board-bed').boundingBox()
+  expect(board).toBeTruthy()
   for (const { id, side, parcel } of levels[9].magnets) {
-    const arrow = magnet(page, id).locator('.magnet-arrow')
+    const button = magnet(page, id)
+    const arrow = button.locator('.magnet-arrow')
     await expect(arrow).toHaveText(pullArrows[side])
     await expect(arrow).toHaveAttribute('data-direction', side)
-    const size = await arrow.boundingBox()
-    expect(size?.width).toBeGreaterThanOrEqual(16)
-    if (parcel) await expect(magnet(page, id).locator('.parcel-symbol')).toBeVisible()
+    const chevron = await arrow.boundingBox()
+    const cell = await button.boundingBox()
+    expect(chevron && cell && board).toBeTruthy()
+    if (!chevron || !cell || !board) continue
+    expect(Math.min(chevron.width, chevron.height)).toBeGreaterThanOrEqual(14)
+    expect(Math.max(chevron.width, chevron.height)).toBeGreaterThanOrEqual(27)
+    // The chevron fills the band on the grid side of the magnet's cell, so it sits between the magnet and the board.
+    const toward = { N: chevron.y + chevron.height - (cell.y + cell.height), S: cell.y - chevron.y, E: cell.x - chevron.x, W: chevron.x + chevron.width - (cell.x + cell.width) }[side]
+    expect(Math.abs(toward)).toBeLessThanOrEqual(cell.width * 0.05)
+    const paint = await arrow.evaluate((element) => ({
+      color: getComputedStyle(element).color,
+      lines: getComputedStyle(element, '::before').backgroundColor,
+    }))
+    expect(paint.lines).toBe(paint.color)
+    if (!parcel) continue
+    const symbol = button.locator('.parcel-symbol')
+    const shape = await symbol.boundingBox()
+    expect(shape).toBeTruthy()
+    if (!shape) continue
+    const apart = shape.x >= chevron.x + chevron.width || chevron.x >= shape.x + shape.width ||
+      shape.y >= chevron.y + chevron.height || chevron.y >= shape.y + shape.height
+    expect(apart).toBe(true)
+    // The dock's chevron glows in the dock's neon, while only the symbol has a white core.
+    const tube = await symbol.evaluate((element) => ({
+      neon: getComputedStyle(element, '::before').backgroundColor,
+      core: getComputedStyle(element, '::after').backgroundColor,
+    }))
+    expect(tube.neon).toBe(paint.color)
+    expect(tube.core).toBe('rgb(255, 255, 255)')
+  }
+})
+
+test('draws parcel symbols as neon tubes on a dark plate', async ({ page }) => {
+  await openLevel(page, levels[9])
+  for (const parcel of ['A', 'B', 'C'] as const) {
+    const box = page.locator(`.parcel[data-parcel="${parcel}"]`)
+    const look = await box.evaluate((element) => {
+      const symbol = element.querySelector('.parcel-symbol')!
+      return {
+        plate: getComputedStyle(element, '::before').backgroundImage,
+        neon: getComputedStyle(symbol, '::before').backgroundColor,
+        core: getComputedStyle(symbol, '::after').backgroundColor,
+        dock: getComputedStyle(document.querySelector(`.dock[data-parcel="${element.dataset.parcel}"] .parcel-symbol`) ?? symbol, '::before').backgroundColor,
+      }
+    })
+    expect(look.plate).toContain('linear-gradient')
+    expect(look.core).toBe('rgb(255, 255, 255)')
+    expect(look.neon).not.toBe(look.core)
+    expect(look.neon).toBe(look.dock)
   }
 })
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  test.describe(`toggle arrow with ${reducedMotion} motion`, () => {
+  test.describe(`toggle chevron with ${reducedMotion} motion`, () => {
     test.use({ reducedMotion })
 
-    test('turns the arrow into the board when the toggle magnet switches to pushing', async ({ page }) => {
+    test('turns the chevron into the board and changes its color when the toggle magnet pushes', async ({ page }) => {
       await openLevel(page, toggleLevel)
       const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
       const arrow = magnet(page, toggle.id).locator('.magnet-arrow')
       await expect(arrow).toHaveAttribute('data-direction', toggle.side)
+      const look = () => arrow.evaluate((element) => ({
+        color: getComputedStyle(element).color,
+        running: getComputedStyle(element, '::before').animationName,
+      }))
+      const pulling = await look()
+      expect(pulling.running).toBe(reducedMotion === 'reduce' ? 'none' : 'chevron-run')
       await arrow.evaluate((element) => {
         const animate = element.animate.bind(element)
         element.animate = (keyframes, options) => {
-          (window as unknown as { __turns: number }).__turns = ((window as unknown as { __turns?: number }).__turns ?? 0) + 1
+          (window as unknown as { __flashes: number }).__flashes = ((window as unknown as { __flashes?: number }).__flashes ?? 0) + 1
           return animate(keyframes, options)
         }
       })
@@ -600,8 +655,9 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       await moves(page, 1)
       await expect(arrow).toHaveText(pushArrows[toggle.side])
       await expect(arrow).not.toHaveAttribute('data-direction', toggle.side)
-      const turns = await page.evaluate(() => (window as unknown as { __turns?: number }).__turns ?? 0)
-      expect(turns).toBe(reducedMotion === 'reduce' ? 0 : 1)
+      expect((await look()).color).not.toBe(pulling.color)
+      const flashes = await page.evaluate(() => (window as unknown as { __flashes?: number }).__flashes ?? 0)
+      expect(flashes).toBe(reducedMotion === 'reduce' ? 0 : 1)
     })
   })
 }
