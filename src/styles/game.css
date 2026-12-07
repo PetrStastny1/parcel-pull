@@ -347,6 +347,10 @@ button:focus-visible, select:focus-visible {
 }
 @media (max-height: 420px) {
   .controls { padding: var(--space-2); }
+  /* Three actions stacked would run below a short window, so they pair up with the icon above the label. */
+  :root[data-scene='landscape'] .game-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-scene='landscape'] .icon-action { flex-direction: column; justify-content: center; gap: 2px; padding: var(--space-1) 2px; text-align: center; }
+  :root[data-scene='landscape'] .icon-action .icon { width: 20px; height: 20px; }
   .game-actions .action { font-size: var(--text-footnote); }
   .moves { font-size: var(--text-callout); }
 }
@@ -464,6 +468,7 @@ button:focus-visible, select:focus-visible {
 
 .dialog-details p { margin: 0; color: var(--label-secondary); }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+:root[data-scene='portrait'] .game-dialog[data-screen='pause'] .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .game-dialog:is([data-screen='hint'], [data-screen='outOfMoves']) .dialog-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

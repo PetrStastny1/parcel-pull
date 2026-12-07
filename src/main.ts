@@ -23,7 +23,7 @@ import './styles/game.css'
 
 type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
   'levelLoading' | 'loadFailed' | 'leave'
-type LevelPickerSource = Extract<Screen, 'menu' | 'game' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
+type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
   pause: resume,
@@ -54,7 +54,8 @@ let distances: DistanceTable | undefined
 let failedEntry: { id: number; reset: boolean } | undefined
 let screen: Screen = 'loading'
 let onTitle = true
-let returnTo: LevelPickerSource = 'menu'
+// Settings can also open over the board; the level picker always opens over the title or another window.
+let returnTo: LevelPickerSource | 'game' = 'menu'
 let leaveFrom: Screen = 'game'
 let returnAction: MessageKey = 'levels'
 let dialogReturnFocus: HTMLElement | undefined
@@ -578,7 +579,7 @@ function renderDialog(focus = true) {
       })))
     }
     details.append(labeledControl(copy('language'), select))
-    add('close', back)
+    add('close', back, true)
   }
 
   if (screen === 'levels') {

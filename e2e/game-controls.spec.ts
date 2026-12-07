@@ -244,3 +244,16 @@ test('puts a cross on the hint window and keeps the rule to the first five level
   await expect(page.locator('.objective')).toBeHidden()
   await expect(page.locator('.game-actions').getByRole('button')).toHaveText([en.undo, en.restart, en.hint])
 })
+
+for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }, { width: 640, height: 360 }]) {
+  test(`keeps Undo, Restart and Hint inside a ${viewport.width}×${viewport.height} window on a level with hints`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await seed(page, { hints: 1, results: results(9) })
+    await page.goto('/')
+    await button(page, en.levels).click()
+    await page.locator('[data-level="10"]').click()
+    for (const name of [en.undo, en.restart, en.hint]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+    for (const name of [en.home, en.sound, en.settings, en.pause]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+  })
+}
+
