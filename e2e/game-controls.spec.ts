@@ -311,7 +311,7 @@ test('asks for a new game in Czech', async ({ page }) => {
   await expect(dialogButton(page, cs.startOver)).toBeVisible()
 })
 
-for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 568, height: 320 }]) {
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 320, height: 480 }]) {
   test(`mutes music and sounds from the title speaker and keeps the choice at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('/')
@@ -350,5 +350,18 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     await speaker.click()
     expect(await page.evaluate(() => [localStorage.getItem('parcel-pull.progress.sound'), localStorage.getItem('parcel-pull.progress.music')]))
       .toEqual(['true', 'true'])
+  })
+}
+
+for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }]) {
+  test(`fits Continue, New game, Levels and Settings without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await seed(page, { results: results(1) })
+    await page.goto('/')
+    for (const name of [en.continue, en.newGame, en.levels, en.settings]) {
+      await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+      expect((await button(page, name).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false)
   })
 }
