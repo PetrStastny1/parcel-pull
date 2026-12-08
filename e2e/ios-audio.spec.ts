@@ -58,7 +58,7 @@ for (const withoutOgg of [false, true]) {
       ? 'm4a'
       : await page.evaluate(() => new Audio().canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'm4a')
     await page.getByRole('button', { name: en.play, exact: true }).tap()
-    await expect.poll(() => page.evaluate(() => window.__audioProbe.decoded), { timeout: 15_000 }).toBe(10)
+    await expect.poll(() => page.evaluate(() => window.__audioProbe.decoded), { timeout: 15_000 }).toBe(8)
     await expect.poll(() => page.evaluate(() => window.__audioProbe.played)).toContain(`gameplay-loop.${extension}`)
     expect(requested.every((name) => name.endsWith(`.${extension}`))).toBe(true)
     expect(requested.filter((name) => name.startsWith('menu-loop'))).toEqual([])

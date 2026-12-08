@@ -670,6 +670,8 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       await expect(arrow).toHaveText(pushArrows[toggle.side])
       await expect(arrow).not.toHaveAttribute('data-direction', toggle.side)
       expect((await look()).color).not.toBe(pulling.color)
+      // Pushing turns the chevron neutral white, so it never reads as the amber dock.
+      expect((await look()).color).toBe('rgb(255, 255, 255)')
       const flashes = await page.evaluate(() => (window as unknown as { __flashes?: number }).__flashes ?? 0)
       expect(flashes).toBe(reducedMotion === 'reduce' ? 0 : 1)
     })

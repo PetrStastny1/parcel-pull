@@ -462,7 +462,7 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   expect(requested).toEqual([])
   await action(page, en.play).click()
   await expect.poll(music).toMatch(/^gameplay-loop\.(ogg|m4a)$/)
-  await expect.poll(() => requested.filter((name) => !name.includes('-loop')).length).toBe(10)
+  await expect.poll(() => requested.filter((name) => !name.includes('-loop')).length).toBe(8)
   expect(requested.filter((name) => name.startsWith('menu-loop'))).toEqual([])
   await action(page, en.home).click()
   await expect.poll(music).toMatch(/^menu-loop\.(ogg|m4a)$/)
@@ -796,3 +796,49 @@ for (const { locale, copy, outcome } of [
     })
   })
 }
+
+test('a move plays a short quiet tick that the next move cuts off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ticks: { start: number; stops: number[] }[] = []
+    const gains: GainNode[] = []
+    Object.assign(window, { ticks, gains })
+    const createGain = AudioContext.prototype.createGain
+    AudioContext.prototype.createGain = function () {
+      const gain = createGain.call(this)
+      gains.push(gain)
+      return gain
+    }
+    const createOscillator = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = createOscillator.call(this)
+      const tick = { start: 0, stops: [] as number[] }
+      ticks.push(tick)
+      const start = oscillator.start.bind(oscillator)
+      const stop = oscillator.stop.bind(oscillator)
+      oscillator.start = (when = 0) => {
+        tick.start = when
+        start(when)
+      }
+      oscillator.stop = (when = 0) => {
+        tick.stops.push(when)
+        stop(when)
+      }
+      return oscillator
+    }
+  })
+  await page.goto('/')
+  await action(page, en.play).click()
+  const ticks = () => page.evaluate(() => (window as unknown as { ticks: { start: number; stops: number[] }[] }).ticks)
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect.poll(async () => (await ticks()).length).toBe(1)
+  await page.waitForTimeout(300)
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect.poll(async () => (await ticks()).length).toBe(2)
+  const [first, second] = await ticks()
+  expect(first.stops[0] - first.start).toBeLessThanOrEqual(0.1)
+  // The second move stops the first tick no later than 10 ms after it starts.
+  expect(first.stops.length).toBe(2)
+  expect(first.stops.at(-1)!).toBeLessThanOrEqual(second.start + 0.011)
+  // Motion runs through a gain at half the effects level, about 6 dB quieter than the delivery and the win.
+  expect(await page.evaluate(() => (window as unknown as { gains: GainNode[] }).gains.some((gain) => gain.gain.value === 0.5))).toBe(true)
+})

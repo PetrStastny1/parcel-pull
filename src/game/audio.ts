@@ -1,31 +1,48 @@
 export type SoundEvent = 'move' | 'delivery' | 'blocked' | 'undo' | 'win' | 'star' | 'chest' | 'toggle' | 'click'
 export type Track = 'menu' | 'gameplay'
 
-const samples = ['magnet', 'slide', 'bump', 'deliver', 'invalid', 'win', 'star', 'chest', 'toggle', 'click'] as const
+const samples = ['slide', 'deliver', 'invalid', 'win', 'star', 'chest', 'toggle', 'click'] as const
 type Sample = typeof samples[number]
 const tracks: Record<Track, string> = { menu: 'menu-loop', gameplay: 'gameplay-loop' }
 
 const masterVolume = 0.8
 // The loops sit under the effects, which carry the feedback for each move.
 const musicVolume = 0.45
-// The magnet clicks at once; the bump and the dock tone land when the sliding parcel arrives.
+// Motion sounds sit about 6 dB under the delivery and the win, so a run of moves never drowns the reward.
+const motionVolume = 0.5
+// The dock tone lands when the sliding parcel arrives.
 const arrival = 0.12
-const events: Record<SoundEvent, readonly { sample: Sample; offset: number }[]> = {
-  move: [{ sample: 'magnet', offset: 0 }, { sample: 'slide', offset: 0 }, { sample: 'bump', offset: arrival }],
-  delivery: [{ sample: 'magnet', offset: 0 }, { sample: 'slide', offset: 0 }, { sample: 'deliver', offset: arrival }],
-  blocked: [{ sample: 'invalid', offset: 0 }],
-  undo: [{ sample: 'slide', offset: 0 }],
-  win: [{ sample: 'win', offset: 0 }],
-  star: [{ sample: 'star', offset: 0 }],
-  chest: [{ sample: 'chest', offset: 0 }],
-  toggle: [{ sample: 'toggle', offset: 0 }],
-  click: [{ sample: 'click', offset: 0 }],
+
+// A cue plays a sample from where its sound starts, cut to its length with a fade-out, or the synthetic move tick.
+// Quiet cues run through the motion gain, 6 dB under the rest.
+type Cue = { sample: Sample; length?: number; fade?: number; offset?: number; quiet?: boolean } | { tick: true }
+// Every sound of these events stops when the next of them starts, so nothing rings across moves.
+const moveEvents: ReadonlySet<SoundEvent> = new Set(['move', 'delivery', 'blocked', 'undo'])
+const events: Record<SoundEvent, readonly Cue[]> = {
+  move: [{ tick: true }],
+  delivery: [{ tick: true }, { sample: 'deliver', length: 0.3, offset: arrival }],
+  blocked: [{ sample: 'invalid', length: 0.15, quiet: true }],
+  undo: [{ sample: 'slide', length: 0.175, fade: 0.06, quiet: true }],
+  win: [{ sample: 'win', length: 1.4, fade: 0.4 }],
+  star: [{ sample: 'star', length: 0.8, fade: 0.25 }],
+  chest: [{ sample: 'chest' }],
+  toggle: [{ sample: 'toggle', length: 0.2 }],
+  click: [{ sample: 'click', length: 0.1 }],
 }
+
+// The Suno files open with a little near-silence; a trimmed cue starts where the sound does.
+function onsetOf(buffer: AudioBuffer) {
+  const index = buffer.getChannelData(0).findIndex((value) => Math.abs(value) > 0.02)
+  return index < 0 ? 0 : index / buffer.sampleRate
+}
+
+type Voice = { source: AudioScheduledSourceNode; gain: GainNode }
 
 type Output = {
   context: AudioContext
   master: GainNode
   effects: GainNode
+  motion: GainNode
   music: GainNode
   // A loop's element exists only once it first plays: some engines fetch the file as soon as the element is made.
   players: Partial<Record<Track, HTMLAudioElement>>
@@ -33,7 +50,8 @@ type Output = {
 
 export class GameAudio {
   private output: Output | undefined
-  private readonly buffers = new Map<Sample, AudioBuffer>()
+  private readonly buffers = new Map<Sample, { buffer: AudioBuffer; onset: number }>()
+  private motionVoices: Voice[] = []
   private readonly requested = new Set<Sample>()
   private effectsOn = true
   private musicOn = true
@@ -84,18 +102,66 @@ export class GameAudio {
   play(event: SoundEvent, delay = 0): void {
     if (!this.output || !this.effectsOn || !this.audible) return
 
-    const { context, effects } = this.output
-    const now = context.currentTime + delay
-    for (const note of events[event]) {
-      // Until its file arrives, an effect is simply not heard.
-      const buffer = this.buffers.get(note.sample)
-      if (!buffer) continue
-      const source = context.createBufferSource()
-      source.buffer = buffer
-      source.connect(effects)
-      source.start(now + note.offset)
-      source.onended = () => source.disconnect()
+    const output = this.output
+    const now = output.context.currentTime + delay
+    const move = moveEvents.has(event)
+    if (move) {
+      this.cutMotion(now)
+      this.motionVoices = []
     }
+    for (const cue of events[event]) {
+      const voice = 'tick' in cue ? this.tick(output, now) : this.sample(output, cue, now + (cue.offset ?? 0))
+      // Until its file arrives, an effect is simply not heard.
+      if (!voice) continue
+      if (move) this.motionVoices.push(voice)
+      voice.source.onended = () => {
+        voice.source.disconnect()
+        voice.gain.disconnect()
+      }
+    }
+  }
+
+  private cutMotion(at: number) {
+    for (const { source, gain } of this.motionVoices) {
+      // Holding the current level before the short ramp keeps the cut from clicking.
+      gain.gain.cancelScheduledValues(at)
+      gain.gain.setValueAtTime(gain.gain.value, at)
+      gain.gain.setTargetAtTime(0, at, 0.002)
+      source.stop(at + 0.01)
+    }
+  }
+
+  // A soft sine tick, 1.2 to 0.6 kHz in 45 ms, for each move.
+  private tick({ context, motion }: Output, at: number): Voice {
+    const source = context.createOscillator()
+    source.frequency.setValueAtTime(1200, at)
+    source.frequency.exponentialRampToValueAtTime(600, at + 0.045)
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(0.45, at + 0.004)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.045)
+    source.connect(gain).connect(motion)
+    source.start(at)
+    source.stop(at + 0.065)
+    return { source, gain }
+  }
+
+  private sample({ context, effects, motion }: Output, cue: Exclude<Cue, { tick: true }>, at: number): Voice | undefined {
+    const loaded = this.buffers.get(cue.sample)
+    if (!loaded) return undefined
+    const source = context.createBufferSource()
+    source.buffer = loaded.buffer
+    const gain = context.createGain()
+    source.connect(gain).connect(cue.quiet ? motion : effects)
+    if (cue.length === undefined) {
+      source.start(at)
+      return { source, gain }
+    }
+    const fade = cue.fade ?? Math.min(0.04, cue.length / 3)
+    gain.gain.setValueAtTime(1, at + cue.length - fade)
+    gain.gain.linearRampToValueAtTime(0, at + cue.length)
+    source.start(at, loaded.onset, cue.length)
+    return { source, gain }
   }
 
   private resume() {
@@ -115,10 +181,13 @@ export class GameAudio {
     const master = context.createGain()
     const effects = context.createGain()
     const music = context.createGain()
+    const motion = context.createGain()
     master.connect(context.destination)
     effects.connect(master)
+    motion.gain.value = motionVolume
+    motion.connect(effects)
     music.connect(master)
-    return { context, master, effects, music, players: {} }
+    return { context, master, effects, motion, music, players: {} }
   }
 
   private player(output: Output, track: Track) {
@@ -148,7 +217,7 @@ export class GameAudio {
           return response.arrayBuffer()
         })
         .then((data) => context.decodeAudioData(data))
-        .then((buffer) => this.buffers.set(sample, buffer))
+        .then((buffer) => this.buffers.set(sample, { buffer, onset: onsetOf(buffer) }))
         .catch((error: unknown) => {
           // The next tap asks for the missing effect again.
           this.requested.delete(sample)
