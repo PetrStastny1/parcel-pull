@@ -10,9 +10,9 @@ export function createTitleScreen() {
   element.innerHTML = `<div class="title-card">
     <div class="title-hero">
       <div class="title-scene" aria-hidden="true">
-        <span class="scene-dock" data-parcel="A"><span class="parcel-symbol" data-parcel="A"></span><span class="magnet-arrow" data-direction="W">←</span></span>
+        <span class="scene-dock" data-parcel="A"><span class="magnet-arrow" data-direction="W">←</span></span>
         ${'<span class="scene-cell"></span>'.repeat(sceneCells)}
-        <span class="scene-parcel" data-parcel="A"><span class="parcel-symbol" data-parcel="A"></span></span>
+        <span class="scene-parcel" data-parcel="A"></span>
       </div>
       <h1 class="title-logo" id="title-logo"></h1>
     </div>

@@ -155,15 +155,10 @@ button:focus-visible, select:focus-visible {
 .dock[data-parcel='A']::before { background-image: url('../assets/pieces/dock-a.webp'); }
 .dock[data-parcel='B']::before { background-image: url('../assets/pieces/dock-b.webp'); }
 .dock[data-parcel='C']::before { background-image: url('../assets/pieces/dock-c.webp'); }
-.dock:hover::before { filter: brightness(1.2) drop-shadow(0 0 8px var(--parcel-color)); }
+/* Color alone pairs a dock with its parcel, so the whole dock glows in the parcel's neon. */
+.dock::before { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
+.dock:hover::before { filter: brightness(1.2) drop-shadow(0 0 8px var(--parcel-neon)); }
 .dock { --chevron: var(--parcel-neon); }
-.dock .parcel-symbol {
-  position: absolute;
-  left: var(--face-x);
-  top: var(--face-y);
-  translate: -50% -50%;
-  width: max(14px, calc(var(--cell) * .28));
-}
 .dock.fulfilled::before { filter: brightness(1.3) drop-shadow(0 0 10px var(--parcel-color)); }
 [data-parcel='A'] { --parcel-color: var(--parcel-a); --parcel-neon: var(--neon-a); }
 [data-parcel='B'] { --parcel-color: var(--parcel-b); --parcel-neon: var(--neon-b); }
@@ -185,47 +180,19 @@ button:focus-visible, select:focus-visible {
 .parcel[data-parcel='B'] { background-image: url('../assets/pieces/parcel-b.webp'); }
 .parcel[data-parcel='C'] { background-image: url('../assets/pieces/parcel-c.webp'); }
 .crate { background-image: url('../assets/pieces/crate.webp'); }
-/* A dark steel plate covers the artwork's pale label, so the neon symbol keeps its contrast. */
+.parcel, .scene-parcel { filter: drop-shadow(0 0 calc(var(--cell) * .08) var(--parcel-neon)); }
+/* A neon panel covers the artwork's pale label, so the parcel reads in its color from across the board. */
 .parcel::before, .scene-parcel::before {
   content: '';
   position: absolute;
   inset: 31% 22% 28%;
   border-radius: 4px;
-  background: linear-gradient(160deg, var(--plate-light), var(--plate-dark) 65%);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), inset 0 1px rgb(255 255 255 / 0.2), inset 0 -1px rgb(0 0 0 / 0.6);
-}
-.parcel .parcel-symbol, .scene-parcel .parcel-symbol { position: relative; width: calc(var(--cell) * .3); }
-
-/* A parcel symbol is a neon tube: a thick stroke in the parcel's color around a white core, with a glow. */
-.parcel-symbol {
-  position: relative;
-  display: block;
-  aspect-ratio: 1;
-  filter: drop-shadow(0 0 2px var(--parcel-neon)) drop-shadow(0 0 5px var(--parcel-neon));
-}
-.parcel-symbol::before, .parcel-symbol::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--parcel-neon);
-  mask: var(--tube) center / contain no-repeat;
-}
-.parcel-symbol::after { background: #fff; mask-image: var(--core); }
-.parcel-symbol[data-parcel='A'] {
-  --tube: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7.8' fill='none' stroke='%23000' stroke-width='4.2'/%3E%3C/svg%3E");
-  --core: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7.8' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
-}
-.parcel-symbol[data-parcel='B'] {
-  --tube: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.2 20.6 19H3.4Z' fill='none' stroke='%23000' stroke-width='4.2' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --core: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.2 20.6 19H3.4Z' fill='none' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-.parcel-symbol[data-parcel='C'] {
-  --tube: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='5' width='14' height='14' rx='1.5' fill='none' stroke='%23000' stroke-width='4.2'/%3E%3C/svg%3E");
-  --core: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='5' width='14' height='14' rx='1.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
+  background: linear-gradient(160deg, color-mix(in srgb, var(--parcel-neon) 55%, #fff), var(--parcel-neon) 45%, color-mix(in srgb, var(--parcel-neon) 75%, #000));
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0 calc(var(--cell) * .12) var(--parcel-neon), inset 0 1px rgb(255 255 255 / 0.5);
 }
 
-/* The chevron shows where the magnet moves parcels: a thin neon double chevron in the coil's color, without the
-   symbols' white core so the two never read alike. Its glyph stays in the markup for tests; it turns with data-direction. */
+/* The chevron shows where the magnet moves parcels: a thin neon double chevron in the coil's color.
+   Its glyph stays in the markup for tests; it turns with data-direction. */
 .magnet-arrow {
   position: absolute;
   left: var(--band-x);
@@ -759,9 +726,9 @@ button:focus-visible, select:focus-visible {
   inset: var(--sprite-inset);
   background: url('../assets/pieces/dock-a.webp') center / contain no-repeat;
   rotate: 90deg;
+  filter: drop-shadow(0 0 6px var(--parcel-neon));
 }
 .scene-dock .magnet-arrow { width: calc(var(--cell) * .46); height: calc(var(--cell) * .2); }
-.scene-dock .parcel-symbol { position: absolute; left: 32%; top: 50%; translate: -50% -50%; width: calc(var(--cell) * .28); }
 .scene-parcel {
   position: absolute;
   top: calc(var(--space-2) + var(--scene-cell) * .05);
@@ -859,7 +826,7 @@ button:focus-visible, select:focus-visible {
   60%, 100% { background-color: var(--cell-bg); }
 }
 @keyframes scene-dock {
-  0%, 62% { filter: none; }
-  70% { filter: brightness(1.8) drop-shadow(0 0 10px var(--parcel-a)); }
-  88%, 100% { filter: none; }
+  0%, 62% { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
+  70% { filter: brightness(1.8) drop-shadow(0 0 10px var(--parcel-neon)); }
+  88%, 100% { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
 }

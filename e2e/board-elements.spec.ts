@@ -285,6 +285,23 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
     const text = (key: keyof typeof en, values: Record<string, string | number> = {}) =>
       copy[key].replaceAll(/\{([a-z]+)\}/gi, (_, name: string) => String(values[name]))
 
+    test('names docks and parcels by their color instead of a letter', async ({ page }) => {
+      const level = levels[9]
+      await openLevel(page, level, { copy })
+      const colors = { A: 'Cyan', B: 'Amber', C: 'Magenta' } as const
+      const sides = { N: 'north', E: 'east', S: 'south', W: 'west' } as const
+      for (const { id, side, index, parcel } of level.magnets) {
+        if (!parcel) continue
+        await expect(magnet(page, id)).toHaveAttribute('aria-label', text('dock', {
+          color: copy[`dock${colors[parcel]}`], side: copy[sides[side]], index: index + 1,
+        }))
+      }
+      const status = page.locator('.controls [role="status"]')
+      for (const parcel of ['A', 'B', 'C'] as const) {
+        await expect(status).toContainText(text('parcelPosition', { color: copy[`parcel${colors[parcel]}`], ...cellOf(level, level.initial[parcel]) }))
+      }
+    })
+
     test('describes the crate position and announces its move', async ({ page }) => {
       await openLevel(page, crateLevel, { copy })
       const status = page.locator('.controls [role="status"]')
@@ -570,7 +587,7 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
   expect(focused.background).not.toBe(accent)
 })
 
-test('draws a neon chevron between every magnet and the board, apart from the dock symbol', async ({ page }) => {
+test('draws a neon chevron between every magnet and the board', async ({ page }) => {
   await openLevel(page, levels[9])
   const board = await page.locator('.board-bed').boundingBox()
   expect(board).toBeTruthy()
@@ -594,41 +611,36 @@ test('draws a neon chevron between every magnet and the board, apart from the do
     }))
     expect(paint.lines).toBe(paint.color)
     if (!parcel) continue
-    const symbol = button.locator('.parcel-symbol')
-    const shape = await symbol.boundingBox()
-    expect(shape).toBeTruthy()
-    if (!shape) continue
-    const apart = shape.x >= chevron.x + chevron.width || chevron.x >= shape.x + shape.width ||
-      shape.y >= chevron.y + chevron.height || chevron.y >= shape.y + shape.height
-    expect(apart).toBe(true)
-    // The dock's chevron glows in the dock's neon, while only the symbol has a white core.
-    const tube = await symbol.evaluate((element) => ({
-      neon: getComputedStyle(element, '::before').backgroundColor,
-      core: getComputedStyle(element, '::after').backgroundColor,
-    }))
-    expect(tube.neon).toBe(paint.color)
-    expect(tube.core).toBe('rgb(255, 255, 255)')
+    // The dock's chevron glows in its parcel's neon.
+    expect(paint.color).toBe(await button.evaluate((element) => getComputedStyle(element).getPropertyValue('--parcel-neon').trim())
+      .then((hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`))
   }
 })
 
-test('draws parcel symbols as neon tubes on a dark plate', async ({ page }) => {
+test('pairs parcels and docks by color alone, with no symbol', async ({ page }) => {
   await openLevel(page, levels[9])
+  await expect(page.locator('.parcel-symbol')).toHaveCount(0)
+  const neons = new Set<string>()
   for (const parcel of ['A', 'B', 'C'] as const) {
-    const box = page.locator(`.parcel[data-parcel="${parcel}"]`)
-    const look = await box.evaluate((element) => {
-      const symbol = element.querySelector('.parcel-symbol')!
+    const look = await page.locator(`.parcel[data-parcel="${parcel}"]`).evaluate((element) => {
+      const dock = document.querySelector(`.dock[data-parcel="${(element as HTMLElement).dataset.parcel}"]`)!
       return {
-        plate: getComputedStyle(element, '::before').backgroundImage,
-        neon: getComputedStyle(symbol, '::before').backgroundColor,
-        core: getComputedStyle(symbol, '::after').backgroundColor,
-        dock: getComputedStyle(document.querySelector(`.dock[data-parcel="${element.dataset.parcel}"] .parcel-symbol`) ?? symbol, '::before').backgroundColor,
+        neon: getComputedStyle(element).getPropertyValue('--parcel-neon').trim(),
+        dockNeon: getComputedStyle(dock).getPropertyValue('--parcel-neon').trim(),
+        panel: getComputedStyle(element, '::before').backgroundImage,
+        glow: getComputedStyle(element).filter,
+        dockGlow: getComputedStyle(dock, '::before').filter,
       }
     })
-    expect(look.plate).toContain('linear-gradient')
-    expect(look.core).toBe('rgb(255, 255, 255)')
-    expect(look.neon).not.toBe(look.core)
-    expect(look.neon).toBe(look.dock)
+    expect(look.neon).toBe(look.dockNeon)
+    expect(look.panel).toContain('linear-gradient')
+    expect(look.glow).toContain('drop-shadow')
+    expect(look.dockGlow).toContain('drop-shadow')
+    neons.add(look.neon)
   }
+  expect(neons.size).toBe(3)
+  const neutral = await page.locator('.magnet:not(.dock):not(.toggle)').first().evaluate((element) => getComputedStyle(element, '::before').filter)
+  expect(neutral).not.toContain('drop-shadow')
 })
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {

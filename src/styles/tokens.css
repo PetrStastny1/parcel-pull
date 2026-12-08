@@ -150,14 +150,12 @@ h1, h2, h3 {
   --magnet-bg: #1b2938;
   --lane-pulse: #1d6b80;
   --blocked-pulse: #6e2a35;
-  --parcel-a: #1fa2ff;
+  --parcel-a: #1fcbd5;
   --parcel-b: #ffad1f;
-  --parcel-c: #c94dff;
+  --parcel-c: #d634d8;
   --neon-a: #2ee6ff;
   --neon-b: #ffb627;
-  --neon-c: #d27bff;
-  --plate-light: #2a3542;
-  --plate-dark: #111922;
+  --neon-c: #f04dff;
   --star: #ffc53d;
   --star-empty: #6f859b;
   --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
