@@ -13,7 +13,7 @@ const motionVolume = 0.5
 // The dock tone lands when the sliding parcel arrives.
 const arrival = 0.12
 
-// A cue plays a sample from where its sound starts (or from its own start), cut to its length with a fade-out, or the synthetic move tick.
+// A cue plays a sample from `start` when given, otherwise from where the sound begins in the file, cut to its length with a fade-out, or the synthetic move tick.
 // Quiet cues run through the motion gain, 6 dB under the rest.
 type Cue = { sample: Sample; start?: number; length?: number; fade?: number; offset?: number; quiet?: boolean } | { tick: true }
 // Every sound of these events stops when the next of them starts, so nothing rings across moves.
