@@ -17,10 +17,10 @@
     "generate:tables": "node tools/solver/generate.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.7",
-    "oxlint": "^1.95.0",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "oxlint": "^1.96.0",
     "typescript": "~7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.1"
   }
 }
