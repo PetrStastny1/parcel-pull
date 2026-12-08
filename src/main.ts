@@ -18,7 +18,7 @@ import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
 import { icon, iconButton, labeledIconButton } from './ui/icons.ts'
-import { gameLayout, sceneRect } from './ui/scene.ts'
+import { gameLayout, panelRect, sceneRect } from './ui/scene.ts'
 import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
@@ -134,6 +134,7 @@ const settingsButton = iconButton('settings', copy('settings'), () => openSettin
 const pauseButton = iconButton('pause', copy('pause'), () => pause())
 toolbar.append(homeButton, soundButton, settingsButton, pauseButton)
 const title = createTitleScreen()
+const titleCard = title.element.querySelector<HTMLElement>('.title-card')!
 title.element.append(titleSoundButton)
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
@@ -172,6 +173,16 @@ function layoutScene() {
   document.documentElement.dataset.scene = scene.kind
   document.documentElement.style.setProperty('--scene-x', `${scene.x}px`)
   document.documentElement.style.setProperty('--scene-width', `${scene.width}px`)
+  document.documentElement.style.setProperty('--scene-y', `${scene.y}px`)
+  document.documentElement.style.setProperty('--scene-height', `${scene.height}px`)
+  // The title card sits on the middle of the artwork's panel, which on portrait artwork is above the window's middle,
+  // but moves only as far as the room around it allows, so the title never scrolls.
+  const panel = panelRect(width, height)
+  // The side padding is the title screen's own margin; the top and bottom ones also carry the shift.
+  const margin = parseFloat(getComputedStyle(title.element).paddingLeft)
+  const room = Math.max(0, (height - titleCard.offsetHeight) / 2 - margin)
+  const offset = Math.min(Math.max(panel.y + panel.height / 2 - height / 2, -room), room)
+  document.documentElement.style.setProperty('--title-shift', `${2 * offset}px`)
   if (game.hidden) return
   // The column width changes how the controls wrap, so the second pass measures them at their final width.
   for (let pass = 0; pass < 2; pass++) {
@@ -1364,7 +1375,9 @@ window.addEventListener('storage', (event) => {
 })
 
 window.addEventListener('resize', layoutScene)
-new ResizeObserver(layoutScene).observe(controls)
+const sceneObserver = new ResizeObserver(layoutScene)
+sceneObserver.observe(controls)
+sceneObserver.observe(titleCard)
 
 updateCopy()
 renderDialog()
