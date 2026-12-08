@@ -1,4 +1,4 @@
-export type SoundEvent = 'move' | 'delivery' | 'blocked' | 'undo' | 'win' | 'star' | 'chest' | 'toggle' | 'click'
+export type SoundEvent = 'move' | 'delivery' | 'blocked' | 'undo' | 'win' | 'star' | 'chest' | 'daily' | 'toggle' | 'click'
 export type Track = 'menu' | 'gameplay'
 
 const samples = ['slide', 'deliver', 'invalid', 'win', 'star', 'chest', 'toggle', 'click'] as const
@@ -13,9 +13,9 @@ const motionVolume = 0.5
 // The dock tone lands when the sliding parcel arrives.
 const arrival = 0.12
 
-// A cue plays a sample from where its sound starts, cut to its length with a fade-out, or the synthetic move tick.
+// A cue plays a sample from `start` when given, otherwise from where the sound begins in the file, cut to its length with a fade-out, or the synthetic move tick.
 // Quiet cues run through the motion gain, 6 dB under the rest.
-type Cue = { sample: Sample; length?: number; fade?: number; offset?: number; quiet?: boolean } | { tick: true }
+type Cue = { sample: Sample; start?: number; length?: number; fade?: number; offset?: number; quiet?: boolean } | { tick: true }
 // Every sound of these events stops when the next of them starts, so nothing rings across moves.
 const moveEvents: ReadonlySet<SoundEvent> = new Set(['move', 'delivery', 'blocked', 'undo'])
 const events: Record<SoundEvent, readonly Cue[]> = {
@@ -25,7 +25,8 @@ const events: Record<SoundEvent, readonly Cue[]> = {
   undo: [{ sample: 'slide', length: 0.175, fade: 0.06, quiet: true }],
   win: [{ sample: 'win', length: 1.4, fade: 0.4 }],
   star: [{ sample: 'star', length: 0.8, fade: 0.25 }],
-  chest: [{ sample: 'chest' }],
+  chest: [{ sample: 'chest', start: 0.45, length: 1, fade: 0.35 }],
+  daily: [{ sample: 'star', start: 0.1, length: 0.7, fade: 0.25 }],
   toggle: [{ sample: 'toggle', length: 0.2 }],
   click: [{ sample: 'click', length: 0.1 }],
 }
@@ -160,7 +161,7 @@ export class GameAudio {
     const fade = cue.fade ?? Math.min(0.04, cue.length / 3)
     gain.gain.setValueAtTime(1, at + cue.length - fade)
     gain.gain.linearRampToValueAtTime(0, at + cue.length)
-    source.start(at, loaded.onset, cue.length)
+    source.start(at, cue.start ?? loaded.onset, cue.length)
     return { source, gain }
   }
 
