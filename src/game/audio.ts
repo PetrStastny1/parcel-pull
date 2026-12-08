@@ -14,13 +14,15 @@ const motionVolume = 0.5
 const arrival = 0.12
 
 // A cue plays a sample from where its sound starts, cut to its length with a fade-out, or the synthetic move tick.
-// Motion cues are cut off by the next motion cue, so nothing rings across moves.
-type Cue = { sample: Sample; length?: number; fade?: number; offset?: number; motion?: boolean } | { tick: true }
+// Quiet cues run through the motion gain, 6 dB under the rest.
+type Cue = { sample: Sample; length?: number; fade?: number; offset?: number; quiet?: boolean } | { tick: true }
+// Every sound of these events stops when the next of them starts, so nothing rings across moves.
+const moveEvents: ReadonlySet<SoundEvent> = new Set(['move', 'delivery', 'blocked', 'undo'])
 const events: Record<SoundEvent, readonly Cue[]> = {
   move: [{ tick: true }],
   delivery: [{ tick: true }, { sample: 'deliver', length: 0.3, offset: arrival }],
-  blocked: [{ sample: 'invalid', length: 0.15, motion: true }],
-  undo: [{ sample: 'slide', length: 0.175, fade: 0.06, motion: true }],
+  blocked: [{ sample: 'invalid', length: 0.15, quiet: true }],
+  undo: [{ sample: 'slide', length: 0.175, fade: 0.06, quiet: true }],
   win: [{ sample: 'win', length: 1.4, fade: 0.4 }],
   star: [{ sample: 'star', length: 0.8, fade: 0.25 }],
   chest: [{ sample: 'chest' }],
@@ -102,15 +104,16 @@ export class GameAudio {
 
     const output = this.output
     const now = output.context.currentTime + delay
+    const move = moveEvents.has(event)
+    if (move) {
+      this.cutMotion(now)
+      this.motionVoices = []
+    }
     for (const cue of events[event]) {
-      const motion = 'tick' in cue || cue.motion === true
       const voice = 'tick' in cue ? this.tick(output, now) : this.sample(output, cue, now + (cue.offset ?? 0))
       // Until its file arrives, an effect is simply not heard.
       if (!voice) continue
-      if (motion) {
-        this.cutMotion(now)
-        this.motionVoices = [voice]
-      }
+      if (move) this.motionVoices.push(voice)
       voice.source.onended = () => {
         voice.source.disconnect()
         voice.gain.disconnect()
@@ -120,7 +123,9 @@ export class GameAudio {
 
   private cutMotion(at: number) {
     for (const { source, gain } of this.motionVoices) {
+      // Holding the current level before the short ramp keeps the cut from clicking.
       gain.gain.cancelScheduledValues(at)
+      gain.gain.setValueAtTime(gain.gain.value, at)
       gain.gain.setTargetAtTime(0, at, 0.002)
       source.stop(at + 0.01)
     }
@@ -147,7 +152,7 @@ export class GameAudio {
     const source = context.createBufferSource()
     source.buffer = loaded.buffer
     const gain = context.createGain()
-    source.connect(gain).connect(cue.motion ? motion : effects)
+    source.connect(gain).connect(cue.quiet ? motion : effects)
     if (cue.length === undefined) {
       source.start(at)
       return { source, gain }
@@ -176,7 +181,6 @@ export class GameAudio {
     const master = context.createGain()
     const effects = context.createGain()
     const music = context.createGain()
-    // Created after the music gain, which tests read as the third gain of the graph.
     const motion = context.createGain()
     master.connect(context.destination)
     effects.connect(master)
