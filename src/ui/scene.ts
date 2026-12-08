@@ -22,7 +22,7 @@ const widestCover = 1.78
 // The quiet steel wall left of the landscape panel holds the controls.
 const landscapeControls: Span = { start: 0.03, end: 0.232 }
 const minimumCell = 44
-const maximumCell = 200
+const maximumCell = 192
 const edge = 6
 const gap = 8
 const minimumControlsWidth = 168
