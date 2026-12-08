@@ -92,6 +92,16 @@ test('centers the board in the artwork panel and fills it on large screens', () 
   }
 })
 
+test('lets the smallest board fill most of a large panel without growing past 200 px cells', () => {
+  for (const [width, height] of [[1920, 1080], [1080, 1620], [2560, 1440]]) {
+    const panel = panelRect(width, height)
+    const { board, cell } = gameLayout(width, height, 5, 4, 44, width / height >= 1.2 ? 230 : 104, bar)
+    const where = `${width}×${height}`
+    assert.ok(cell <= 200, where)
+    if (width < 2560) assert.ok(board.width > panel.width * 0.75 && board.height > panel.height * 0.75, where)
+  }
+})
+
 test('moves the controls aside so the board stays centered on a small landscape panel', () => {
   for (const [width, height] of [[844, 390], [1024, 768]]) {
     const panel = panelRect(width, height)
