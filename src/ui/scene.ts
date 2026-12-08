@@ -22,7 +22,7 @@ const widestCover = 1.78
 // The quiet steel wall left of the landscape panel holds the controls.
 const landscapeControls: Span = { start: 0.03, end: 0.232 }
 const minimumCell = 44
-const maximumCell = 120
+const maximumCell = 192
 const edge = 6
 const gap = 8
 const minimumControlsWidth = 168
@@ -49,12 +49,15 @@ export function sceneRect(width: number, height: number) {
 
 export function panelRect(width: number, height: number): Rect {
   const scene = sceneRect(width, height)
-  const { panelX, panelY } = artwork[scene.kind]
+  const { panelX, panelY, frameX, frameY } = artwork[scene.kind]
+  // The inside of the landscape frame is measured a hair wider than its outer edge; a board that fills it stays within both.
+  const x = { start: Math.max(panelX.start, frameX.start), end: Math.min(panelX.end, frameX.end) }
+  const y = { start: Math.max(panelY.start, frameY.start), end: Math.min(panelY.end, frameY.end) }
   return {
-    x: scene.x + scene.width * panelX.start,
-    y: scene.y + scene.height * panelY.start,
-    width: scene.width * (panelX.end - panelX.start),
-    height: scene.height * (panelY.end - panelY.start),
+    x: scene.x + scene.width * x.start,
+    y: scene.y + scene.height * y.start,
+    width: scene.width * (x.end - x.start),
+    height: scene.height * (y.end - y.start),
   }
 }
 
