@@ -17,6 +17,7 @@ export type ProgressChange = {
   reset?: boolean
   claimDaily?: { date: string; doubled: boolean }
   buyHint?: boolean
+  firstVisit?: string
 }
 export type Progress = {
   version: 4
@@ -32,6 +33,8 @@ export type Progress = {
   // Chests already paid, counted in tens of completed levels, so replaying after a new game never pays one twice.
   chestsOpened: number
   daily?: DailyClaim
+  // The local day a clean profile first opened the game; the daily reward waits until a later day.
+  firstVisit?: string
 }
 
 export const chestInterval = 10
@@ -135,25 +138,25 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
     if (vibration === 'true' || vibration === 'false') vibrationPreference = vibration === 'true'
     if (language === 'en' || language === 'cs') languagePreference = language
   } catch {
-    return { progress: empty, available: false, converted: false }
+    return { progress: empty, available: false, converted: false, fresh: false }
   }
   if (soundPreference !== undefined) empty.sound = soundPreference
   if (vibrationPreference !== undefined) empty.vibration = vibrationPreference
   if (musicPreference !== undefined) empty.music = musicPreference
   if (languagePreference !== undefined) empty.language = languagePreference
-  if (raw === null) return { progress: empty, available: true, converted: false }
+  if (raw === null) return { progress: empty, available: true, converted: false, fresh: true }
 
   let saved: unknown
   try {
     saved = JSON.parse(raw)
   } catch {
-    return { progress: empty, available: true, converted: false }
+    return { progress: empty, available: true, converted: false, fresh: false }
   }
 
   const converted = !versions.includes(4)
   if (!record(saved) || typeof saved.version !== 'number' || !versions.includes(saved.version) ||
       typeof saved.sound !== 'boolean' || !record(saved.results)) {
-    return { progress: empty, available: true, converted: false }
+    return { progress: empty, available: true, converted: false, fresh: false }
   }
 
   const remapped = saved.version === 1
@@ -187,6 +190,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
       daily.day >= 1 && daily.day <= dailyRewards.length) {
     progress.daily = { date: daily.date, day: daily.day }
   }
+  if (!converted && isLocalDate(saved.firstVisit)) progress.firstVisit = saved.firstVisit
 
   if (remapped) {
     progress.hints = Math.min(3, Math.floor(Object.keys(progress.results).length / 3))
@@ -210,7 +214,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
       }
     }
   }
-  return { progress, available: true, converted }
+  return { progress, available: true, converted, fresh: false }
 }
 
 export function canWriteProgress() {

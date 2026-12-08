@@ -157,6 +157,7 @@ async function save(change: ProgressChange) {
   progress.coins = updated.progress.coins
   progress.chestsOpened = updated.progress.chestsOpened
   progress.daily = updated.progress.daily
+  progress.firstVisit = updated.progress.firstVisit
   updateHintButton()
   return updated
 }
@@ -386,6 +387,8 @@ function offerDaily() {
   // Development builds let browser tests that do not cover the reward reach the title without it.
   if (import.meta.env.DEV && window.__parcelNoDailyReward) return false
   if (!storageAvailable || !dailyOffer(progress.daily, today()).claimable) return false
+  // A new player goes straight from Play into the game; the row starts on a later day.
+  if (!progress.daily && progress.firstVisit === today()) return false
   dailyAdFailed = false
   dailyShownFor = today()
   screen = 'daily'
@@ -1370,6 +1373,7 @@ window.addEventListener('storage', (event) => {
   progress.coins = latest.progress.coins
   progress.chestsOpened = latest.progress.chestsOpened
   progress.daily = latest.progress.daily
+  progress.firstVisit = latest.progress.firstVisit
   updateHintButton()
   if (screen === 'hint' && !claimingHint) renderDialog()
 })
@@ -1388,6 +1392,7 @@ if (platform.store && useSaveStore(platform.store)) {
   // Fields the portal's profile lacks must not keep the values read from localStorage.
   progress.run = loaded.progress.run
   progress.daily = loaded.progress.daily
+  progress.firstVisit = loaded.progress.firstVisit
   progress.language = loaded.progress.language
   storageAvailable = loaded.available && canWriteProgress()
   language = progress.language ?? language
@@ -1403,6 +1408,7 @@ platform.watchMuted?.((muted) => {
   updateAudio()
 })
 if (loaded.converted && storageAvailable) await save({})
+if (loaded.fresh && storageAvailable) await save({ firstVisit: today() })
 reportCompletion()
 screen = 'menu'
 updateAudio()

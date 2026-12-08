@@ -46,7 +46,34 @@ async function expectRow(page: Page, today: number) {
   await expect(page.locator('.daily-day[aria-current="date"]')).toHaveCount(1)
 }
 
-test('the first visit of a day offers day 1, pays it once and not again on reopening the game that day', async ({ page }) => {
+test('a clean profile skips the window on its first day, goes from Play straight into the game and gets day 1 on a later day', async ({ page }) => {
+  await page.clock.install({ time: at('2026-12-07T10:00:00') })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: en.play, exact: true })).toBeFocused()
+  await expect(daily(page)).toHaveCount(0)
+  expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', coins: 0 })
+  expect((await stored(page)).daily).toBeUndefined()
+  await page.getByRole('button', { name: en.play, exact: true }).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 1')
+  await page.getByRole('button', { name: en.home, exact: true }).click()
+  await expect(daily(page)).toHaveCount(0)
+
+  await page.clock.setFixedTime(at('2026-12-07T23:59:00'))
+  await page.reload()
+  await expect(page.getByRole('button', { name: en.continue }).or(page.getByRole('button', { name: en.play }))).toBeVisible()
+  await expect(daily(page)).toHaveCount(0)
+
+  await page.clock.setFixedTime(at('2026-12-08T08:00:00'))
+  await page.reload()
+  await expect(daily(page)).toBeVisible()
+  await expectRow(page, 1)
+  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await expect(coins(page)).toHaveText('10')
+  expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', daily: { date: '2026-12-08', day: 1 } })
+})
+
+test('a returning player without a claim gets day 1, paid once and not again on reopening the game that day', async ({ page }) => {
+  await seed(page, profile())
   await page.clock.install({ time: at('2026-12-07T10:00:00') })
   await page.goto('/')
   await expect(daily(page)).toBeVisible()
@@ -73,6 +100,7 @@ test('the first visit of a day offers day 1, pays it once and not again on reope
 })
 
 test('after midnight the next visit offers the next day, with yesterday checked', async ({ page }) => {
+  await seed(page, profile())
   await page.clock.install({ time: at('2026-12-07T23:59:30') })
   await page.goto('/')
   await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
@@ -136,6 +164,7 @@ test('a missed day starts the row again, and the day after day 6 pays the chest'
 })
 
 test('Claim flies coins into the Coins counter when motion is allowed', async ({ page }) => {
+  await seed(page, profile())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
   await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
@@ -154,6 +183,7 @@ test('no window opens when the progress cannot be saved', async ({ page }) => {
 })
 
 test('the Czech window names the reward and its actions', async ({ page }) => {
+  await seed(page, profile())
   await page.addInitScript(() => localStorage.setItem('parcel-pull.progress.language', 'cs'))
   await page.goto('/')
   await expect(page.getByRole('dialog', { name: cs.dailyReward })).toBeVisible()
@@ -190,6 +220,7 @@ async function installPortal(page: Page, outcome: AdOutcome, portalStore = false
 }
 
 test('Double (ad) pays twice the day after a finished ad', async ({ page }) => {
+  await seed(page, profile())
   await installPortal(page, 'completed')
   await page.goto('/')
   await page.getByRole('button', { name: en.doubleDaily }).click()
@@ -198,6 +229,7 @@ test('Double (ad) pays twice the day after a finished ad', async ({ page }) => {
 })
 
 test('an unfinished ad keeps the window with a notice and the plain reward', async ({ page }) => {
+  await seed(page, profile())
   await installPortal(page, 'cancelled')
   await page.goto('/')
   await page.getByRole('button', { name: en.doubleDaily }).click()
@@ -208,6 +240,7 @@ test('an unfinished ad keeps the window with a notice and the plain reward', asy
 })
 
 test('Double (ad) skips the ad when another tab already claimed the day', async ({ page }) => {
+  await seed(page, profile())
   await installPortal(page, 'completed')
   await page.goto('/')
   await expect(daily(page)).toBeVisible()
@@ -280,6 +313,7 @@ test.describe('coins buy a hint', () => {
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }, { width: 568, height: 320 }]) {
   test(`the window fits ${viewport.width}×${viewport.height} without scrolling`, async ({ page }) => {
+    await seed(page, profile())
     await page.setViewportSize(viewport)
     await page.goto('/')
     await expect(daily(page)).toBeVisible()

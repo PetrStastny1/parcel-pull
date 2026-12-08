@@ -298,6 +298,22 @@ test('keeps the daily row through a reload and ignores a malformed one', () => {
   }
 })
 
+test('marks only a profile without any saved key as fresh and keeps its first visit through a reload and a new game', async () => {
+  saved.clear()
+  assert.equal(readProgress(levels, legacyLevelIds).fresh, true)
+  const first = readProgress(levels, legacyLevelIds).progress
+  await writeProgress(levels, legacyLevelIds, first, { firstVisit: '2026-12-07' })
+  const reloaded = readProgress(levels, legacyLevelIds)
+  assert.equal(reloaded.fresh, false)
+  assert.equal(reloaded.progress.firstVisit, '2026-12-07')
+  assert.equal(applyProgressChange(reloaded.progress, { reset: true }).progress.firstVisit, '2026-12-07')
+  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0, firstVisit: 'today' }))
+  assert.equal(readProgress(levels, legacyLevelIds).progress.firstVisit, undefined)
+  saved.clear()
+  saved.set(campaignKey, JSON.stringify({ version: 3, sound: true, hints: 0, results }))
+  assert.equal(readProgress(levels, legacyLevelIds).fresh, false)
+})
+
 test('a new game keeps coins, hints and the daily row and never pays a chest twice', () => {
   saved.clear()
   let progress = readProgress(levels, legacyLevelIds).progress
