@@ -462,7 +462,8 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   expect(requested).toEqual([])
   await action(page, en.play).click()
   await expect.poll(music).toMatch(/^gameplay-loop\.(ogg|m4a)$/)
-  await expect.poll(() => requested.filter((name) => !name.includes('-loop')).length).toBe(8)
+  // The effects are synthesised, so the loop is the only file the game asks for.
+  expect(requested.filter((name) => !name.includes('-loop'))).toEqual([])
   expect(requested.filter((name) => name.startsWith('menu-loop'))).toEqual([])
   await action(page, en.home).click()
   await expect.poll(music).toMatch(/^menu-loop\.(ogg|m4a)$/)
@@ -797,7 +798,7 @@ for (const { locale, copy, outcome } of [
   })
 }
 
-test('a move plays a short quiet tick that the next move cuts off', async ({ page }) => {
+test('a move plays a short quiet mechanical tick that the next move cuts off', async ({ page }) => {
   await page.addInitScript(() => {
     const ticks: { start: number; stops: number[] }[] = []
     const gains: GainNode[] = []
@@ -829,16 +830,17 @@ test('a move plays a short quiet tick that the next move cuts off', async ({ pag
   await page.goto('/')
   await action(page, en.play).click()
   const ticks = () => page.evaluate(() => (window as unknown as { ticks: { start: number; stops: number[] }[] }).ticks)
+  // The Play button's own click sound comes first; the move's tick follows it.
+  const before = (await ticks()).length
   await page.locator('[data-magnet="W1A"]').click()
-  await expect.poll(async () => (await ticks()).length).toBe(1)
+  await expect.poll(async () => (await ticks()).length).toBe(before + 1)
   await page.waitForTimeout(300)
   await page.locator('[data-magnet="W1A"]').click()
-  await expect.poll(async () => (await ticks()).length).toBe(2)
-  const [first, second] = await ticks()
-  expect(first.stops[0] - first.start).toBeLessThanOrEqual(0.1)
-  // The second move stops the first tick no later than 10 ms after it starts.
-  expect(first.stops.length).toBe(2)
-  expect(first.stops.at(-1)!).toBeLessThanOrEqual(second.start + 0.011)
+  await expect.poll(async () => (await ticks()).length).toBeGreaterThan(before + 1)
+  const move = (await ticks())[before]
+  expect(move.stops[0] - move.start).toBeLessThanOrEqual(0.1)
+  // The delivery that follows stops the move's sound again, even though it had already ended.
+  expect(move.stops.length).toBe(2)
   // Motion runs through a gain at half the effects level, about 6 dB quieter than the delivery and the win.
   expect(await page.evaluate(() => (window as unknown as { gains: GainNode[] }).gains.some((gain) => gain.gain.value === 0.5))).toBe(true)
 })

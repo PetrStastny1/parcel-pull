@@ -1150,10 +1150,10 @@ function finishAnimation(playWin = true) {
   if (result === 'won' && playWin) {
     celebrate = true
     audio.play('win')
-    // One chime per star as it drops into the result, in step with the star animation.
+    // One soft click per star as it drops into the result, in step with the star animation.
     const earned = stars(level, run.history.length)
     for (let index = 0; index < earned; index++) audio.play('star', 0.4 + index * 0.26)
-    vibrate([30, 50, 60])
+    vibrate([15, 60, 15])
     if (chestJustOpened) audio.play('chest', 0.7)
   }
   renderDialog()
@@ -1177,7 +1177,7 @@ async function activate(magnet: Magnet) {
   if (blocked) {
     board.pulse(magnet, true, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play('blocked')
-    vibrate([25, 40, 25])
+    vibrate([8, 40, 8])
     refreshBoard(undefined, undefined, undefined, copy('noMove'))
     lock(movementTime)
     return
@@ -1225,7 +1225,8 @@ async function activate(magnet: Magnet) {
     board.pulse(magnet, false, movementTime || 120, mismatch, reducedMotion.matches)
     audio.play(delivered ? 'delivery' : 'move')
     if (positions.polarity !== previous.polarity) audio.play('toggle')
-    vibrate(12)
+    // A plain move stays still; only a delivery gives a short buzz.
+    if (delivered) vibrate(15)
   }
   const gateOpen = isGateOpen(level, positions)
   const announcement = [

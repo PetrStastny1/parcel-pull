@@ -196,21 +196,36 @@ test('offers settings from the title with music, sounds and the language but no 
 test.describe('vibration', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' })
 
-  test('buzzes on a move and stops once the switch is off', async ({ page }) => {
-    await page.addInitScript(() => {
-      const calls: unknown[] = []
-      Object.defineProperty(window, '__buzzes', { value: calls })
-      Object.defineProperty(navigator, 'vibrate', {
-        value: (pattern: unknown) => {
-          calls.push(pattern)
-          return true
-        },
-      })
+  const recordBuzzes = (page: Page) => page.addInitScript(() => {
+    const calls: unknown[] = []
+    Object.defineProperty(window, '__buzzes', { value: calls })
+    Object.defineProperty(navigator, 'vibrate', {
+      value: (pattern: unknown) => {
+        calls.push(pattern)
+        return true
+      },
     })
+  })
+  const buzzes = (page: Page) => page.evaluate(() => (window as unknown as { __buzzes: unknown[] }).__buzzes)
+
+  test('stays still on a plain move and buzzes briefly on a delivery and a win', async ({ page }) => {
+    await recordBuzzes(page)
     await play(page)
-    const buzzes = () => page.evaluate(() => (window as unknown as { __buzzes: unknown[] }).__buzzes.length)
     await page.locator('[data-magnet="W1A"]').tap()
-    await expect.poll(buzzes).toBeGreaterThan(0)
+    await expect(moves(page)).toHaveText('Moves: 1')
+    // The magnet takes input again once the move animation ends.
+    await expect(async () => {
+      await page.locator('[data-magnet="W1A"]').tap()
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 300 })
+    }).toPass()
+    await expect.poll(() => buzzes(page)).toEqual([15, [15, 60, 15]])
+  })
+
+  test('stops buzzing once the switch is off', async ({ page }) => {
+    await recordBuzzes(page)
+    await play(page)
+    await page.locator('[data-magnet="W1A"]').tap()
+    await expect(moves(page)).toHaveText('Moves: 1')
     // Settings wait for the move animation to end, like Pause.
     await expect(async () => {
       await button(page, en.settings).tap()
@@ -220,15 +235,9 @@ test.describe('vibration', () => {
     await expect(vibration).toBeChecked()
     await vibration.uncheck()
     await dialogButton(page, en.close).first().tap()
-    const before = await buzzes()
-    await button(page, en.undo).tap()
-    await expect(moves(page)).toHaveText('Moves: 0')
-    // The magnet takes input again once the Undo animation ends.
-    await expect(async () => {
-      await page.locator('[data-magnet="W1A"]').tap()
-      await expect(moves(page)).toHaveText('Moves: 1', { timeout: 300 })
-    }).toPass()
-    expect(await buzzes()).toBe(before)
+    await page.locator('[data-magnet="W1A"]').tap()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await buzzes(page)).toEqual([])
   })
 
   test('hides the switch where the browser cannot vibrate', async ({ page }) => {

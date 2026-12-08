@@ -1,41 +1,17 @@
 export type SoundEvent = 'move' | 'delivery' | 'blocked' | 'undo' | 'win' | 'star' | 'chest' | 'daily' | 'toggle' | 'click'
 export type Track = 'menu' | 'gameplay'
 
-const samples = ['slide', 'deliver', 'invalid', 'win', 'star', 'chest', 'toggle', 'click'] as const
-type Sample = typeof samples[number]
 const tracks: Record<Track, string> = { menu: 'menu-loop', gameplay: 'gameplay-loop' }
 
 const masterVolume = 0.8
-// The loops sit under the effects, which carry the feedback for each move.
+// The loops are the one prominent sound; the effects sit 8 dB down and lose everything above 2.5 kHz.
 const musicVolume = 0.45
+const effectsVolume = 0.4
+const effectsCutoff = 2500
 // Motion sounds sit about 6 dB under the delivery and the win, so a run of moves never drowns the reward.
 const motionVolume = 0.5
-// The dock tone lands when the sliding parcel arrives.
+// The dock thunk lands when the sliding parcel arrives.
 const arrival = 0.12
-
-// A cue plays a sample from `start` when given, otherwise from where the sound begins in the file, cut to its length with a fade-out, or the synthetic move tick.
-// Quiet cues run through the motion gain, 6 dB under the rest.
-type Cue = { sample: Sample; start?: number; length?: number; fade?: number; offset?: number; quiet?: boolean } | { tick: true }
-// Every sound of these events stops when the next of them starts, so nothing rings across moves.
-const moveEvents: ReadonlySet<SoundEvent> = new Set(['move', 'delivery', 'blocked', 'undo'])
-const events: Record<SoundEvent, readonly Cue[]> = {
-  move: [{ tick: true }],
-  delivery: [{ tick: true }, { sample: 'deliver', length: 0.3, offset: arrival }],
-  blocked: [{ sample: 'invalid', length: 0.15, quiet: true }],
-  undo: [{ sample: 'slide', length: 0.175, fade: 0.06, quiet: true }],
-  win: [{ sample: 'win', length: 1.4, fade: 0.4 }],
-  star: [{ sample: 'star', length: 0.8, fade: 0.25 }],
-  chest: [{ sample: 'chest', start: 0.45, length: 1, fade: 0.35 }],
-  daily: [{ sample: 'star', start: 0.1, length: 0.7, fade: 0.25 }],
-  toggle: [{ sample: 'toggle', length: 0.2 }],
-  click: [{ sample: 'click', length: 0.1 }],
-}
-
-// The Suno files open with a little near-silence; a trimmed cue starts where the sound does.
-function onsetOf(buffer: AudioBuffer) {
-  const index = buffer.getChannelData(0).findIndex((value) => Math.abs(value) > 0.02)
-  return index < 0 ? 0 : index / buffer.sampleRate
-}
 
 type Voice = { source: AudioScheduledSourceNode; gain: GainNode }
 
@@ -43,17 +19,125 @@ type Output = {
   context: AudioContext
   master: GainNode
   effects: GainNode
-  motion: GainNode
   music: GainNode
+  // Quiet sounds go to motion, the rest to accent; both feed the effects gain through the muffling filter.
+  motion: GainNode
+  accent: GainNode
+  // A short dark room tail for the unlock sounds.
+  room: ConvolverNode
+  noise: AudioBuffer
   // A loop's element exists only once it first plays: some engines fetch the file as soon as the element is made.
   players: Partial<Record<Track, HTMLAudioElement>>
 }
 
+// The effects are muted industrial sounds made on the spot: relay clicks, magnet thunks, pneumatic hisses and a low hum.
+class Synth {
+  readonly voices: Voice[] = []
+  private readonly output: Output
+  private readonly target: GainNode
+
+  constructor(output: Output, quiet: boolean) {
+    this.output = output
+    this.target = quiet ? output.motion : output.accent
+  }
+
+  private envelope(at: number, attack: number, duration: number, peak: number) {
+    const gain = this.output.context.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(peak, at + attack)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration)
+    gain.connect(this.target)
+    return gain
+  }
+
+  tone(at: number, from: number, to: number, duration: number, peak: number, cutoff: number) {
+    const { context } = this.output
+    const source = context.createOscillator()
+    source.frequency.setValueAtTime(from, at)
+    if (to !== from) source.frequency.exponentialRampToValueAtTime(to, at + duration)
+    this.play(source, at, duration, 0.004, peak, 'lowpass', cutoff)
+    return this
+  }
+
+  noise(at: number, type: BiquadFilterType, frequency: number, duration: number, peak: number, { q = 1, attack = 0.001, room = false } = {}) {
+    const source = this.output.context.createBufferSource()
+    source.buffer = this.output.noise
+    const gain = this.play(source, at, duration, attack, peak, type, frequency, q)
+    if (room) gain.connect(this.output.room)
+    return this
+  }
+
+  // A relay or a switch: a very short muffled band of noise.
+  click(at: number, frequency: number, peak: number, room = false) {
+    return this.noise(at, 'bandpass', frequency, 0.018, peak, { q: 1.2, room })
+  }
+
+  // A magnet seating: a falling low sine with a soft knock on top.
+  thunk(at: number, from: number, to: number, duration: number, peak: number) {
+    this.tone(at, from, to, duration, peak, 600)
+    return this.noise(at, 'lowpass', 500, 0.03, 0.5)
+  }
+
+  // A pneumatic puff: soft noise with a slow attack.
+  hiss(at: number, duration: number, peak: number) {
+    return this.noise(at, 'bandpass', 1800, duration, peak, { q: 0.7, attack: 0.02 })
+  }
+
+  // A mains hum that swells and fades.
+  hum(at: number, duration: number, frequency: number, peak: number) {
+    const source = this.output.context.createOscillator()
+    source.type = 'sawtooth'
+    source.frequency.value = frequency
+    this.play(source, at, duration, duration * 0.4, peak, 'lowpass', 450)
+    return this
+  }
+
+  private play(source: AudioScheduledSourceNode, at: number, duration: number, attack: number, peak: number,
+    type: BiquadFilterType, frequency: number, q = 1) {
+    const filter = this.output.context.createBiquadFilter()
+    filter.type = type
+    filter.frequency.value = frequency
+    filter.Q.value = q
+    const gain = this.envelope(at, attack, duration, peak)
+    source.connect(filter).connect(gain)
+    if (source instanceof AudioBufferSourceNode) source.start(at, Math.random() * 0.5, duration)
+    else source.start(at)
+    source.stop(at + duration + 0.02)
+    source.onended = () => {
+      source.disconnect()
+      filter.disconnect()
+      gain.disconnect()
+    }
+    this.voices.push({ source, gain })
+    return gain
+  }
+}
+
+// Petr's picks from the sound board, 8 December 2026.
+const sounds: Record<SoundEvent, { quiet: boolean; make: (synth: Synth, at: number) => void }> = {
+  move: { quiet: true, make: (synth, at) => synth.click(at, 700, 0.8).tone(at, 220, 120, 0.03, 0.4, 500) },
+  delivery: {
+    quiet: false,
+    make: (synth, at) => synth.thunk(at + arrival, 140, 55, 0.13, 0.9),
+  },
+  blocked: { quiet: true, make: (synth, at) => synth.noise(at, 'lowpass', 350, 0.04, 0.6).tone(at, 90, 50, 0.09, 0.9, 300) },
+  undo: { quiet: true, make: (synth, at) => synth.hiss(at, 0.09, 0.25) },
+  win: { quiet: false, make: (synth, at) => synth.click(at, 1000, 0.7).hum(at + 0.02, 0.48, 100, 0.22).hum(at + 0.02, 0.48, 150, 0.08) },
+  star: { quiet: false, make: (synth, at) => synth.click(at, 1000, 0.5).thunk(at + 0.03, 180, 90, 0.08, 0.5) },
+  chest: {
+    quiet: false,
+    make: (synth, at) => synth.click(at, 1100, 0.6, true).click(at + 0.09, 800, 0.6, true).thunk(at + 0.2, 100, 45, 0.2, 0.8),
+  },
+  daily: { quiet: false, make: (synth, at) => synth.hiss(at, 0.15, 0.3).click(at + 0.14, 1000, 0.6, true) },
+  toggle: { quiet: false, make: (synth, at) => synth.click(at, 1200, 0.45).click(at + 0.04, 900, 0.35) },
+  click: { quiet: false, make: (synth, at) => synth.tone(at, 600, 600, 0.03, 0.2, 1500) },
+}
+// Every sound of these events stops when the next of them starts, so nothing rings across moves.
+const moveEvents: ReadonlySet<SoundEvent> = new Set(['move', 'delivery', 'blocked', 'undo'])
+
 export class GameAudio {
   private output: Output | undefined
-  private readonly buffers = new Map<Sample, { buffer: AudioBuffer; onset: number }>()
   private motionVoices: Voice[] = []
-  private readonly requested = new Set<Sample>()
   private effectsOn = true
   private musicOn = true
   private audible = true
@@ -66,7 +150,7 @@ export class GameAudio {
     this.base = base
   }
 
-  // Called from user input: the first call creates the context and only then fetches the files, so start-up stays light.
+  // Called from user input: the first call creates the context and only then fetches the music, so start-up stays light.
   unlock(): void {
     if (typeof AudioContext !== 'function') return
 
@@ -76,7 +160,6 @@ export class GameAudio {
     }
 
     this.resume()
-    this.load(this.output.context)
     this.syncMusic()
   }
 
@@ -103,23 +186,12 @@ export class GameAudio {
   play(event: SoundEvent, delay = 0): void {
     if (!this.output || !this.effectsOn || !this.audible) return
 
-    const output = this.output
-    const now = output.context.currentTime + delay
-    const move = moveEvents.has(event)
-    if (move) {
-      this.cutMotion(now)
-      this.motionVoices = []
-    }
-    for (const cue of events[event]) {
-      const voice = 'tick' in cue ? this.tick(output, now) : this.sample(output, cue, now + (cue.offset ?? 0))
-      // Until its file arrives, an effect is simply not heard.
-      if (!voice) continue
-      if (move) this.motionVoices.push(voice)
-      voice.source.onended = () => {
-        voice.source.disconnect()
-        voice.gain.disconnect()
-      }
-    }
+    const now = this.output.context.currentTime + delay
+    const sound = sounds[event]
+    const synth = new Synth(this.output, sound.quiet)
+    if (moveEvents.has(event)) this.cutMotion(now)
+    sound.make(synth, now)
+    if (moveEvents.has(event)) this.motionVoices = synth.voices
   }
 
   private cutMotion(at: number) {
@@ -130,39 +202,6 @@ export class GameAudio {
       gain.gain.setTargetAtTime(0, at, 0.002)
       source.stop(at + 0.01)
     }
-  }
-
-  // A soft sine tick, 1.2 to 0.6 kHz in 45 ms, for each move.
-  private tick({ context, motion }: Output, at: number): Voice {
-    const source = context.createOscillator()
-    source.frequency.setValueAtTime(1200, at)
-    source.frequency.exponentialRampToValueAtTime(600, at + 0.045)
-    const gain = context.createGain()
-    gain.gain.setValueAtTime(0.0001, at)
-    gain.gain.exponentialRampToValueAtTime(0.45, at + 0.004)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.045)
-    source.connect(gain).connect(motion)
-    source.start(at)
-    source.stop(at + 0.065)
-    return { source, gain }
-  }
-
-  private sample({ context, effects, motion }: Output, cue: Exclude<Cue, { tick: true }>, at: number): Voice | undefined {
-    const loaded = this.buffers.get(cue.sample)
-    if (!loaded) return undefined
-    const source = context.createBufferSource()
-    source.buffer = loaded.buffer
-    const gain = context.createGain()
-    source.connect(gain).connect(cue.quiet ? motion : effects)
-    if (cue.length === undefined) {
-      source.start(at)
-      return { source, gain }
-    }
-    const fade = cue.fade ?? Math.min(0.04, cue.length / 3)
-    gain.gain.setValueAtTime(1, at + cue.length - fade)
-    gain.gain.linearRampToValueAtTime(0, at + cue.length)
-    source.start(at, cue.start ?? loaded.onset, cue.length)
-    return { source, gain }
   }
 
   private resume() {
@@ -182,13 +221,35 @@ export class GameAudio {
     const master = context.createGain()
     const effects = context.createGain()
     const music = context.createGain()
-    const motion = context.createGain()
     master.connect(context.destination)
-    effects.connect(master)
+    music.connect(master)
+    const level = context.createGain()
+    level.gain.value = effectsVolume
+    const muffle = context.createBiquadFilter()
+    muffle.type = 'lowpass'
+    muffle.frequency.value = effectsCutoff
+    muffle.Q.value = 0.5
+    effects.connect(level).connect(muffle).connect(master)
+    const motion = context.createGain()
     motion.gain.value = motionVolume
     motion.connect(effects)
-    music.connect(master)
-    return { context, master, effects, motion, music, players: {} }
+    const accent = context.createGain()
+    accent.connect(effects)
+
+    const noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
+    const samples = noise.getChannelData(0)
+    for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1
+    const room = context.createConvolver()
+    const tail = context.createBuffer(2, Math.ceil(context.sampleRate * 0.35), context.sampleRate)
+    for (let channel = 0; channel < 2; channel++) {
+      const decay = tail.getChannelData(channel)
+      for (let index = 0; index < decay.length; index++) decay[index] = (Math.random() * 2 - 1) * (1 - index / decay.length) ** 3
+    }
+    room.buffer = tail
+    const roomLevel = context.createGain()
+    roomLevel.gain.value = 0.35
+    room.connect(roomLevel).connect(accent)
+    return { context, master, effects, music, motion, accent, room, noise, players: {} }
   }
 
   private player(output: Output, track: Track) {
@@ -205,26 +266,6 @@ export class GameAudio {
 
   private extension() {
     return new Audio().canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'm4a'
-  }
-
-  private load(context: AudioContext) {
-    const extension = this.extension()
-    for (const sample of samples) {
-      if (this.requested.has(sample)) continue
-      this.requested.add(sample)
-      void fetch(`${this.base}audio/${sample}.${extension}`)
-        .then((response) => {
-          if (!response.ok) throw new Error(`Sound ${sample} failed to load: ${response.status}`)
-          return response.arrayBuffer()
-        })
-        .then((data) => context.decodeAudioData(data))
-        .then((buffer) => this.buffers.set(sample, { buffer, onset: onsetOf(buffer) }))
-        .catch((error: unknown) => {
-          // The next tap asks for the missing effect again.
-          this.requested.delete(sample)
-          reportError(error)
-        })
-    }
   }
 
   // Only the current loop plays, and only while music is on and the game is heard; a muted tab or an ad pauses it.

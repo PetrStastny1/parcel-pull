@@ -216,7 +216,7 @@ function render(root: HTMLElement) {
   root.innerHTML = `<h1>Parcel Pull – tlumené industriální zvuky</h1>
     <p>Všechny efekty jsou o 8 dB tišší než ve hře teď a jdou přes low-pass 2,5 kHz. Pohybové zvuky (tah, neplatný tah, zpět) jsou o dalších 6 dB tišší
     a další tah utne zvuky předchozího tahu. U každé události je industriální varianta a jedna tlumená hudební (H) pro srovnání.
-    Napiš mi písmeno u každé události.</p>
+    Hra používá: tah B, doručení A, neplatný tah A, zpět B, výhra A, hvězda B, truhla A, denní odměna B, klik H, přepnutí A.</p>
     <div class="music"><button id="music">Přehrát s hudbou</button></div>`
   const musicButton = root.querySelector<HTMLButtonElement>('#music')!
   musicButton.addEventListener('click', () => {
