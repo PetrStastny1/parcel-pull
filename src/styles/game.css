@@ -220,9 +220,9 @@ button:focus-visible, select:focus-visible {
 .magnet-arrow[data-direction='E'] { rotate: 90deg; }
 .magnet-arrow[data-direction='S'] { rotate: 180deg; }
 .magnet-arrow[data-direction='W'] { rotate: -90deg; }
-/* The toggle magnet is the white magnet in a round ring: solid cyan pulling, dashed amber pushing. */
+/* The toggle magnet is the white magnet in a round ring: solid cyan pulling, dashed amber pushing. Its pushing chevron is neutral white, so it never reads as the amber dock. */
 .toggle { border-radius: var(--radius-full); --chevron: var(--accent); }
-.toggle[data-polarity='push'] { --chevron: var(--amber); }
+.toggle[data-polarity='push'] { --chevron: #fff; }
 .toggle::before { border: 2px solid var(--accent); box-shadow: 0 0 8px rgb(46 230 255 / 0.45); }
 .toggle[data-polarity='push']::before { border-style: dashed; border-color: var(--amber); box-shadow: 0 0 8px rgb(255 182 39 / 0.45); }
 /* A light runs through the chevron toward the magnet; with reduced motion it stays lit and still. */

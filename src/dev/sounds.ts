@@ -19,7 +19,7 @@ const buses = Object.fromEntries((Object.keys(levels) as Kind[]).map((kind) => {
 let output = buses.accent
 let motionVoices: Voice[] = []
 
-const files = ['magnet', 'slide', 'bump', 'deliver', 'invalid', 'win', 'star', 'chest', 'toggle', 'click'] as const
+const files = ['slide', 'deliver', 'invalid', 'win', 'star', 'chest', 'toggle', 'click'] as const
 type Sample = typeof files[number]
 const buffers = new Map<Sample, { buffer: AudioBuffer; onset: number }>()
 
@@ -60,24 +60,8 @@ function tone(at: number, { type = 'sine', from, to = from, duration, attack = 0
   return { source, gain }
 }
 
-function noise(at: number, { frequency, q, duration, peak = 0.6 }: { frequency: number; q: number; duration: number; peak?: number }): Voice {
-  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let index = 0; index < data.length; index++) data[index] = Math.random() * 2 - 1
-  const source = context.createBufferSource()
-  source.buffer = buffer
-  const filter = context.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.frequency.value = frequency
-  filter.Q.value = q
-  const gain = envelope(at, 0.002, duration, peak)
-  source.connect(filter).connect(gain)
-  source.start(at)
-  return { source, gain }
-}
-
-// A trimmed sample fades out over its last 40 ms, so nothing rings past its length.
-function sample(name: Sample, at: number, length?: number): Voice[] {
+// A trimmed sample starts where its sound does (or at an explicit point) and fades out, so nothing rings past its length.
+function sample(name: Sample, at: number, length?: number, { start, fade }: { start?: number; fade?: number } = {}): Voice[] {
   const loaded = buffers.get(name)
   if (!loaded) return []
   const source = context.createBufferSource()
@@ -89,84 +73,37 @@ function sample(name: Sample, at: number, length?: number): Voice[] {
     source.start(at)
     return [{ source, gain }]
   }
-  const fade = Math.min(0.04, length / 3)
-  gain.gain.setValueAtTime(1, at + length - fade)
+  const fadeOut = fade ?? Math.min(0.04, length / 3)
+  gain.gain.setValueAtTime(1, at + length - fadeOut)
   gain.gain.linearRampToValueAtTime(0, at + length)
-  source.start(at, loaded.onset, length)
+  source.start(at, start ?? loaded.onset, length)
   return [{ source, gain }]
 }
 
-function notes(at: number, pitches: readonly number[], step: number, last: number, type: OscillatorType = 'triangle', peak = 0.35) {
-  return pitches.map((pitch, index) => tone(at + index * step, {
-    type, from: pitch, duration: index === pitches.length - 1 ? last : step * 1.6, peak,
-  }))
-}
-
-const current = 'současný stav ve hře (pro srovnání)'
+const tick = (at: number) => [tone(at, { from: 1200, to: 600, duration: 0.045, peak: 0.45 })]
 const groups: Group[] = [
+  { title: 'Vybráno: tah', event: 'move', kind: 'motion', variants: [{ name: 'A – měkký tik', note: 'sinus 1,2 → 0,6 kHz, 45 ms', play: tick }] },
+  { title: 'Vybráno: doručení', event: 'delivery', kind: 'accent', variants: [{ name: 'B – Suno oříznutý', note: '„deliver“ 300 ms', play: (at) => sample('deliver', at, 0.3) }] },
+  { title: 'Vybráno: neplatný tah', event: 'blocked', kind: 'motion', variants: [{ name: 'B – Suno oříznutý', note: '„invalid“ 150 ms', play: (at) => sample('invalid', at, 0.15) }] },
+  { title: 'Vybráno: zpět o tah', event: 'undo', kind: 'motion', variants: [{ name: 'Suno oříznutý', note: '„slide“ 175 ms, fade-out 60 ms', play: (at) => sample('slide', at, 0.175, { fade: 0.06 }) }] },
+  { title: 'Vybráno: výhra', event: 'win', kind: 'accent', variants: [{ name: 'A – Suno', note: '„win“ 1,4 s, fade-out 400 ms', play: (at) => sample('win', at, 1.4, { fade: 0.4 }) }] },
+  { title: 'Vybráno: hvězda', event: 'star', kind: 'accent', variants: [{ name: 'A – Suno', note: '„star“ 0,8 s, fade-out 250 ms', play: (at) => sample('star', at, 0.8, { fade: 0.25 }) }] },
+  { title: 'Vybráno: přepnutí', event: 'toggle', kind: 'accent', variants: [{ name: 'A – Suno', note: '„toggle“ 200 ms', play: (at) => sample('toggle', at, 0.2) }] },
+  { title: 'Vybráno: klik', event: 'click', kind: 'accent', variants: [{ name: 'A – Suno', note: '„click“ 100 ms', play: (at) => sample('click', at, 0.1) }] },
   {
-    title: 'Tah / pohyb balíku', event: 'move', kind: 'motion', variants: [
-      { name: 'A – měkký tik', note: 'sinus 1,2 → 0,6 kHz, 45 ms', play: (at) => [tone(at, { from: 1200, to: 600, duration: 0.045, peak: 0.45 })] },
-      { name: 'B – suchý klap', note: 'filtrovaný šum kolem 2,2 kHz, 35 ms', play: (at) => [noise(at, { frequency: 2200, q: 4, duration: 0.035 })] },
-      { name: 'C – kulatý pop', note: 'trojúhelník 420 → 680 Hz, 70 ms', play: (at) => [tone(at, { type: 'triangle', from: 420, to: 680, duration: 0.07, peak: 0.4 })] },
-      { name: 'Současný', note: `${current}: magnet + posun + náraz, každý 1–1,5 s`, play: (at) => [...sample('magnet', at), ...sample('slide', at), ...sample('bump', at + 0.12)] },
+    title: 'Truhla – vyber', event: 'chest', kind: 'accent', variants: [
+      { name: 'D – začátek truhly', note: '„chest“ 0,10–0,90 s, fade-out 300 ms', play: (at) => sample('chest', at, 0.8, { start: 0.1, fade: 0.3 }) },
+      { name: 'E – střed truhly', note: '„chest“ 0,45–1,45 s, fade-out 350 ms', play: (at) => sample('chest', at, 1, { start: 0.45, fade: 0.35 }) },
+      { name: 'F – část výhry', note: '„win“ 0,50–1,60 s, fade-out 400 ms', play: (at) => sample('win', at, 1.1, { start: 0.5, fade: 0.4 }) },
+      { name: 'Současný', note: '„chest“ celý 1,5 s (pro srovnání)', play: (at) => sample('chest', at) },
     ],
   },
   {
-    title: 'Doručení do doku', event: 'delivery', kind: 'accent', variants: [
-      { name: 'A – čistý dvojtón', note: 'sinus 880 a 1320 Hz, 260 ms', play: (at) => [tone(at, { from: 880, duration: 0.09, peak: 0.4 }), tone(at + 0.06, { from: 1320, duration: 0.2, peak: 0.45 })] },
-      { name: 'B – Suno oříznutý', note: 'stávající „deliver“, 300 ms', play: (at) => sample('deliver', at, 0.3) },
-      { name: 'Současný', note: `${current}: magnet + posun + doručení`, play: (at) => [...sample('magnet', at), ...sample('slide', at), ...sample('deliver', at + 0.12)] },
-    ],
-  },
-  {
-    title: 'Neplatný tah', event: 'blocked', kind: 'motion', variants: [
-      { name: 'A – tichý nízký blip', note: 'sinus 190 → 130 Hz, 110 ms', play: (at) => [tone(at, { from: 190, to: 130, duration: 0.11, peak: 0.55 })] },
-      { name: 'B – Suno oříznutý', note: 'stávající „invalid“, 150 ms', play: (at) => sample('invalid', at, 0.15) },
-      { name: 'Současný', note: `${current}: „invalid“ celý`, play: (at) => sample('invalid', at) },
-    ],
-  },
-  {
-    title: 'Zpět o tah', event: 'undo', kind: 'motion', variants: [
-      { name: 'A – tik dolů', note: 'sinus 700 → 450 Hz, 50 ms', play: (at) => [tone(at, { from: 700, to: 450, duration: 0.05, peak: 0.4 })] },
-      { name: 'Současný', note: `${current}: posun celý`, play: (at) => sample('slide', at) },
-    ],
-  },
-  {
-    title: 'Výhra', event: 'win', kind: 'accent', variants: [
-      { name: 'A – Suno oříznutý', note: 'stávající „win“, 1,0 s', play: (at) => sample('win', at, 1) },
-      { name: 'B – syntetický', note: 'arpeggio C–E–G–C, 600 ms', play: (at) => notes(at, [523, 659, 784, 1047], 0.09, 0.33) },
-      { name: 'Současný', note: `${current}: „win“ celý`, play: (at) => sample('win', at) },
-    ],
-  },
-  {
-    title: 'Hvězda', event: 'star', kind: 'accent', variants: [
-      { name: 'A – Suno oříznutý', note: 'stávající „star“, 500 ms', play: (at) => sample('star', at, 0.5) },
-      { name: 'B – syntetický', note: 'dva vysoké tóny, 250 ms', play: (at) => notes(at, [1568, 2093], 0.07, 0.18, 'sine', 0.3) },
-    ],
-  },
-  {
-    title: 'Truhla', event: 'chest', kind: 'accent', variants: [
-      { name: 'A – Suno oříznutý', note: 'stávající „chest“, 900 ms', play: (at) => sample('chest', at, 0.9) },
-      { name: 'B – syntetický', note: 'arpeggio s třpytem, 550 ms', play: (at) => [...notes(at, [392, 523, 659, 784], 0.07, 0.3), ...notes(at + 0.3, [2093, 2637], 0.05, 0.2, 'sine', 0.15)] },
-    ],
-  },
-  {
-    title: 'Denní odměna', event: 'daily', kind: 'accent', variants: [
-      { name: 'A – Suno oříznutý', note: 'stávající „chest“ (ve hře teď zní i u denní odměny), 700 ms', play: (at) => sample('chest', at, 0.7) },
-      { name: 'B – syntetický', note: 'cinknutí mincí, 300 ms', play: (at) => notes(at, [1319, 1760], 0.08, 0.2, 'sine', 0.35) },
-    ],
-  },
-  {
-    title: 'Přepnutí (nastavení)', event: 'toggle', kind: 'accent', variants: [
-      { name: 'A – Suno oříznutý', note: 'stávající „toggle“, 200 ms', play: (at) => sample('toggle', at, 0.2) },
-      { name: 'B – syntetický', note: 'sinus 900 Hz, 50 ms', play: (at) => [tone(at, { from: 900, duration: 0.05, peak: 0.3 })] },
-    ],
-  },
-  {
-    title: 'Klik (tlačítka)', event: 'click', kind: 'accent', variants: [
-      { name: 'A – Suno oříznutý', note: 'stávající „click“, 100 ms', play: (at) => sample('click', at, 0.1) },
-      { name: 'B – syntetický', note: 'krátký šum kolem 3 kHz, 25 ms', play: (at) => [noise(at, { frequency: 3000, q: 5, duration: 0.025, peak: 0.4 })] },
+    title: 'Denní odměna – vyber', event: 'daily', kind: 'accent', variants: [
+      { name: 'D – začátek hvězdy', note: '„star“ 0,10–0,80 s, fade-out 250 ms', play: (at) => sample('star', at, 0.7, { start: 0.1, fade: 0.25 }) },
+      { name: 'E – delší hvězda', note: '„star“ 0,60–1,50 s, fade-out 300 ms', play: (at) => sample('star', at, 0.9, { start: 0.6, fade: 0.3 }) },
+      { name: 'F – konec výhry', note: '„win“ 0,80–1,40 s, fade-out 200 ms', play: (at) => sample('win', at, 0.6, { start: 0.8, fade: 0.2 }) },
+      { name: 'Současný', note: '„chest“ 700 ms (pro srovnání)', play: (at) => sample('chest', at, 0.7) },
     ],
   },
 ]
@@ -204,7 +141,7 @@ function render(root: HTMLElement) {
   </style>`)
   root.innerHTML = `<h1>Parcel Pull – zvukovka</h1>
     <p>Pohybové zvuky (tah, neplatný tah, zpět) hrají o 6 dB tišeji než doručení a výhra a další tah předchozí pohybový zvuk utne.
-    „Rychle 5×“ pustí pět tahů po 160 ms. Napiš mi písmeno vybrané varianty u každé události.</p>`
+    „Rychle 5×“ pustí pět tahů po 160 ms. Nahoře jsou zvuky, které už hra používá. Dole vyber písmeno pro truhlu a pro denní odměnu.</p>`
   for (const group of groups) {
     const section = document.createElement('section')
     section.innerHTML = `<h2>${group.title} <code>${group.event}</code></h2>`

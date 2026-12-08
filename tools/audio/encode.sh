@@ -8,7 +8,7 @@ set -euo pipefail
 source_dir=${1:?Give the folder with the MP3 exports}
 out=${2:-public/audio}
 music=(menu-loop gameplay-loop)
-effects=(magnet slide bump deliver invalid win star chest toggle click)
+effects=(slide deliver invalid win star chest toggle click)
 mkdir -p "$out"
 
 encode() { # <input> <name> <bitrate> [filters]
