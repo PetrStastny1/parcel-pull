@@ -407,7 +407,7 @@ async function claimDaily(doubled: boolean) {
   updateAudio()
   renderDialog()
   if (dailyCoins === 0) return
-  audio.play('chest', 0.7)
+  audio.play('daily', 0.7)
   flyCoins(source)
 }
 

@@ -90,22 +90,8 @@ const groups: Group[] = [
   { title: 'Vybráno: hvězda', event: 'star', kind: 'accent', variants: [{ name: 'A – Suno', note: '„star“ 0,8 s, fade-out 250 ms', play: (at) => sample('star', at, 0.8, { fade: 0.25 }) }] },
   { title: 'Vybráno: přepnutí', event: 'toggle', kind: 'accent', variants: [{ name: 'A – Suno', note: '„toggle“ 200 ms', play: (at) => sample('toggle', at, 0.2) }] },
   { title: 'Vybráno: klik', event: 'click', kind: 'accent', variants: [{ name: 'A – Suno', note: '„click“ 100 ms', play: (at) => sample('click', at, 0.1) }] },
-  {
-    title: 'Truhla – vyber', event: 'chest', kind: 'accent', variants: [
-      { name: 'D – začátek truhly', note: '„chest“ 0,10–0,90 s, fade-out 300 ms', play: (at) => sample('chest', at, 0.8, { start: 0.1, fade: 0.3 }) },
-      { name: 'E – střed truhly', note: '„chest“ 0,45–1,45 s, fade-out 350 ms', play: (at) => sample('chest', at, 1, { start: 0.45, fade: 0.35 }) },
-      { name: 'F – část výhry', note: '„win“ 0,50–1,60 s, fade-out 400 ms', play: (at) => sample('win', at, 1.1, { start: 0.5, fade: 0.4 }) },
-      { name: 'Současný', note: '„chest“ celý 1,5 s (pro srovnání)', play: (at) => sample('chest', at) },
-    ],
-  },
-  {
-    title: 'Denní odměna – vyber', event: 'daily', kind: 'accent', variants: [
-      { name: 'D – začátek hvězdy', note: '„star“ 0,10–0,80 s, fade-out 250 ms', play: (at) => sample('star', at, 0.7, { start: 0.1, fade: 0.25 }) },
-      { name: 'E – delší hvězda', note: '„star“ 0,60–1,50 s, fade-out 300 ms', play: (at) => sample('star', at, 0.9, { start: 0.6, fade: 0.3 }) },
-      { name: 'F – konec výhry', note: '„win“ 0,80–1,40 s, fade-out 200 ms', play: (at) => sample('win', at, 0.6, { start: 0.8, fade: 0.2 }) },
-      { name: 'Současný', note: '„chest“ 700 ms (pro srovnání)', play: (at) => sample('chest', at, 0.7) },
-    ],
-  },
+  { title: 'Vybráno: truhla', event: 'chest', kind: 'accent', variants: [{ name: 'E – střed truhly', note: '„chest“ 0,45–1,45 s, fade-out 350 ms', play: (at) => sample('chest', at, 1, { start: 0.45, fade: 0.35 }) }] },
+  { title: 'Vybráno: denní odměna', event: 'daily', kind: 'accent', variants: [{ name: 'D – začátek hvězdy', note: '„star“ 0,10–0,80 s, fade-out 250 ms', play: (at) => sample('star', at, 0.7, { start: 0.1, fade: 0.25 }) }] },
 ]
 
 // A new move cuts the previous motion sound off within 8 ms, so nothing rings across moves.
@@ -141,7 +127,7 @@ function render(root: HTMLElement) {
   </style>`)
   root.innerHTML = `<h1>Parcel Pull – zvukovka</h1>
     <p>Pohybové zvuky (tah, neplatný tah, zpět) hrají o 6 dB tišeji než doručení a výhra a další tah předchozí pohybový zvuk utne.
-    „Rychle 5×“ pustí pět tahů po 160 ms. Nahoře jsou zvuky, které už hra používá. Dole vyber písmeno pro truhlu a pro denní odměnu.</p>`
+    „Rychle 5×“ pustí pět tahů po 160 ms. Všechny zvuky jsou vybrané a hra je používá.</p>`
   for (const group of groups) {
     const section = document.createElement('section')
     section.innerHTML = `<h2>${group.title} <code>${group.event}</code></h2>`
