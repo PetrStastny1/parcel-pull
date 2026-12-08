@@ -151,7 +151,7 @@ const groups: Group[] = [
   {
     title: 'Denní odměna', event: 'daily', kind: 'accent', variants: [
       { name: 'A – zapnutí napájení', note: 'spínač a krátký vyšší bzukot, 250 ms', play: (at) => [click(at, 1300, 0.6, true), hum(at + 0.02, 0.22, 150, 0.16)] },
-      { name: 'B – pneumatický výdej', note: 'puf vzduchu a cvaknutí, 250 ms', play: (at) => [hiss(at, 0.15, 0.3), click(at + 0.14, 1000, 0.6, true)] },
+      { name: 'B – pneumatický výdej', note: 'puf vzduchu a cvaknutí, asi 160 ms', play: (at) => [hiss(at, 0.15, 0.3), click(at + 0.14, 1000, 0.6, true)] },
       { name: 'H – hudební', note: 'dva tlumené tóny 587 a 880 Hz', play: (at) => [tone(at, { from: 587, duration: 0.15, peak: 0.25, cutoff: 1200 }), tone(at + 0.1, { from: 880, duration: 0.2, peak: 0.22, cutoff: 1200 })] },
     ],
   },

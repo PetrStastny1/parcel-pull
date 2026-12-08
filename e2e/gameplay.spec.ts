@@ -837,10 +837,11 @@ test('a move plays a short quiet mechanical tick that the next move cuts off', a
   await page.waitForTimeout(300)
   await page.locator('[data-magnet="W1A"]').click()
   await expect.poll(async () => (await ticks()).length).toBeGreaterThan(before + 1)
-  const move = (await ticks())[before]
+  const [move, delivery] = (await ticks()).slice(before)
   expect(move.stops[0] - move.start).toBeLessThanOrEqual(0.1)
-  // The delivery that follows stops the move's sound again, even though it had already ended.
+  // The delivery's thunk lands 120 ms after the tap; the move's sound is stopped within 10 ms of that tap.
   expect(move.stops.length).toBe(2)
+  expect(move.stops[1]).toBeLessThanOrEqual(delivery.start - 0.12 + 0.011)
   // Motion runs through a gain at half the effects level, about 6 dB quieter than the delivery and the win.
   expect(await page.evaluate(() => (window as unknown as { gains: GainNode[] }).gains.some((gain) => gain.gain.value === 0.5))).toBe(true)
 })
