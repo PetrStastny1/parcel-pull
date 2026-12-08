@@ -62,6 +62,17 @@ test.describe('rewards', () => {
     await expect(statistic(page, 'Win streak')).toHaveText('3')
   })
 
+  test('a chest paid before a new game does not pay again on the same tenth level', async ({ page }) => {
+    await seed(page, { version: 4, sound: false, hints: 0, results: completed(9), streak: 0, coins: 30, chestsOpened: 1 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await solve(page, 10)
+    const result = page.getByRole('dialog', { name: 'Level 10 complete' })
+    await expect(result.getByText('Levels to the next chest: 10')).toBeVisible()
+    await expect(result.getByText(/Chest opened/)).toHaveCount(0)
+    expect(await stored(page)).toMatchObject({ coins: 30, chestsOpened: 1 })
+  })
+
   test('counts down to the next chest after an ordinary win', async ({ page }) => {
     await seed(page, { version: 4, sound: false, hints: 0, results: completed(10), streak: 0, coins: 100 })
     await page.goto('/')

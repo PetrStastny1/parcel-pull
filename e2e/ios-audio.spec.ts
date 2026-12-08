@@ -1,4 +1,5 @@
-import { devices, expect, test, type Page } from '@playwright/test'
+import { devices, type Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import en from '../src/i18n/en.json' with { type: 'json' }
 
 // Safari's engine on an iPhone profile: the closest check of the audio path that runs without a device.

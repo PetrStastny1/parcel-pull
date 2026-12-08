@@ -4,7 +4,7 @@ import { legacyLevelIds, levels } from '../levels/index.ts'
 import { parseBoard } from '../levels/boards.ts'
 import { moveLimit } from './logic/game.ts'
 import { freshRun, moveRun, undoRun } from './run.ts'
-import { applyProgressChange, chestCoins, readProgress, writePreference, writeProgress } from './storage.ts'
+import { applyProgressChange, chestCoins, hintPrice, readProgress, useSaveStore, writePreference, writeProgress } from './storage.ts'
 
 const saved = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -154,7 +154,7 @@ test('starts empty without either key and keeps preferences in their shared keys
   const loaded = readProgress(levels, legacyLevelIds)
   assert.equal(loaded.converted, false)
   assert.deepEqual(loaded.progress, {
-    version: 4, sound: true, music: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0,
+    version: 4, sound: true, music: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
   })
 })
 
@@ -218,6 +218,7 @@ test('keeps a saved streak and coins and repairs malformed values in a version 4
   saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350 }))
   assert.deepEqual(readProgress(levels, legacyLevelIds).progress, {
     version: 4, sound: true, music: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
+    chestsOpened: 1,
   })
   saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: -1, coins: 'many' }))
   const repaired = readProgress(levels, legacyLevelIds).progress
@@ -268,4 +269,132 @@ test('a new game clears levels, stars, the streak and the run but keeps coins, h
   assert.equal(after.hints, 2)
   assert.equal(after.music, false)
   assert.equal(after.language, 'cs')
+})
+
+test('pays the daily reward once a day, doubles it on request and moves along the row', () => {
+  saved.clear()
+  let progress = readProgress(levels, legacyLevelIds).progress
+  let claim = applyProgressChange(progress, { claimDaily: { date: '2026-12-07', doubled: false } })
+  assert.equal(claim.dailyCoins, 10)
+  progress = claim.progress
+  assert.deepEqual(progress.daily, { date: '2026-12-07', day: 1 })
+  claim = applyProgressChange(progress, { claimDaily: { date: '2026-12-07', doubled: true } })
+  assert.equal(claim.dailyCoins, 0)
+  assert.equal(claim.progress.coins, 10)
+  claim = applyProgressChange(progress, { claimDaily: { date: '2026-12-08', doubled: true } })
+  assert.equal(claim.dailyCoins, 30)
+  assert.equal(claim.progress.coins, 40)
+  assert.deepEqual(claim.progress.daily, { date: '2026-12-08', day: 2 })
+})
+
+test('keeps the daily row through a reload and ignores a malformed one', () => {
+  saved.clear()
+  const daily = { date: '2026-12-07', day: 3 }
+  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 45, daily }))
+  assert.deepEqual(readProgress(levels, legacyLevelIds).progress.daily, daily)
+  for (const broken of [{ date: '2026-02-30', day: 1 }, { date: '2026-12-07', day: 8 }, { date: 'today', day: 1 }]) {
+    saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 45, daily: broken }))
+    assert.equal(readProgress(levels, legacyLevelIds).progress.daily, undefined)
+  }
+})
+
+test('a new game keeps coins, hints and the daily row and never pays a chest twice', () => {
+  saved.clear()
+  let progress = readProgress(levels, legacyLevelIds).progress
+  for (let id = 1; id <= 10; id++) progress = applyProgressChange(progress, { result: { level: id, moves: levels[id - 1].minimum, stars: 3 } }).progress
+  progress = applyProgressChange(progress, { claimDaily: { date: '2026-12-07', doubled: false } }).progress
+  assert.equal(progress.coins, chestCoins + 10)
+  assert.equal(progress.chestsOpened, 1)
+  const hints = progress.hints
+  progress = applyProgressChange(progress, { reset: true }).progress
+  assert.deepEqual(progress.results, {})
+  assert.equal(progress.coins, chestCoins + 10)
+  assert.equal(progress.hints, hints)
+  assert.deepEqual(progress.daily, { date: '2026-12-07', day: 1 })
+  let chest = false
+  for (let id = 1; id <= 10; id++) {
+    const change = applyProgressChange(progress, { result: { level: id, moves: levels[id - 1].minimum, stars: 3 } })
+    progress = change.progress
+    chest ||= change.chest
+  }
+  assert.equal(chest, false)
+  assert.equal(progress.coins, chestCoins + 10)
+  const next = applyProgressChange(progress, { reset: false })
+  assert.equal(next.progress.chestsOpened, 1)
+})
+
+test('counts chests a version 4 profile already passed as opened', () => {
+  saved.clear()
+  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(25), streak: 0, coins: 0, chestsOpened: 1 }))
+  assert.equal(readProgress(levels, legacyLevelIds).progress.chestsOpened, 2)
+})
+
+test('sells a hint for coins only when the player has enough', () => {
+  saved.clear()
+  const progress = { ...readProgress(levels, legacyLevelIds).progress, coins: hintPrice + 5 }
+  const bought = applyProgressChange(progress, { buyHint: true })
+  assert.equal(bought.bought, true)
+  assert.equal(bought.progress.coins, 5)
+  const refused = applyProgressChange(bought.progress, { buyHint: true })
+  assert.equal(refused.bought, false)
+  assert.equal(refused.progress.coins, 5)
+})
+
+test('a portal store takes over the local save once and then keeps its own', async () => {
+  saved.clear()
+  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 2, results: {}, streak: 0, coins: 70 }))
+  saved.set(`${legacyKey}.music`, 'false')
+  const portal = new Map<string, string>()
+  const store = {
+    getItem: (key: string) => portal.get(key) ?? null,
+    setItem: (key: string, value: string) => { portal.set(key, value) },
+    removeItem: (key: string) => { portal.delete(key) },
+  }
+  useSaveStore(store)
+  try {
+    let progress = readProgress(levels, legacyLevelIds).progress
+    assert.equal(progress.coins, 70)
+    assert.equal(progress.music, false)
+    await writeProgress(levels, legacyLevelIds, progress, { claimDaily: { date: '2026-12-07', doubled: false } })
+    assert.equal(JSON.parse(saved.get(profileKey) ?? '{}').coins, 70)
+    saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 999 }))
+    useSaveStore(store)
+    progress = readProgress(levels, legacyLevelIds).progress
+    assert.equal(progress.coins, 80)
+  } finally {
+    useSaveStore(localStorage)
+  }
+})
+
+test('keeps localStorage when the portal store fails while taking over the local save', () => {
+  saved.clear()
+  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 70 }))
+  const failing = {
+    getItem: () => null,
+    setItem: () => { throw new Error('quota') },
+    removeItem: () => undefined,
+  }
+  assert.equal(useSaveStore(failing), false)
+  assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 70)
+
+  const portal = new Map<string, string>()
+  const cutShort = {
+    getItem: (key: string) => portal.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (key === profileKey && !portal.has('retry')) {
+        portal.set('retry', '1')
+        throw new Error('quota')
+      }
+      portal.set(key, value)
+    },
+    removeItem: (key: string) => { portal.delete(key) },
+  }
+  saved.set(`${legacyKey}.music`, 'false')
+  assert.equal(useSaveStore(cutShort), false)
+  try {
+    assert.equal(useSaveStore(cutShort), true)
+    assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 70)
+  } finally {
+    useSaveStore(localStorage)
+  }
 })
