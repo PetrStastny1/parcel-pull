@@ -82,7 +82,7 @@ test('a crate is pulled like a parcel and blocks the parcels behind it', () => {
   strictEqual(pull(board, pulled, west), pulled)
 })
 
-test('a crate in the edge cell never leaves the board, not even at a dock with a symbol', () => {
+test('a crate in the edge cell never leaves the board, not even at a dock', () => {
   const dock = parseBoard(1, ['XA.', '...'], ['W1A'])
   strictEqual(pull(dock, dock.initial, dock.magnets[0]), dock.initial)
 
@@ -108,7 +108,7 @@ test('a toggle magnet repels from the opposite edge and pieces chain into vacate
   deepStrictEqual(pull(board, attracted, toggle), { A: 1, B: -1, C: -1, crate: 2, polarity: 0 })
 })
 
-test('repelling never pushes a piece off the opposite edge, even into a dock with its symbol', () => {
+test('repelling never pushes a piece off the opposite edge, even into its matching dock', () => {
   const crate = parseBoard(1, ['.AX.', '....'], ['W1T', 'S2A'])
   const atEdge = { A: 2, B: -1, C: -1, crate: 3, polarity: 1 }
   strictEqual(pull(crate, atEdge, crate.magnets.find(({ id }) => id === 'W1T')!), atEdge)
