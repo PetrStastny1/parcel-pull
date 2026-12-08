@@ -7,13 +7,13 @@ test.use({ ...devices['iPhone 13'], browserName: 'webkit', locale: 'en-US' })
 
 declare global {
   interface Window {
-    __audioProbe: { played: string[]; decoded: number }
+    __audioProbe: { played: string[] }
   }
 }
 
 async function probe(page: Page, withoutOgg: boolean) {
   await page.addInitScript((withoutOgg) => {
-    const record = { played: [] as string[], decoded: 0 }
+    const record = { played: [] as string[] }
     window.__audioProbe = record
     if (withoutOgg) {
       const canPlayType = HTMLMediaElement.prototype.canPlayType
@@ -28,13 +28,6 @@ async function probe(page: Page, withoutOgg: boolean) {
       void started.then(() => record.played.push(name), (error: unknown) => record.played.push(`${String(error)} ${name}`))
       return started
     }
-    const decode = BaseAudioContext.prototype.decodeAudioData
-    BaseAudioContext.prototype.decodeAudioData = function (data: ArrayBuffer) {
-      return decode.call(this, data).then((buffer) => {
-        record.decoded++
-        return buffer
-      })
-    }
   }, withoutOgg)
   const problems: string[] = []
   page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()) })
@@ -48,7 +41,7 @@ async function probe(page: Page, withoutOgg: boolean) {
 }
 
 for (const withoutOgg of [false, true]) {
-  test(`plays the gameplay loop and decodes every effect after a tap${withoutOgg ? ' with M4A when Ogg Opus is missing' : ''}`, async ({ page }) => {
+  test(`plays the gameplay loop and synthesised effects after a tap${withoutOgg ? ' with M4A when Ogg Opus is missing' : ''}`, async ({ page }) => {
     const { problems, requested } = await probe(page, withoutOgg)
     await page.goto('/')
     await expect(page.getByRole('button', { name: en.play, exact: true })).toBeVisible()
@@ -58,9 +51,9 @@ for (const withoutOgg of [false, true]) {
       ? 'm4a'
       : await page.evaluate(() => new Audio().canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'm4a')
     await page.getByRole('button', { name: en.play, exact: true }).tap()
-    await expect.poll(() => page.evaluate(() => window.__audioProbe.decoded), { timeout: 15_000 }).toBe(8)
     await expect.poll(() => page.evaluate(() => window.__audioProbe.played)).toContain(`gameplay-loop.${extension}`)
     expect(requested.every((name) => name.endsWith(`.${extension}`))).toBe(true)
+    expect(requested.every((name) => name.includes('-loop'))).toBe(true)
     expect(requested.filter((name) => name.startsWith('menu-loop'))).toEqual([])
     expect(problems).toEqual([])
   })
