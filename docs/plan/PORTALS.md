@@ -5,9 +5,9 @@ Každý příkaz vytvoří samostatný statický adresář. Lokální build pro 
 | Cíl | Příkaz | Výstup |
 |---|---|---|
 | GitHub Pages a režim bez SDK | `npm run build` | `dist/` |
-| CrazyGames Basic Launch | `VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=basic npm run build -- --outDir dist/crazygames-basic` | `dist/crazygames-basic/` |
-| CrazyGames s reklamami | `VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=full npm run build -- --outDir dist/crazygames-full` | `dist/crazygames-full/` |
-| Poki | `VITE_PLATFORM=poki npm run build -- --outDir dist/poki` | `dist/poki/` |
+| CrazyGames Basic Launch | `npm run build:crazygames` | `dist/crazygames/` |
+| CrazyGames Full Launch (s reklamami) | `npm run build:crazygames:full` | `dist/crazygames-full/` |
+| Poki | `npm run build:poki` | `dist/poki/` |
 
 Při sestavení všech variant spusť nejprve lokální build, který vyčistí svůj výstupní adresář.
 
@@ -23,4 +23,14 @@ Lokální build nenačítá žádné portálové SDK a hraje se bez sítě po na
 
 V neveřejném CrazyGames Preview ověř start, Basic Launch bez žádostí, přechod po výhře a odměnu nápovědy. V Poki Inspector ověř loading, sled událostí při tahu, pauze a reklamě a vyzkoušej dokončenou i přerušenou odměnu. Lokální režim ověř s blokovanými SDK požadavky a v konfiguraci bez portálu. Lokální vývojový build dovoluje Playwrightu vložit řízený adaptér přes `window.__parcelTestPlatform`. Produkční build tuto volbu ignoruje. [CrazyGames SDK testovací prostředí](https://docs.crazygames.com/sdk/intro/) · [Poki Inspector](https://inspector.poki.dev/)
 
-Přijetí hry ani skutečné reklamy na portálech nebyly ověřeny. Pokrok se podle briefu ukládá v prohlížeči. Účtové nebo cloudové ukládání je mimo rozsah. Při případném portálovém odevzdání posuď, zda se na hru vztahují příslušné požadavky CrazyGames Full Launch. [CrazyGames technické požadavky](https://docs.crazygames.com/requirements/technical/)
+Přijetí hry ani skutečné reklamy na portálech nebyly ověřeny. Na CrazyGames se pokrok ukládá přes jejich datový modul (viz níže), jinde v prohlížeči. Při případném portálovém odevzdání posuď, zda se na hru vztahují příslušné požadavky CrazyGames Full Launch. [CrazyGames technické požadavky](https://docs.crazygames.com/requirements/technical/)
+
+## Odevzdání na CrazyGames
+
+- **Při nahrání zvol ve formuláři „Progress Save“.** Bez této volby SDK hlásí `dataModuleDisabled` a hra ukládá jen do prohlížeče, takže přihlášenému hráči se postup nepřenese mezi zařízeními. [CrazyGames Progress Save](https://docs.crazygames.com/requirements/account-integration#progress-save)
+- První nahrání jde do Basic Launch, kde jsou reklamy vypnuté. Proto se nahrává `npm run build:crazygames` (bez nabídek reklam). Po přechodu do Full Launch se nahraje `npm run build:crazygames:full`. [CrazyGames požadavky](https://docs.crazygames.com/requirements/intro/)
+- ZIP se balí z obsahu `dist/crazygames/`, `index.html` musí být v kořeni archivu.
+- Limity: počáteční stažení ≤ 50 MB (≤ 20 MB pro mobilní hlavní stránku), nejvýš 1 500 souborů, jen relativní cesty. [CrazyGames technické požadavky](https://docs.crazygames.com/requirements/technical/)
+- Hra musí mít angličtinu a jazyk volí podle prohlížeče, jinak angličtina. Parcel Pull ukazuje češtinu jen českému prohlížeči. [CrazyGames herní požadavky](https://docs.crazygames.com/requirements/gameplay/)
+- Promo obrázky: na šířku 1920 × 1080 (16:9), na výšku 800 × 1200 (2:3), čtverec 800 × 800. Bez rámečku, bez ikon a log, jediný povolený text je název hry. Náhledové video 15–20 s, nejvýš 50 MB, 1080p na šířku i na výšku, bez nápisu „Play now“. [CrazyGames obálky](https://docs.crazygames.com/requirements/game-covers/)
+- Full Launch chce dostat nového hráče do hry nejvýš jedním kliknutím. Nový hráč dnes vidí denní odměnu a pak tlačítko Play, tedy dvě kliknutí. Před Full Launch je potřeba rozhodnout, jestli denní odměnu prvnímu spuštění vynechat.

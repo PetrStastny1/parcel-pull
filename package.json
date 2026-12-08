@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:crazygames": "VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=basic vite build --outDir dist/crazygames",
+    "build:crazygames:full": "VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=full vite build --outDir dist/crazygames-full",
+    "build:poki": "VITE_PLATFORM=poki vite build --outDir dist/poki",
     "preview": "vite preview",
     "typecheck": "tsc",
     "lint": "oxlint --deny-warnings src tools e2e",
