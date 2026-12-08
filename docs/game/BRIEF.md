@@ -6,7 +6,7 @@
 
 ## 1. Shrnutí
 
-Klepni na okrajový magnet, posuň všechny krabice v jeho pruhu o jedno pole a doruč každou do doku se stejným symbolem.
+Klepni na okrajový magnet, posuň všechny krabice v jeho pruhu o jedno pole a doruč každou do doku stejné barvy.
 
 Jádro je pořadí tahů na sdílených trasách. Když krabice opustí desku, uvolní místo za sebou a dok funguje dál jako magnet. Ze snímku nebo animace má být poznat, že jeden magnet táhne dvě krabice a že jiný magnet přesměruje jednu z nich na křížení. Nejbližší hry používají okrajové magnety pro vedení robota bludištěm nebo dávají robotům schopnosti po dosažení doků. Identitu Parcel Pull tvoří pevné okrajové ovladače, jednotný krok o jedno pole a doručení, které uvolní desku. [Průzkum konkurence](RESEARCH.md)
 
@@ -20,10 +20,10 @@ Pro příležitostné hráče hlavolamů, sezení 2–10 minut, jednotlivé desk
 
 ## 3. Pravidla
 
-Mřížka má 3–5 sloupců a 2–4 řádky. Pole je volné, obsazené jednou krabicí nebo zdí. Každý symbol `A`, `B`, `C` v jedné úrovni má právě 1 krabici a 1 odpovídající dok. Na některých pozicích vně hran stojí okrajové magnety. Dok je magnet se symbolem. Neutrální magnet má šipku a žádnou cílovou krabici. Magnet může být aktivován libovolně opakovaně.
+Mřížka má 3–5 sloupců a 2–4 řádky. Pole je volné, obsazené jednou krabicí nebo zdí. Každá zásilka `A`, `B`, `C` (v záznamu úrovně, hráč vidí jen barvu: cyan, jantarová, magenta) má v jedné úrovni právě 1 krabici a 1 odpovídající dok. Na některých pozicích vně hran stojí okrajové magnety. Dok je magnet v barvě své zásilky. Neutrální magnet má šipku a žádnou cílovou krabici. Magnet může být aktivován libovolně opakovaně.
 
 1. Vyber jeden magnet. Jeho pruh je právě řádek nebo sloupec, který se s ním stýká.
-2. Projdi pole pruhu od pole u magnetu k protějšímu okraji. Každou krabici zpracuj jednou. Krabice nejblíž okraji v jeho prvním poli může opustit desku jedině tehdy, když má magnet stejný symbol. Krabice na dalších polích se posune o právě 1 pole k magnetu, pokud je cílové pole v okamžiku vyhodnocení volné.
+2. Projdi pole pruhu od pole u magnetu k protějšímu okraji. Každou krabici zpracuj jednou. Krabice nejblíž okraji v jeho prvním poli může opustit desku jedině tehdy, když je magnet dokem její zásilky (stejná barva). Krabice na dalších polích se posune o právě 1 pole k magnetu, pokud je cílové pole v okamžiku vyhodnocení volné.
 3. Pozdější krabice může vstoupit do pole, které právě uvolnila dřívější krabice. Změny se vykreslí společně. Krabice, která se teprve posunula na kraj, potřebuje k doručení další tah.
 4. Jakmile na desce žádná krabice nezbývá, vyhodnoť výhru. Za úspěšný tah, který změní alespoň jednu pozici nebo doručí zásilku, přičti 1 bez ohledu na počet přesunutých krabic.
 5. Mezi tahy má hráč neomezené `Undo` a `Restart`. Undo obnoví předchozí pozice i počet tahů. Restart vrátí vstupní stav a vynuluje tahy i historii. Spotřebovaná nápověda se počítá dál podle §12.
@@ -47,13 +47,13 @@ Mřížka má 3–5 sloupců a 2–4 řádky. Pole je volné, obsazené jednou k
 Úrovně 1–40 žádný z těchto prvků nemají a hrají se beze změny. Desky bez nových prvků mají stejná pravidla i klíče stavů jako dřív.
 
 - **Volné pole** je pole bez zdi, bez krabice nebo bedny a bez zavřené brány. Platí pro přitahování i odpuzování.
-- **Bedna** (nejvýše 1 na desku) je pohyblivá překážka bez symbolu. Magnet ji v pruhu táhne stejně jako krabici o 1 pole, blokuje ostatní a je jimi blokována. Desku nikdy neopustí, ani v krajním poli doku se symbolem. Na výhru nemá vliv: výhra nastane, jakmile nezbývá žádná krabice, i když bedna zůstane na desce. Tah, který posune jen bednu, je účinný: počítá se do tahů, zapíše se do historie a přepínacímu magnetu přepne polaritu.
+- **Bedna** (nejvýše 1 na desku) je pohyblivá překážka bez barvy zásilky. Magnet ji v pruhu táhne stejně jako krabici o 1 pole, blokuje ostatní a je jimi blokována. Desku nikdy neopustí, ani v krajním poli doku. Na výhru nemá vliv: výhra nastane, jakmile nezbývá žádná krabice, i když bedna zůstane na desce. Tah, který posune jen bednu, je účinný: počítá se do tahů, zapíše se do historie a přepínacímu magnetu přepne polaritu.
 - **Přepínací magnet** (nejvýše 2 na desku, jen neutrální) začíná v režimu přitahování. Po každém účinném tahu tímto magnetem se jeho polarita přepne. Bezvýsledný tah polaritu nemění. Při odpuzování se pruh projde od protějšího okraje směrem k magnetu a každá krabice nebo bedna se posune o 1 pole od magnetu, pokud je cílové pole v okamžiku vyhodnocení volné. Pozdější kus může vstoupit do pole, které uvolnil dřívější. Na protějším okraji nic nevypadne, ani když tam stojí dok se shodným symbolem. Polarita je součást stavu: Undo ji vrací, Restart vrátí výchozí polaritu všech přepínacích magnetů.
 - **Spínač a brána** (nejvýše 1 dvojice). Brána je v daném tahu otevřená, právě když na začátku tahu stojí na spínači krabice nebo bedna. Během tahu se stav brány nemění, ani když kus spínač opustí nebo na něj vstoupí. Zavřená brána blokuje vstup jako zeď. Co v bráně stojí, může odejít vždy, takže krabici v bráně na krajním poli lze doručit i při zavřené bráně. Spínač je běžné pole, na které lze vstoupit. Na začátku nestojí na spínači ani v bráně žádná krabice ani bedna. Zobrazený stav brány je stav platný pro příští tah.
 
 ## 4. Ovládání
 
-Myš a dotyk aktivují magnet kliknutím či klepnutím. Pevná šipka každého ovladače ukazuje směr přitažení, symbol na doku značí přijímanou krabici. Poloha kurzoru ani délka stisku směr nemění. Tab prochází ovladače po obvodu od severní hrany zleva ve směru hodinových ručiček, pak ovládací panel. Enter a mezerník aktivují zaměřené tlačítko. `Z` vrací tah, `R` restartuje a Escape otevře pauzu během hry nebo zavře dialog podle §10 (dělá totéž co křížek). Horní lišta (§10) je v pořadí Tab za ovládacím panelem. U nápovědy odpovídá pokračování, u zablokované trasy, došlých tahů a čekání na reklamu nemá žádný účinek. Klávesové zkratky platí jen v zaměřené hře, bez opakování při držení klávesy. Fokus má viditelný rámeček.
+Myš a dotyk aktivují magnet kliknutím či klepnutím. Pevná šipka každého ovladače ukazuje směr přitažení, barva doku značí přijímanou krabici. Poloha kurzoru ani délka stisku směr nemění. Tab prochází ovladače po obvodu od severní hrany zleva ve směru hodinových ručiček, pak ovládací panel. Enter a mezerník aktivují zaměřené tlačítko. `Z` vrací tah, `R` restartuje a Escape otevře pauzu během hry nebo zavře dialog podle §10 (dělá totéž co křížek). Horní lišta (§10) je v pořadí Tab za ovládacím panelem. U nápovědy odpovídá pokračování, u zablokované trasy, došlých tahů a čekání na reklamu nemá žádný účinek. Klávesové zkratky platí jen v zaměřené hře, bez opakování při držení klávesy. Fokus má viditelný rámeček.
 
 Dotykové cíle jsou minimálně 44 × 44 CSS px. Během pohybu (160 ms) nebo bezvýsledného pulzu (100 ms) se další vstup k tahu, Undo a Restart zahodí. Po animaci přijme další samostatnou aktivaci i na stejném magnetu. Zrušení dotyku, gesto mimo ovladač a dotek mřížky nemění stav. Dialog, reklama a skrytá karta blokují vstupy do plochy.
 
@@ -100,7 +100,7 @@ Doplňková validace vyžaduje stejně dlouhé řádky, nejvýše 1 magnet na da
 ]
 ```
 
-Úroveň 1 učí dvojkrok doručení. Úroveň 2 přidá neutrální magnet a první odbočení. Úroveň 3 přidá druhý symbol a ukáže emergentní společný pohyb dvou krabic i blokování cizího doku. Úrovně 4–5 kombinují křížení a protilehlé magnety. Úroveň 6 přidá zeď. Úrovně 7–9 procvičují pořadí a obcházení překážek. Úroveň 10 přidá třetí symbol. Od úrovně 11 rostou kombinace dosavadních prvků.
+Úroveň 1 učí dvojkrok doručení. Úroveň 2 přidá neutrální magnet a první odbočení. Úroveň 3 přidá druhou barvu a ukáže emergentní společný pohyb dvou krabic i blokování cizího doku. Úrovně 4–5 kombinují křížení a protilehlé magnety. Úroveň 6 přidá zeď. Úrovně 7–9 procvičují pořadí a obcházení překážek. Úroveň 10 přidá třetí barvu. Od úrovně 11 rostou kombinace dosavadních prvků.
 
 | Úrovně | Formát | Minimum tahů od startu | Počet stejně krátkých řešení |
 |---|---|---:|---:|
@@ -158,7 +158,7 @@ Fáze končí po přijetí 100 kandidátů nebo po 200 000 pokusech. Kurátor z 
 
 1. Po zahájení úrovně 1 pulzuje západní dok, pruh a šipka k doku. Po prvním tahu se pulz přesune na mezeru mezi krabicí a dokem. Druhý tah spustí animaci doručení.
 2. Úroveň 2 po 1500 ms bez vstupu na 600 ms zvýrazní západní neutrální magnet. Po přesunu označí jižní dok. Výukové zvýraznění lze ignorovat, ovládání zůstává stejné.
-3. Úroveň 3 před prvním vstupem spojí symboly krabic a jejich doky krátkým pulzem. První účinný tah ukáže celý pruh i pohyb obou krabic, pokud jsou v něm. Při cizím doku se při pokusu zobrazí 100ms obrys nesouladu na krabici i doku. Další krok si volí hráč.
+3. Úroveň 3 před prvním vstupem spojí krabice a jejich doky stejné barvy krátkým pulzem. První účinný tah ukáže celý pruh i pohyb obou krabic, pokud jsou v něm. Při cizím doku se při pokusu zobrazí 100ms obrys nesouladu na krabici i doku. Další krok si volí hráč.
 4. Nové prvky z §3 se učí stejně neverbálně, bez textového okna. Při zahájení výukové desky bez provedeného tahu dostane nový prvek na 1500 ms akcentový obrys s mezerou od vlastního rámu, akcentově tónovanou plochu a pulz: úroveň 41 bednu, úroveň 53 přepínací magnet a úroveň 65 spínač i bránu. Po vstupu myší nebo dotykem nemá první magnet viditelný rámeček fokusu, aby zvýraznění zůstalo hlavní věcí na desce. Po vstupu klávesnicí rámeček fokusu zůstává. Zvýraznění neblokuje vstup, první účinný tah ho ukončí a po návratu na začátek (Undo, Restart, pokračování z pauzy) se ukáže znovu. Při omezeném pohybu je obrys statický a zmizí po 120 ms. Čtečka obrazovky dostane popis prvků podle §10, ne výukový text.
 
 ## 7. Skóre a odměny
@@ -187,11 +187,11 @@ Industriální neonová třídírna. Hra je vždy tmavá: zčernalá ocel, cyan 
 
 **Kulisy.** `bg-l.webp` (1536 × 1024) pro okna s poměrem stran alespoň 1,2, jinak `bg-p.webp` (1024 × 1536). Kulisa vyplní okno jako cover, vystředěná, ale nikdy tak, aby se ořízl její neonový rám (vnější hrana na šířku x 25–75 %, y 14–86 %, na výšku x 12–88 %, y 22–70 %). Na šířku do poměru 1,78 (16:9 včetně 1366 × 768) jde ořez jen nahoře a dole (při 16:9 asi 8 % z každé strany), užší okna ořežou boky. Širší okna (ultrawide) ukážou kulisu ve velikosti pro 1,78 a boky vyplní rozmazané a ztmavené pokračování téže kulisy. Na výšku se kulisa ořezává jen do stran, protože pás pod panelem nese ovládání. Na velmi vysokých telefonech, kde by ořez do stran sáhl na rám (např. 390 × 844), se kulisa zastaví na rámu a nahoře a dole zůstane úzký rozmazaný pás. Na téměř čtvercových oknech na výšku má kulisa výšku okna a boky jsou rozmazané. Úvodní karta i deska se středí na střed panelu v obrázku, ne na střed okna. Prázdný tmavý panel s cyan rámečkem (uvnitř rámečku na šířku x 24,9–75,1 %, y 19,4–80,6 %; na výšku x 12,4–87,5 %, y 23,6–69,3 %) nese mřížku s magnety, která je v něm vystředěná a zabírá ho co nejvíc (buňka nejvýše 120 px). Na šířku stojí název, úroveň, tahy a tlačítka ve sloupci v klidné levé části (x 3–23 % kulisy, šířka 168–300 px), na výšku je název nahoře a tahy s tlačítky v dolním pásu pod panelem. Když by buňka v panelu klesla pod 44 px, deska zůstane na 44 px a smí přesáhnout rámeček panelu, nikdy ale pod ovládání. Rozvržení počítá `src/ui/scene.ts`.
 
-**Kusy.** Kreslené shora, z `PIECES.png` rozřezané podle průhlednosti na 12 obrázků WebP (`src/assets/pieces/`, skript `tools/assets/cut_pieces.py`): krabice modrá (kruh), jantarová (trojúhelník) a fialová (čtverec), bedna, zeď, spínač, magnety cyan, jantarový a fialový (doky pro kruh, trojúhelník a čtverec), bílý neutrální magnet, brána zavřená a otevřená. Barvy zásilek `#1FA2FF`, `#FFAD1F` a `#C94DFF` slouží jen záři a jiskrám.
+**Kusy.** Kreslené shora, z `PIECES.png` rozřezané podle průhlednosti na 12 obrázků WebP (`src/assets/pieces/`, skript `tools/assets/cut_pieces.py`): krabice s páskou modrou (zásilka cyan), jantarovou a purpurovou, bedna, zeď, spínač, magnety cyan, jantarový a purpurový (doky), bílý neutrální magnet, brána zavřená a otevřená. Barvy zásilek `#1FCBD5`, `#FFAD1F` a `#D634D8` slouží záři doku při doručení a jiskrám.
 
-- Symbol zásilky je neonová trubice: tlustší obrys tvaru v neonové barvě zásilky (kruh cyan `#2EE6FF`, trojúhelník jantarový `#FFB627`, čtverec fialový `#D27BFF`) s tenkým bílým jádrem a září. Na krabici leží na tmavém kovovém štítku, který zakrývá světlý štítek obrázku; neon má vůči nejsvětlejšímu místu štítku kontrast nejméně 4,75:1, bílé jádro 12,45:1. Na doku je symbol přímo na tmavém čele magnetu. Rozlišení tvarem zůstává, takže symboly jsou čitelné i v odstínech šedi.
-- Magnet má na obrázku čelo nahoře. Otáčí se podle hrany čelem do mřížky (spodní hrana 0°, horní 180°, levá 90°, pravá −90°), symbol zůstává svisle. Magnet stojí na vnějších 70 % svého pole, zbylý pruh u mřížky patří chevronu. Splněný dok trvale svítí.
-- Každý magnet i dok má v mezeře mezi sebou a deskou neonový dvojitý chevron (»), ne přes sprite ani přes symbol doku. Ukazuje, kam magnet posouvá krabice, tedy k magnetu. Je to tenká čára s jemnou září v barvě cívky: neutrální magnet bílá, dok barva své zásilky. Nemá bílé jádro, takže nesplývá se symboly. Měří asi 60 × 28 % buňky, nejméně 27 × 14 px. Světlo jím pomalu běží k magnetu (cyklus 1,5 s) a při tahu magnetem krátce silněji blikne; při omezeném pohybu svítí staticky a nebliká.
+- Krabice ani dok nemají symbol; k sobě patří jen barvou. Neonové barvy zásilek: cyan `#2EE6FF`, jantarová `#FFB627`, magenta `#F04DFF`. Krabice má místo světlého štítku z obrázku svítící panel v neonové barvě zásilky a kolem sebe záři v téže barvě. Dok má záři, chevron a cívku v barvě zásilky, kterou přijímá. Neutrální magnet zůstává bílý bez barevné záře; bedna, zeď, spínač a brána se nemění. Čtečka obrazovky jmenuje barvu (`Cyan dock`, `Tyrkysový dok`, `Magenta parcel`, `Purpurová zásilka`). Rozlišitelnost: CIEDE2000 mezi neonovými barvami i barvami obrázků zásilek nejméně 44,8 (práh 20), proti bílé neutrálního magnetu nejméně 25,5, proti šedé magnetu, průměru kulisy a ploše desky nejméně 32. Cyan a jantar mají stejný odstín jako neonové trubky kulisy (ΔE do 5), kusy ale leží na tmavé ploše desky. Ve stupních šedi se cyan a jantar rozliší hůř; rozlišení tvarem bylo zrušeno rozhodnutím Petra 8. 12. 2026.
+- Magnet má na obrázku čelo nahoře. Otáčí se podle hrany čelem do mřížky (spodní hrana 0°, horní 180°, levá 90°, pravá −90°). Magnet stojí na vnějších 70 % svého pole, zbylý pruh u mřížky patří chevronu. Splněný dok trvale svítí.
+- Každý magnet i dok má v mezeře mezi sebou a deskou neonový dvojitý chevron (»), ne přes sprite. Ukazuje, kam magnet posouvá krabice, tedy k magnetu. Je to tenká čára s jemnou září v barvě cívky: neutrální magnet bílá, dok barva své zásilky. Měří asi 60 × 28 % buňky, nejméně 27 × 14 px. Světlo jím pomalu běží k magnetu (cyklus 1,5 s) a při tahu magnetem krátce silněji blikne; při omezeném pohybu svítí staticky a nebliká.
 - **Přepínací magnet** je bílý magnet v kruhovém prstenci se stejným chevronem. Chevron ukazuje aktuální režim: při přitahování k magnetu v cyan, při odpuzování do desky v jantarové. Přitahování má plný cyan prstenec, odpuzování čárkovaný jantarový, takže režim rozliší i hráč, který nevnímá barvu ani směr chevronu.
 - **Volná pole** jsou tmavá kovová podlaha s jemným vzorem a zkosením, spáry tvoří tmavé lože desky mezi poli. Zeď, spínač a brána jsou obrázky na poli, brána přepíná mezi zavřeným a otevřeným obrázkem. Bedna se pohybuje stejnou animací jako krabice a při omezeném pohybu se přesune hned.
 - Výukové a nápovědní zvýraznění zůstávají obrysy: cyan pro výuku, jantar pro nápovědu.
@@ -210,7 +210,7 @@ Minimum herní plochy je 320 × 480 CSS px na výšku a 568 × 320 na šířku p
   Undo  Restart  Hint   Moves 0 (Left 6)
 ```
 
-Náčrt schematicky ukazuje hrany, neutrální ovladače a doky se symbolem. Přesné polohy určuje záznam úrovně.
+Náčrt schematicky ukazuje hrany, neutrální ovladače a doky; písmena v náčrtu jsou jen zápis, hráč vidí barvu. Přesné polohy určuje záznam úrovně.
 
 ## 10. Obrazovky a stavy
 

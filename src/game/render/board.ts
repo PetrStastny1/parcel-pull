@@ -8,6 +8,9 @@ export type TutorialFeature = 'crate' | 'toggle' | 'switch' | 'gate'
 const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
+// Color alone pairs a parcel with its dock, so the screen reader names the color, not the letter.
+const dockColors: Record<Parcel, MessageKey> = { A: 'dockCyan', B: 'dockAmber', C: 'dockMagenta' }
+const parcelColors: Record<Parcel, MessageKey> = { A: 'parcelCyan', B: 'parcelAmber', C: 'parcelMagenta' }
 const arrows: Record<Side, string> = { N: '↑', E: '→', S: '↓', W: '←' }
 const opposite: Record<Side, Side> = { N: 'S', E: 'W', S: 'N', W: 'E' }
 const directions: Record<Side, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
@@ -22,14 +25,6 @@ function tile(column: number, row: number, className: string) {
 function place(element: HTMLElement, column: number, row: number) {
   element.style.setProperty('--column', String(column))
   element.style.setProperty('--row', String(row))
-}
-
-function symbol(parcel: Parcel) {
-  const shape = document.createElement('span')
-  shape.className = 'parcel-symbol'
-  shape.dataset.parcel = parcel
-  shape.setAttribute('aria-hidden', 'true')
-  return shape
 }
 
 // A slide from an offset in cells: the parcel stretches along its path, squashes as it stops and hops once.
@@ -108,7 +103,6 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     if (magnet.parcel) {
       button.classList.add('dock')
       button.dataset.parcel = magnet.parcel
-      button.append(symbol(magnet.parcel))
     }
     let touchEndedOutside = false
     button.addEventListener('pointerdown', () => { touchEndedOutside = false })
@@ -129,7 +123,6 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     const box = tile(0, 0, 'parcel')
     box.dataset.parcel = parcel
     box.setAttribute('aria-hidden', 'true')
-    box.append(symbol(parcel))
     element.append(box)
     return [parcel, box] as const
   })) as Record<Parcel, HTMLDivElement>
@@ -142,8 +135,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   if (crate) pieces.push(['crate', crate])
 
   const magnetLabel = (copy: Copy, magnet: Magnet, state: State) => {
-    const values = { side: copy(sides[magnet.side]), index: magnet.index + 1, parcel: magnet.parcel ?? '' }
-    if (magnet.parcel) return copy('dock', values)
+    const values = { side: copy(sides[magnet.side]), index: magnet.index + 1 }
+    if (magnet.parcel) return copy('dock', { ...values, color: copy(dockColors[magnet.parcel]) })
     if (magnet.toggle === undefined) return copy('magnet', values)
     return copy(isRepelling(state, magnet) ? 'toggleMagnetPushing' : 'toggleMagnetPulling', values)
   }
@@ -164,7 +157,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       button.classList.toggle('fulfilled', Boolean(magnet.parcel && state[magnet.parcel] < 0))
     }
     return [
-      ...parcels.filter((parcel) => state[parcel] >= 0).map((parcel) => copy('parcelPosition', { parcel, ...at(state[parcel]) })),
+      ...parcels.filter((parcel) => state[parcel] >= 0).map((parcel) => copy('parcelPosition', { color: copy(parcelColors[parcel]), ...at(state[parcel]) })),
       ...state.crate === undefined ? [] : [copy('cratePosition', at(state.crate))],
       ...level.gate ? [copy(isGateOpen(level, state) ? 'gateIsOpen' : 'gateIsClosed')] : [],
     ].join(' ')
