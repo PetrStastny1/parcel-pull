@@ -1,30 +1,25 @@
 # Stav projektu: předělávka vzhledu, pocitu a odměn
 
-Předchozí stav (100 úrovní) je v historii gitu a v [REPORT.md](REPORT.md).
+Předchozí stav (100 úrovní) je v historii gitu. Plán: [PLAN.md](PLAN.md), rozhodnutí: [LOG.md](../decisions/LOG.md).
 
-Větev návrhu: `design/redesign-variants` (varianty, do `main` se nemerguje celá). Stavba půjde z `main` do `release/redesign`, z variant se přenese jen vybraná do `docs/design/approved/`.
+Integrační větev `release/redesign` (`.worktrees/release`). Vzhled: **Sklo** (Petr, 10. 12.). Varianty zůstávají na `design/redesign-variants`, do `main` nejdou.
+Oprávnění: push, PR a `gh pr merge` po zeleném CI a kontrole celku bez blockeru a majoru; bez force.
 
-## Hotovo (10. 12. 2026)
-- Průzkum žánru `docs/design/RESEARCH.md`, bible `docs/design/STYLE.md` (návrh pro všechny varianty).
-- Varianty A (hračkové překladiště), B (městečko), C (dřevěná magnetická hra) v `docs/design/variants/`, zadání `SPEC.md`.
-- Kritik navrhl 3 úpravy hratelnosti: 1. jedno klepnutí = celá jízda, 2. víc zásilek od barvy (vyžaduje 1), 3. konec skryté prohry (tahy jen pro hvězdy). Manažer ověřil řešičem: při celé jízdě zůstane řešitelných 45 ze 100 desek, průměrné minimum 9,1 tahu (dnes 18,6 na všech 100).
+## Hotovo
+- WP-R (pravidla jízdy, 100 úrovní, 0 z 92 triviálních) a WP-S (uložení v5, odměny v logice) zkontrolované a sloučené. 6 unit testů a e2e čeká na WP-F.
 
-## Rozhodnuto a běží
-- První tři varianty odmítnuté (dětské). Nové tři (Sklo, Bonbon, Kraft) v `docs/design/variants2/`.
-- Hratelnost: 1 ano, 2 později, 3 ano. Plán schválil arbitr (PLAN.md).
-- Vlna 1: `wp/rules` (.worktrees/rules), `wp/save` (.worktrees/save). Zadání v `.handoff/TASK.md` worktree.
-
-## Vzhled
-- Vybrané **Sklo** (10. 12., 23:10). Předloha: `docs/design/prototype/` (z `variants2/sklo` na větvi `design/redesign-variants`).
-- Otevřený bod na první aktualizaci: vzhled „Noční sklad“ (tmavá varianta Bonbon z téže větve) jako nejdražší položka obchodu.
+## Běží
+- WP-F `wp/flow` (`.worktrees/flow`, opus): průběh hry, rozdělení obrazovek do `src/ui/screens/`, e2e. Zadání v jeho `.handoff/TASK.md`.
+- Design `wp/design` (`.worktrees/design`): D1 obrazovky, bible, FEEL; D2 obrázky, vzhledy obchodu, obaly. Zadání v jeho `.handoff/TASK.md`.
 
 ## Potom
-1. Designér: `approved/`, dočištěná bible, `FEEL.md`, zbylé obrazovky (schvaluje manažer).
-2. `PLAN.md` a arbitr. Známé body pro plán: načítání profilu dnes zahazuje výsledek s méně tahy, než je minimum desky, takže změna desek by zamkla úrovně (nutná migrace); reklama „+5 tahů“ závisí na limitu tahů; desku na výšku překlopit podle úhlopříčky.
-3. Vlny balíčků podle plánu, kontrola celku, PR, CI.
+1. Kontrola WP-F (reviewer opus + Codex, týká se odměn), schválení designu, sloučení obou.
+2. WP-V1–V4 souběžně podle souborů obrazovek: herní obrazovka a pohyb; výsledek, obchod, denní odměna, nápověda; úvod, úrovně, okna.
+3. Kontrola celku (reviewer opus, QA, Codex, designér, výkon), PR s tabulkou `docs/game/DIFFICULTY.md`, CI, merge, Pages.
+4. Balíček pro CrazyGames do `../parcel-pull-balicky/`, `REPORT.md`.
 
-## Průběh (10. 12., 23:05)
-- WP-R hotový na `wp/rules` (a59d5b7): 100 úrovní, 0 z 92 triviálních. Běží review. 5 testů v `src/game/run.test.ts` čeká na sloučení s WP-S.
-- WP-S na `wp/save` (6af139d): review Opus + Codex našlo blocker (nový klíč uložení) a 4 majory, opravuje vývojář na Opusu (pojistka). Pak sloučit oba balíčky do `release/redesign` najednou (release se pushem nasazuje jen po sloučení obou).
-- Další: WP-F (README ř. 29 odkazuje na zrušený `--selection`, BRIEF §6 a §15 mluví o starých návodech 41/53/65, `moveLimit` smazat, e2e na nové úrovně).
-- Brána vzhledu 2. kolo odeslaná (Sklo doporučené). Čeká se na výběr.
+## Otevřené body
+- Vzhled „Noční sklad“ (tmavá varianta Bonbon) jako nejdražší položka obchodu v první aktualizaci; „vláček“ (víc zásilek od barvy) později.
+- Minor WP-S: pauza 60 s mezi videi běží od žádosti o video, ne od jeho konce.
+- Minor WP-R: test prvků světa 61–80 je méně přesný, než by mohl být.
+- Přiměřenost úrovní 6–10 pro lidi a plynulost na slabém Chromebooku nejsou ověřené.
