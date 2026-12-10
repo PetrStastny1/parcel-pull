@@ -327,7 +327,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   const rideTime = (cells: number) => 140 + 70 * cells
   // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
   // `motion` is 'ride' for a pull, or the milliseconds of a plain glide for undo and restart; nothing shows the state at once.
-  // Returns how long the board is busy.
+  // Returns how long the board is busy and, when a piece enters a dock, when that happens.
   const show = (state: State, previous?: State, magnet?: Magnet, motion?: 'ride' | number) => {
     const turn = ++revision
     current = state
@@ -337,6 +337,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       if (candidate.toggle !== undefined) button.dataset.polarity = isRepelling(state, candidate) ? 'push' : 'pull'
     }
     let busy = 0
+    let docked: number | undefined
     for (const [piece, box] of pieces) {
       for (const animation of box.getAnimations()) {
         // A new turn may replace the parcel animation just as the dock starts glowing.
@@ -386,6 +387,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           delivery.cancel()
         }
         busy = Math.max(busy, ride + 220)
+        docked = ride * 0.7
       } else if (old < 0) {
         box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 120, easing: 'ease-out' })
         busy = Math.max(busy, 120)
@@ -405,7 +407,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         busy = Math.max(busy, total)
       }
     }
-    return busy
+    return { busy, docked }
   }
 
   // The white flash that runs across the board at the win.
