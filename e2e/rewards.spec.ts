@@ -52,7 +52,7 @@ test.describe('rewards', () => {
     // Reduced motion shows the result at once: no confetti and no falling stars.
     await expect(page.locator('.confetti')).toHaveCount(0)
     expect(await result.locator('.star').first().evaluate((star) => getComputedStyle(star).animationName)).toBe('none')
-    expect(await stored(page)).toMatchObject({ version: 4, streak: 3, coins: 100 })
+    expect(await stored(page)).toMatchObject({ version: 5, streak: 3, coins: 100 + 15 })
 
     await result.getByRole('button', { name: 'Menu', exact: true }).click()
     await expect(statistic(page, 'Win streak')).toHaveText('3')
@@ -70,7 +70,7 @@ test.describe('rewards', () => {
     const result = page.getByRole('dialog', { name: 'Level 10 complete' })
     await expect(result.getByText('Levels to the next chest: 10')).toBeVisible()
     await expect(result.getByText(/Chest opened/)).toHaveCount(0)
-    expect(await stored(page)).toMatchObject({ coins: 30, chestsOpened: 1 })
+    expect(await stored(page)).toMatchObject({ coins: 30 + 15, chestsOpened: 1 })
   })
 
   test('counts down to the next chest after an ordinary win', async ({ page }) => {
@@ -83,8 +83,8 @@ test.describe('rewards', () => {
     await expect(result.getByText(/Chest opened/)).toHaveCount(0)
   })
 
-  test('restarting a board in play breaks the streak, a fresh restart does not', async ({ page }) => {
-    await seed(page, { version: 4, sound: false, hints: 0, results: {}, streak: 4, coins: 0 })
+  test('restarting a board never breaks the streak, leaving it does', async ({ page }) => {
+    await seed(page, { version: 5, sound: false, hints: 0, results: {}, streak: 4, coins: 0 })
     await page.goto('/')
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await page.getByRole('button', { name: 'Restart', exact: true }).click()
@@ -93,18 +93,38 @@ test.describe('rewards', () => {
     await expect(page.locator('.moves')).toHaveText('Moves: 1')
     await page.getByRole('button', { name: 'Restart', exact: true }).click()
     await expect(page.locator('.moves')).toHaveText('Moves: 0')
+    expect((await stored(page)).streak).toBe(4)
+    await page.locator('button[data-magnet="W1A"]').click()
+    await expect(page.locator('.moves')).toHaveText('Moves: 1')
+    await page.getByRole('button', { name: 'Home', exact: true }).click()
+    await page.getByRole('button', { name: 'Leave', exact: true }).click()
     await expect.poll(async () => (await stored(page)).streak).toBe(0)
   })
 
-  test('running out of moves breaks the streak', async ({ page }) => {
+  test('a long run is not lost on the old limit and keeps the streak', async ({ page }) => {
     const start = levels[0].initial
-    const run = { level: 1, positions: start, history: Array.from({ length: 5 }, () => start), won: false, bonus: false, bonusRequested: false }
-    await seed(page, { version: 4, sound: false, hints: 0, results: {}, streak: 6, coins: 0, run })
+    const run = { level: 1, positions: start, history: Array.from({ length: 12 }, () => start), won: false }
+    await seed(page, { version: 5, sound: false, hints: 0, results: {}, streak: 6, coins: 0, run })
     await page.goto('/')
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await page.locator('button[data-magnet="W1A"]').click()
-    await expect(page.getByRole('dialog', { name: 'Out of moves' })).toBeVisible()
-    await expect.poll(async () => (await stored(page)).streak).toBe(0)
+    await expect(page.locator('.moves')).toHaveText('Moves: 13')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect((await stored(page)).streak).toBe(6)
+  })
+
+  test('pays 5 coins per new star with the result and nothing for the same stars after a new game', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await solve(page, 1)
+    await expect(page.getByRole('dialog', { name: 'Level 1 complete' })).toBeVisible()
+    expect(await stored(page)).toMatchObject({ version: 5, coins: 15, paidStars: { 1: 3 }, doubling: { level: 1, coins: 15 } })
+    await page.getByRole('button', { name: 'Replay', exact: true }).click()
+    await expect(page.locator('.moves')).toHaveText('Moves: 0')
+    expect((await stored(page)).doubling).toBeUndefined()
+    await solve(page, 1)
+    await expect(page.getByRole('dialog', { name: 'Level 1 complete' })).toBeVisible()
+    expect(await stored(page)).toMatchObject({ coins: 15, doubling: undefined })
   })
 })
 

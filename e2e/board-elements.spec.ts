@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
-import { isRepelling, isWon, moveLimit, positionKey, pull } from '../src/game/logic/game.ts'
+import { isRepelling, isWon, positionKey, pull } from '../src/game/logic/game.ts'
 import type { DistanceTable, Level, Magnet, State } from '../src/game/logic/game.ts'
 import { levels } from '../src/levels/index.ts'
 import cs from '../src/i18n/cs.json' with { type: 'json' }
@@ -53,23 +53,6 @@ function shortestRouteTo(level: Level, goal: (state: State, previous: State) => 
 function blockingRoute(level: Level) {
   const table = distances(level)
   return shortestRouteTo(level, (state) => !isWon(state) && table[positionKey(state)] === undefined)
-}
-
-// Depth-first: exactly `moveLimit` effective moves that neither win nor block.
-function exhaustingRoute(level: Level) {
-  const table = distances(level)
-  const walk = (state: State, route: Magnet[]): Magnet[] | undefined => {
-    if (route.length === moveLimit(level)) return route
-    for (const { magnet, next } of successors(level, state)) {
-      if (!solvable(table, next)) continue
-      const found = walk(next, [...route, magnet])
-      if (found) return found
-    }
-    return undefined
-  }
-  const route = walk(level.initial, [])
-  if (!route) throw new Error(`Level ${level.id} cannot run out of moves`)
-  return route
 }
 
 function hintedMagnet(level: Level) {
@@ -441,7 +424,7 @@ test('restores the crate, toggle polarity and Undo history after a reload', asyn
   await expect(action(page, en.undo)).toBeDisabled()
 })
 
-// The crate tutorial board 41 can neither block nor run out of moves, so the first full crate board stands in.
+// The crate tutorial board 41 cannot block, so the first full crate board stands in.
 for (const { feature, level } of [
   { feature: 'crate', level: levels[45] },
   { feature: 'toggle magnet', level: toggleLevel },
@@ -457,24 +440,19 @@ for (const { feature, level } of [
       await moves(page, 1)
     })
 
-    test('reports a blocked route and recovers with Undo', async ({ page }) => {
-      await openLevel(page, level)
+    test('marks Undo in a dead end without a window and recovers with it', async ({ page }) => {
+      await openLevel(page, level, { hints: 1 })
+      await expect(action(page, en.hint)).toBeEnabled()
       const route = blockingRoute(level)
       await play(page, route)
-      const blocked = page.getByRole('heading', { name: en.routeBlocked })
-      await expect(blocked).toBeVisible()
-      await page.getByRole('dialog').getByRole('button', { name: en.undo, exact: true }).click()
-      await expect(blocked).toBeHidden()
+      await expect(action(page, en.hint)).toBeDisabled()
+      await expect(page.getByRole('status')).toContainText(en.deadEnd)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
+      await action(page, en.undo).click()
+      await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
+      await expect(action(page, en.hint)).toBeEnabled()
       await moves(page, route.length - 1)
-    })
-
-    test('runs out of moves at the limit', async ({ page }) => {
-      await openLevel(page, level)
-      const route = exhaustingRoute(level)
-      await play(page, route)
-      await expect(page.getByRole('heading', { name: en.outOfMoves })).toBeVisible()
-      await page.getByRole('dialog').getByRole('button', { name: en.restart, exact: true }).click()
-      await moves(page, 0)
     })
   })
 }

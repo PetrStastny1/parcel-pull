@@ -145,7 +145,7 @@ test('unlocks the next level and starts it through the level picker', async ({ p
   await expect(moves(page, 0)).toBeVisible()
 })
 
-test('restores the third board, detects the blocked route, and accepts Undo and Restart', async ({ page }) => {
+test('restores the third board, marks the dead end, and accepts Undo and Restart', async ({ page }) => {
   await start(page)
   for (const route of routes.slice(0, 2)) {
     await pull(page, route)
@@ -167,16 +167,11 @@ test('restores the third board, detects the blocked route, and accepts Undo and 
   await expect(action(page, 'Undo')).toBeEnabled()
 
   await pull(page, 'N2')
-  const blocked = page.getByRole('heading', { name: 'Route blocked' })
-  await expect(blocked).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(blocked).toBeVisible()
-  await action(page, 'Levels').click()
-  await action(page, 'Back').click()
-  await expect(blocked).toBeVisible()
-  await expect(action(page, 'Levels')).toBeFocused()
-  await page.getByRole('dialog').getByRole('button', { name: 'Undo', exact: true }).click()
-  await expect(blocked).toBeHidden()
+  await expect(page.getByRole('status')).toContainText('Dead end')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(action(page, 'Undo')).toHaveAttribute('data-suggested', '')
+  await action(page, 'Undo').click()
+  await expect(action(page, 'Undo')).not.toHaveAttribute('data-suggested')
   await expect(parcelB).toHaveCSS('--row', '3')
   await expect(moves(page, 1)).toBeVisible()
 
@@ -307,12 +302,6 @@ test.describe('Czech compact layout', () => {
       if (!stage || !controls) throw new Error('Stage and controls must be visible')
       if (viewport.width / viewport.height >= 1.2) expect(controls.x + controls.width).toBeLessThanOrEqual(stage.x)
       else expect(controls.y).toBeGreaterThanOrEqual(stage.y + stage.height)
-      if (viewport.width === 568 && viewport.height === 320) {
-        const moves = await page.locator('.moves').boundingBox()
-        const badge = await page.locator('.moves-left').boundingBox()
-        expect(badge?.x).toBe(moves?.x)
-        expect(badge?.y).toBeGreaterThanOrEqual((moves?.y ?? 0) + (moves?.height ?? 0))
-      }
     }
   })
 })

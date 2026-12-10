@@ -43,7 +43,7 @@ test('an older tab writing the legacy key never touches levels 41+ or the curren
 
   const converted = JSON.parse((await stored(page, profileKey)) ?? 'null')
   expect(await stored(page, campaignKey)).toBeNull()
-  expect(converted.version).toBe(4)
+  expect(converted.version).toBe(5)
   expect(Object.keys(converted.results)).toHaveLength(41)
   expect(converted.run.level).toBe(42)
   expect(await stored(page, legacyKey)).toBe(seeded)
@@ -80,7 +80,7 @@ test('a tab of the previous 100-level build writing version 3 never touches the 
   await page.goto('/')
   await expect(page.locator('.title-coins dd')).toHaveText('100')
   const imported = JSON.parse((await stored(page, profileKey)) ?? 'null')
-  expect(imported).toMatchObject({ version: 4, coins: 100, streak: 0, hints: 1 })
+  expect(imported).toMatchObject({ version: 5, coins: 100, streak: 0, hints: 1 })
   expect(Object.keys(imported.results)).toHaveLength(12)
   expect(await stored(page, campaignKey)).toBe(seeded)
 
