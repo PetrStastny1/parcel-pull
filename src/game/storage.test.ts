@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { legacyLevelIds, levels } from '../levels/index.ts'
 import { parseBoard } from '../levels/boards.ts'
-import { moveLimit } from './logic/game.ts'
 import { freshRun, moveRun, undoRun } from './run.ts'
 import { applyProgressChange, chestCoins, hintPrice, readProgress, useSaveStore, writePreference, writeProgress } from './storage.ts'
 
