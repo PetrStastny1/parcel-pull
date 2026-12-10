@@ -14,8 +14,9 @@ Větev návrhu: `design/redesign-variants` (varianty, do `main` se nemerguje cel
 - Hratelnost: 1 ano, 2 později, 3 ano. Plán schválil arbitr (PLAN.md).
 - Vlna 1: `wp/rules` (.worktrees/rules), `wp/save` (.worktrees/save). Zadání v `.handoff/TASK.md` worktree.
 
-## Čeká
-- Brána vzhledu: výběr varianty. Do té doby žádný balíček, který mění vzhled.
+## Vzhled
+- Vybrané **Sklo** (10. 12., 23:10). Předloha: `docs/design/prototype/` (z `variants2/sklo` na větvi `design/redesign-variants`).
+- Otevřený bod na první aktualizaci: vzhled „Noční sklad“ (tmavá varianta Bonbon z téže větve) jako nejdražší položka obchodu.
 
 ## Potom
 1. Designér: `approved/`, dočištěná bible, `FEEL.md`, zbylé obrazovky (schvaluje manažer).
