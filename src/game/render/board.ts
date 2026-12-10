@@ -1,27 +1,61 @@
-import { isGateOpen, isRepelling } from '../logic/game.ts'
+import { isGateOpen, isRepelling, pull } from '../logic/game.ts'
 import type { Level, Magnet, Parcel, Side, State } from '../logic/game.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 
 export type Copy = (key: MessageKey, values?: Record<string, string | number>) => string
 export type TutorialFeature = 'crate' | 'toggle' | 'switch' | 'gate'
+// The picture paths live in the one look map; the caller binds the equipped skins and hands in the files.
+export type BoardLook = {
+  board: string
+  parcel: (parcel: Parcel) => string
+  dock: (parcel: Parcel, side: Side) => string
+  holder: (side: Side) => string
+  crate: string
+  wall: string
+  switch: string
+  gate: (open: boolean) => string
+}
+export type BoardOptions = {
+  look: BoardLook
+  // A portrait screen shows the board mirrored along its diagonal; this is only the display.
+  flipped: boolean
+}
+
 const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
 // Color alone pairs a parcel with its dock, so the screen reader names the color, not the letter.
 const dockColors: Record<Parcel, MessageKey> = { A: 'dockCyan', B: 'dockAmber', C: 'dockMagenta' }
 const parcelColors: Record<Parcel, MessageKey> = { A: 'parcelCyan', B: 'parcelAmber', C: 'parcelMagenta' }
-const arrows: Record<Side, string> = { N: '↑', E: '→', S: '↓', W: '←' }
 const opposite: Record<Side, Side> = { N: 'S', E: 'W', S: 'N', W: 'E' }
+const turned: Record<Side, Side> = { N: 'W', W: 'N', E: 'S', S: 'E' }
 const directions: Record<Side, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
+const arrowPaths: Record<Side, string> = {
+  N: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  S: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  W: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  E: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+}
+const chevronPaths: Record<Side, string> = {
+  N: '<path d="m5.5 15 6.5-6 6.5 6"/>',
+  S: '<path d="m5.5 9 6.5 6 6.5-6"/>',
+  W: '<path d="m15 5.5-6 6.5 6 6.5"/>',
+  E: '<path d="m9 5.5 6 6.5-6 6.5"/>',
+}
+const svgNamespace = 'http://www.w3.org/2000/svg'
 
-function tile(column: number, row: number, className: string) {
-  const element = document.createElement('div')
-  element.className = className
-  place(element, column, row)
-  return element
+const icon = (paths: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`
+
+function sprite(source: string, className: string) {
+  const image = document.createElement('img')
+  image.className = className
+  image.src = source
+  image.alt = ''
+  image.draggable = false
+  return image
 }
 
-function place(element: HTMLElement, column: number, row: number) {
+function spot(element: HTMLElement, column: number, row: number) {
   element.style.setProperty('--column', String(column))
   element.style.setProperty('--row', String(row))
 }
@@ -39,70 +73,119 @@ function slide(dx: number, dy: number): Keyframe[] {
   ]
 }
 
-// The glyph names the direction for tests and copy; CSS draws the neon chevron from data-direction.
-function point(arrow: HTMLElement, direction: Side) {
-  arrow.textContent = arrows[direction]
-  arrow.dataset.direction = direction
-}
+// The board is drawn from the top left corner of its first cell; the frame, docks and magnets reach outside it.
+// The cell size comes from the `--cell` property of the element or its parent.
+export function createBoard(level: Level, activate: (magnet: Magnet) => void, { look, flipped }: BoardOptions) {
+  const columns = flipped ? level.height : level.width
+  const rows = flipped ? level.width : level.height
+  const shown = (side: Side) => flipped ? turned[side] : side
+  // Display column and row of a logic cell, from zero.
+  const cellPosition = (index: number): [number, number] => {
+    const column = index % level.width
+    const row = Math.floor(index / level.width)
+    return flipped ? [row, column] : [column, row]
+  }
+  // The cell next to the magnet, where its lane starts.
+  const mouth = (magnet: Magnet) => cellPosition(magnet.lane[0])
 
-function cellPosition(level: Level, index: number): [number, number] {
-  return [index % level.width + 1, Math.floor(index / level.width) + 1]
-}
-
-function magnetPosition(magnet: Magnet, level: Level): [number, number] {
-  const line = magnet.index + 1
-  if (magnet.side === 'N') return [line, 0]
-  if (magnet.side === 'E') return [level.width + 1, line]
-  if (magnet.side === 'S') return [line, level.height + 1]
-  return [0, line]
-}
-
-export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   const element = document.createElement('div')
   element.className = 'board'
   element.setAttribute('role', 'group')
   element.setAttribute('aria-describedby', 'board-layout')
+  element.dataset.flipped = String(flipped)
+  element.style.setProperty('--columns', String(columns))
+  element.style.setProperty('--rows', String(rows))
+  element.style.setProperty('--img-board', `url(${look.board})`)
   const layout = document.createElement('p')
   layout.id = 'board-layout'
   layout.className = 'sr-only'
-  element.append(layout)
-  element.style.setProperty('--columns', String(level.width + 2))
-  element.style.setProperty('--rows', String(level.height + 2))
-  const bed = tile(1, 1, 'board-bed')
-  bed.setAttribute('aria-hidden', 'true')
-  element.append(bed)
+  const frame = document.createElement('div')
+  frame.className = 'board-glass'
+  frame.setAttribute('aria-hidden', 'true')
+  element.append(layout, frame)
 
   const cells = Array.from({ length: level.width * level.height }, (_, index) => {
-    const cell = tile(index % level.width + 1, Math.floor(index / level.width) + 1, 'cell')
-    if (level.walls.has(index)) cell.classList.add('wall')
-    if (level.gate?.switch === index) cell.classList.add('switch')
-    if (level.gate?.cell === index) cell.classList.add('gate')
+    const cell = document.createElement('div')
+    cell.className = 'cell'
+    const [column, row] = cellPosition(index)
+    spot(cell, column, row)
     cell.setAttribute('aria-hidden', 'true')
+    if (level.walls.has(index)) {
+      cell.classList.add('wall')
+      cell.style.zIndex = String(10 + row * 10)
+      cell.append(sprite(look.wall, 'sprite'))
+    }
+    if (level.gate?.switch === index) {
+      cell.classList.add('switch')
+      cell.style.zIndex = '2'
+      cell.append(sprite(look.switch, 'sprite'))
+    }
+    if (level.gate?.cell === index) {
+      cell.classList.add('gate')
+      cell.dataset.open = 'false'
+      cell.append(sprite(look.gate(false), 'sprite closed'), sprite(look.gate(true), 'sprite opened'))
+    }
     element.append(cell)
     return cell
   })
 
+  const lanes = new Map<Magnet, HTMLDivElement>()
+  const route = document.createElementNS(svgNamespace, 'svg')
+  route.setAttribute('class', 'route')
+  route.setAttribute('aria-hidden', 'true')
+  route.setAttribute('viewBox', `0 0 ${columns} ${rows}`)
+  element.append(route)
+
   const magnets = new Map<Magnet, HTMLButtonElement>()
   const clockwise = [...level.magnets].sort((first, second) => {
-    const order = 'NESW'.indexOf(first.side) - 'NESW'.indexOf(second.side)
-    return order || (first.side === 'S' || first.side === 'W' ? -1 : 1) * (first.index - second.index)
+    const order = 'NESW'.indexOf(shown(first.side)) - 'NESW'.indexOf(shown(second.side))
+    return order || (shown(first.side) === 'S' || shown(first.side) === 'W' ? -1 : 1) * (first.index - second.index)
   })
   for (const magnet of clockwise) {
+    const side = shown(magnet.side)
+    const horizontal = side === 'E' || side === 'W'
+    const [mouthColumn, mouthRow] = mouth(magnet)
+    const lane = document.createElement('div')
+    lane.className = 'lane'
+    lane.dataset.side = side
+    lane.setAttribute('aria-hidden', 'true')
+    spot(lane, horizontal ? 0 : mouthColumn, horizontal ? mouthRow : 0)
+    if (magnet.parcel) lane.dataset.parcel = magnet.parcel
+    element.append(lane)
+    lanes.set(magnet, lane)
+
     const button = document.createElement('button')
     button.type = 'button'
     button.className = magnet.toggle === undefined ? 'magnet' : 'magnet toggle'
     button.dataset.magnet = magnet.id
-    button.dataset.side = magnet.side
-    place(button, ...magnetPosition(magnet, level))
-    const arrow = document.createElement('span')
-    arrow.className = 'magnet-arrow'
-    point(arrow, magnet.side)
-    arrow.setAttribute('aria-hidden', 'true')
-    button.append(arrow)
+    button.dataset.side = side
+    spot(button, horizontal ? 0 : mouthColumn, horizontal ? mouthRow : 0)
     if (magnet.parcel) {
       button.classList.add('dock')
       button.dataset.parcel = magnet.parcel
+      button.append(sprite(look.dock(magnet.parcel, side), 'sprite'))
+    } else {
+      button.append(sprite(look.holder(side), 'sprite'))
     }
+    const arrow = document.createElement('span')
+    arrow.className = 'magnet-arrow'
+    arrow.setAttribute('aria-hidden', 'true')
+    if (magnet.toggle === undefined) {
+      arrow.innerHTML = icon(magnet.parcel ? chevronPaths[side] : arrowPaths[side])
+    } else {
+      // Both directions are drawn; the polarity picks the one the magnet works toward now.
+      arrow.innerHTML = `<b data-way="pull">${icon(arrowPaths[side])}</b><b data-way="push">${icon(arrowPaths[opposite[side]])}</b>`
+    }
+    button.append(arrow)
+    const light = (on: boolean) => () => {
+      lane.classList.toggle('on', on)
+      if (on) drawRoute(magnet)
+      else route.replaceChildren()
+    }
+    button.addEventListener('pointerenter', light(true))
+    button.addEventListener('focus', light(true))
+    button.addEventListener('pointerleave', light(false))
+    button.addEventListener('blur', light(false))
     let touchEndedOutside = false
     button.addEventListener('pointerdown', () => { touchEndedOutside = false })
     button.addEventListener('pointerup', (event) => {
@@ -119,35 +202,91 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   }
 
   const boxes = Object.fromEntries(parcels.map((parcel) => {
-    const box = tile(0, 0, 'parcel')
+    const box = document.createElement('div')
+    box.className = 'parcel'
     box.dataset.parcel = parcel
     box.setAttribute('aria-hidden', 'true')
+    box.append(sprite(look.parcel(parcel), 'sprite'))
     element.append(box)
     return [parcel, box] as const
   })) as Record<Parcel, HTMLDivElement>
-  const crate = level.initial.crate === undefined ? undefined : tile(0, 0, 'crate')
-  if (crate) {
+  let crate: HTMLDivElement | undefined
+  if (level.initial.crate !== undefined) {
+    crate = document.createElement('div')
+    crate.className = 'crate'
     crate.setAttribute('aria-hidden', 'true')
+    crate.append(sprite(look.crate, 'sprite'))
     element.append(crate)
   }
   const pieces: [Piece, HTMLDivElement][] = parcels.map((parcel) => [parcel, boxes[parcel]])
   if (crate) pieces.push(['crate', crate])
 
+  let current: State = level.initial
+  const center = (index: number): [number, number] => {
+    const [column, row] = cellPosition(index)
+    return [column + 0.5, row + 0.5]
+  }
+  // The dotted ride: where each piece in the lane would stop, or that it leaves through the dock.
+  const drawRoute = (magnet: Magnet) => {
+    const next = pull(level, current, magnet)
+    const [dx, dy] = directions[isRepelling(current, magnet) ? opposite[shown(magnet.side)] : shown(magnet.side)]
+    const marks: SVGElement[] = []
+    for (const [piece] of pieces) {
+      const from = current[piece]
+      const to = next[piece]
+      if (from === undefined || from < 0 || to === undefined || to === from) continue
+      const color = piece === 'crate' ? 'var(--x)' : `var(--${piece.toLowerCase()})`
+      const start = center(from)
+      const exits = to < 0
+      const end = center(exits ? magnet.lane[0] : to)
+      const stop: [number, number] = exits ? [end[0] + dx * 0.42, end[1] + dy * 0.42] : end
+      const length = Math.abs(stop[0] - start[0]) + Math.abs(stop[1] - start[1])
+      for (let along = 0.54; along < length - 0.14; along += 0.2) {
+        const dot = document.createElementNS(svgNamespace, 'circle')
+        dot.setAttribute('class', 'dot')
+        dot.setAttribute('cx', String(start[0] + dx * along))
+        dot.setAttribute('cy', String(start[1] + dy * along))
+        dot.setAttribute('r', '0.048')
+        dot.style.setProperty('fill', color)
+        marks.push(dot)
+      }
+      const reach = 0.17
+      const head = document.createElementNS(svgNamespace, 'path')
+      head.setAttribute('class', 'head')
+      head.setAttribute('d', `M${stop[0] + dx * reach} ${stop[1] + dy * reach}L${stop[0] - dx * reach * 0.7 - dy * reach} ${stop[1] - dy * reach * 0.7 - dx * reach}L${stop[0] - dx * reach * 0.7 + dy * reach} ${stop[1] - dy * reach * 0.7 + dx * reach}Z`)
+      head.style.setProperty('fill', color)
+      marks.push(head)
+      if (!exits) {
+        const target = document.createElementNS(svgNamespace, 'rect')
+        target.setAttribute('class', 'target')
+        target.setAttribute('x', String(end[0] - 0.41))
+        target.setAttribute('y', String(end[1] - 0.41))
+        target.setAttribute('width', '0.82')
+        target.setAttribute('height', '0.82')
+        target.setAttribute('rx', '0.2')
+        target.style.setProperty('stroke', color)
+        marks.push(target)
+      }
+    }
+    route.replaceChildren(...marks)
+  }
+
   const magnetLabel = (copy: Copy, magnet: Magnet, state: State) => {
-    const values = { side: copy(sides[magnet.side]), index: magnet.index + 1 }
+    const values = { side: copy(sides[shown(magnet.side)]), index: magnet.index + 1 }
     if (magnet.parcel) return copy('dock', { ...values, color: copy(dockColors[magnet.parcel]) })
     if (magnet.toggle === undefined) return copy('magnet', values)
     return copy(isRepelling(state, magnet) ? 'toggleMagnetPushing' : 'toggleMagnetPulling', values)
   }
 
   const describe = (copy: Copy, state: State) => {
+    current = state
     const at = (index: number) => {
-      const [column, row] = cellPosition(level, index)
-      return { column, row }
+      const [column, row] = cellPosition(index)
+      return { column: column + 1, row: row + 1 }
     }
     element.setAttribute('aria-label', copy('board'))
     layout.textContent = [
-      copy('boardSize', { columns: level.width, rows: level.height }),
+      copy('boardSize', { columns, rows }),
       ...Array.from(level.walls, (index) => copy('wallPosition', at(index))),
       ...level.gate ? [copy('switchPosition', at(level.gate.switch)), copy('gatePosition', at(level.gate.cell))] : [],
     ].join(' ')
@@ -163,11 +302,13 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   }
 
   const sparks = (magnet: Magnet, piece: Piece, delay: number) => {
-    const [column, row] = magnetPosition(magnet, level)
+    const [column, row] = mouth(magnet)
     for (let index = 0; index < 10; index++) {
-      const spark = tile(column, row, 'spark')
+      const spark = document.createElement('div')
+      spark.className = 'spark'
       spark.dataset.parcel = piece
       spark.setAttribute('aria-hidden', 'true')
+      spot(spark, column, row)
       element.append(spark)
       const angle = (index / 10) * 2 * Math.PI
       const reach = 0.35 + (index % 3) * 0.12
@@ -189,15 +330,11 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
   let revision = 0
   const show = (state: State, previous?: State, magnet?: Magnet, duration = 0) => {
     const frame = ++revision
+    current = state
     if (previous && !magnet) cancelDockAfterglows()
     if (level.gate) cells[level.gate.cell].dataset.open = String(isGateOpen(level, state))
     for (const [candidate, button] of magnets) {
-      if (candidate.toggle === undefined) continue
-      const repelling = isRepelling(state, candidate)
-      const polarity = repelling ? 'push' : 'pull'
-      const arrow = button.querySelector<HTMLElement>('.magnet-arrow')
-      if (arrow) point(arrow, repelling ? opposite[candidate.side] : candidate.side)
-      button.dataset.polarity = polarity
+      if (candidate.toggle !== undefined) button.dataset.polarity = isRepelling(state, candidate) ? 'push' : 'pull'
     }
     for (const [piece, box] of pieces) {
       for (const animation of box.getAnimations()) {
@@ -210,23 +347,22 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       const old = previous?.[piece] ?? next
       box.hidden = next < 0
       if (next < 0 && (old < 0 || !magnet || !duration)) continue
-      const [column, row] = cellPosition(level, next < 0 ? old : next)
-      place(box, column, row)
+      const [column, row] = cellPosition(next < 0 ? old : next)
+      spot(box, column, row)
+      // A lower row covers a higher one, as the pieces have height.
+      box.style.zIndex = String(11 + row * 10)
       if (!duration || next === old) continue
       if (next < 0 && magnet) {
-        const [dx, dy] = directions[magnet.side]
+        const [dx, dy] = directions[shown(magnet.side)]
         box.hidden = false
-        // The parcel slides into the dock's mouth and shrinks into it, then the dock flares and sparks.
+        // The parcel slides into the dock's mouth and shrinks into it, then the dock settles with a pop and sparks.
         const delivery = box.animate([
           { transform: 'translate(0, 0)', opacity: 1 },
           { transform: `translate(calc(var(--cell) * ${dx * 0.8}), calc(var(--cell) * ${dy * 0.8})) scale(.8)`, opacity: 1, offset: 0.7 },
           { transform: `translate(calc(var(--cell) * ${dx}), calc(var(--cell) * ${dy})) scale(.35)`, opacity: 0 },
         ], { duration, easing: 'ease-in', fill: 'forwards' })
         sparks(magnet, piece, duration * 0.7)
-        const afterglow = magnets.get(magnet)?.animate([
-          { filter: 'brightness(1.9) drop-shadow(0 0 calc(var(--cell) * .25) var(--parcel-color))' },
-          { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' },
-        ], { delay: duration * 0.7, duration: 320, easing: 'ease-out' })
+        const afterglow = magnets.get(magnet)?.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { delay: duration * 0.7, duration: 320, easing: 'ease-out' })
         if (afterglow) {
           dockAfterglows.add(afterglow)
           const forgetAfterglow = () => dockAfterglows.delete(afterglow)
@@ -242,7 +378,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
       } else if (old < 0) {
         box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration, easing: 'ease-out' })
       } else {
-        box.animate(slide(old % level.width + 1 - column, Math.floor(old / level.width) + 1 - row), { duration })
+        const [oldColumn, oldRow] = cellPosition(old)
+        box.animate(slide(oldColumn - column, oldRow - row), { duration })
       }
     }
   }
@@ -253,23 +390,11 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
         { translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' },
       ], { duration: 240, easing: 'ease-out' })
     }
-    if (!staticPulse) {
-      magnets.get(magnet)?.querySelector('.magnet-arrow')?.animate([
-        { filter: 'brightness(1.8) drop-shadow(0 0 3px currentColor) drop-shadow(0 0 10px currentColor)' },
-        { filter: 'drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 4px currentColor)' },
-      ], { duration: 360, easing: 'ease-out' })
-    }
-    const paint = blocked ? 'var(--blocked-pulse)' : 'var(--lane-pulse)'
-    const easing = staticPulse ? 'steps(1, end)' : 'ease-out'
-    for (const index of magnet.lane) {
-      if (!level.walls.has(index)) {
-        cells[index].animate([{ backgroundColor: paint }, { backgroundColor: 'var(--cell-bg)' }], { duration, easing })
-      }
-    }
-    const outline = mismatch ? 'var(--warning)' : paint
-    magnets.get(magnet)?.animate([{ outline: `3px solid ${outline}` }, { outline: '3px solid transparent' }], { duration, easing })
+    // The lit strip flashes and fades; with reduced motion it steps off.
+    lanes.get(magnet)?.animate([{ opacity: blocked ? 0.5 : 1 }, { opacity: 0 }], { duration, easing: staticPulse ? 'steps(1, end)' : 'ease-out' })
     if (mismatch) {
-      boxes[mismatch].animate([{ outline: '3px solid var(--warning)' }, { outline: '3px solid transparent' }], { duration: 100, easing })
+      boxes[mismatch].classList.add('mismatch')
+      setTimeout(() => boxes[mismatch].classList.remove('mismatch'), 100)
     }
   }
 
@@ -298,5 +423,5 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     return hintButton?.getAttribute('aria-label')
   }
 
-  return { element, describe, show, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
+  return { element, columns, rows, flipped, describe, show, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
 }

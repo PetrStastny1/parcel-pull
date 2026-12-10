@@ -144,3 +144,39 @@ export function gameLayout(
   const free = { x: edge, y: freeY, width: width - 2 * edge, height: controlsY - gap - freeY }
   return { kind: scene.kind, header, controls, toolbar: bar, ...placeBoard(panel, free, columns, rows) }
 }
+
+export type BoardFit = { portrait: boolean; low: boolean; cell: number; x: number; y: number; width: number; height: number }
+
+const frameShare = 0.72
+const holderOverhang = 0.1
+const largestCell = 190
+
+// Where the board goes and how big its cell is (STYLE "Deska"). `columns` and `rows` are the displayed ones, already
+// mirrored on a portrait screen. The board's origin is the top left corner of its first cell.
+export function boardFit(width: number, height: number, columns: number, rows: number, guided: boolean): BoardFit {
+  const portrait = height > width * 1.05
+  const low = !portrait && height < 560
+  const margin = portrait ? 0 : low ? 8 : Math.round(Math.min(28, height * 0.032))
+  const panel = portrait ? 0 : low ? 180 : Math.round(Math.max(236, Math.min(300, width * 0.2)))
+  const left = margin + panel
+  const guide = guided ? (low ? 42 : 64) : 0
+  const top = (portrait ? 188 : 0) + guide
+  const bottom = portrait ? 104 : low ? 6 : 16
+  const roomWidth = width - left - (portrait ? 4 : low ? 8 : 16)
+  const roomHeight = height - top - bottom
+  const cell = Math.max(1, Math.min(
+    Math.floor(Math.min(roomWidth / (columns + 2 * frameShare + 2 * holderOverhang), roomHeight / (rows + 2 * frameShare + 0.5))),
+    largestCell,
+  ))
+  const boardWidth = cell * columns
+  const boardHeight = cell * rows
+  return {
+    portrait,
+    low,
+    cell,
+    width: boardWidth,
+    height: boardHeight,
+    x: Math.round(left + (width - left - boardWidth) / 2),
+    y: Math.round(top + (height - top - (portrait ? bottom : 0) - cell * (rows + 2 * frameShare + 0.46)) / 2 + (frameShare + 0.18) * cell),
+  }
+}

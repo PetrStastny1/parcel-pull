@@ -3,7 +3,7 @@ import { dailyOffer, dailyRewards, localDate } from './game/daily.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
 import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
-import type { Copy, TutorialFeature } from './game/render/board.ts'
+import type { BoardLook, Copy, TutorialFeature } from './game/render/board.ts'
 import { freshRun, moveRun, undoRun } from './game/run.ts'
 import { canWatchHintVideo, hintVideoPauseMs, nextReward } from './game/rewards.ts'
 import type { SavedRun } from './game/run.ts'
@@ -19,7 +19,7 @@ import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent } from './ui/dialog.ts'
 import type { Pane } from './ui/dialog.ts'
-import { gameLayout, panelRect, sceneRect } from './ui/scene.ts'
+import { boardFit, gameLayout, panelRect, sceneRect } from './ui/scene.ts'
 import { renderLeave, renderNewGame } from './ui/screens/confirm.ts'
 import { renderDaily } from './ui/screens/daily.ts'
 import { renderHint } from './ui/screens/hint.ts'
@@ -132,7 +132,20 @@ const scenery = document.createElement('div')
 scenery.className = 'scenery'
 for (const layer of [backdrop, scenery]) layer.setAttribute('aria-hidden', 'true')
 app.append(backdrop, scenery, title.element, game, dialog)
-let board = createBoard(level, activate)
+// Until the shared look map lands, the files are named here.
+const picture = (file: string) => `img/${file}.webp`
+const boardLook: BoardLook = {
+  board: picture('board-1'),
+  parcel: (parcel) => picture(`parcel-1-${parcel.toLowerCase()}`),
+  dock: (parcel, side) => picture(`dock-${parcel.toLowerCase()}-${side.toLowerCase()}`),
+  holder: (side) => picture(`holder-${side.toLowerCase()}`),
+  crate: picture('crate'),
+  wall: picture('wall'),
+  switch: picture('switch'),
+  gate: (open) => picture(open ? 'gate-open' : 'gate-closed'),
+}
+const portraitScreen = () => window.innerHeight > window.innerWidth * 1.05
+let board = createBoard(level, activate, { look: boardLook, flipped: portraitScreen() })
 stage.append(board.element)
 
 async function save(change: ProgressChange) {
@@ -187,6 +200,13 @@ function layoutScene() {
   const offset = Math.min(Math.max(panel.y + panel.height / 2 - height / 2, -room), room)
   document.documentElement.style.setProperty('--title-shift', `${2 * offset}px`)
   if (game.hidden) return
+  // The mirrored board turns with the screen; the state is the same.
+  if (board.flipped !== portraitScreen()) {
+    board.cancelDockAfterglows()
+    board = createBoard(level, activate, { look: boardLook, flipped: portraitScreen() })
+    stage.replaceChildren(board.element)
+    refreshBoard()
+  }
   // The column width changes how the controls wrap, so the second pass measures them at their final width.
   for (let pass = 0; pass < 2; pass++) {
     toolbar.dataset.orientation = 'row'
@@ -194,11 +214,14 @@ function layoutScene() {
     const layout = gameLayout(width, height, level.width + 2, level.height + 2, header.offsetHeight, controls.offsetHeight, bar)
     place(header, layout.header)
     place(controls, layout.controls)
-    place(stage, layout.board)
+    const fit = boardFit(width, height, board.columns, board.rows, tutorialLevels.includes(level.id))
+    stage.style.left = `${fit.x}px`
+    stage.style.top = `${fit.y}px`
+    stage.style.width = `${fit.width}px`
     toolbar.dataset.orientation = layout.toolbar.vertical ? 'column' : 'row'
     toolbar.style.left = `${layout.toolbar.x}px`
     toolbar.style.top = `${layout.toolbar.y}px`
-    stage.style.setProperty('--cell', `${layout.cell}px`)
+    stage.style.setProperty('--cell', `${fit.cell}px`)
   }
 }
 
@@ -934,7 +957,7 @@ async function enter(id: number, reset = false) {
   run = !reset && progress.run?.level === id && !progress.run.won ? progress.run : freshRun(level)
   const saved = save({ run })
   board.cancelDockAfterglows()
-  board = createBoard(level, activate)
+  board = createBoard(level, activate, { look: boardLook, flipped: portraitScreen() })
   stage.replaceChildren(board.element)
   updateCopy()
   refreshBoard()
@@ -1222,7 +1245,7 @@ if (platform.store && useSaveStore(platform.store)) {
   language = progress.language ?? language
   run = progress.run ?? freshRun(levels[0])
   level = levels[run.level - 1]
-  board = createBoard(level, activate)
+  board = createBoard(level, activate, { look: boardLook, flipped: portraitScreen() })
   stage.replaceChildren(board.element)
   updateCopy()
 }
