@@ -5,10 +5,10 @@ import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
 import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
 import { freshRun, moveRun, undoRun } from './game/run.ts'
-import { canWatchHintVideo } from './game/rewards.ts'
+import { canWatchHintVideo, hintVideoPauseMs } from './game/rewards.ts'
 import type { SavedRun } from './game/run.ts'
 import {
-  applyProgressChange, canWriteProgress, chestCoins, chestInterval, hintPrice, progressKey, readProgress, unlockedLevel, useSaveStore,
+  applyProgressChange, canWriteProgress, chestCoins, chestInterval, hintPrice, isOpenLevel, progressKey, readProgress, unlockedLevel, useSaveStore,
   writePreference, writeProgress,
 } from './game/storage.ts'
 import type { ProgressChange } from './game/storage.ts'
@@ -161,6 +161,7 @@ async function save(change: ProgressChange) {
   progress.paidStars = updated.progress.paidStars
   progress.owned = updated.progress.owned
   progress.equipped = updated.progress.equipped
+  progress.claimsIssued = updated.progress.claimsIssued
   progress.doubling = updated.progress.doubling
   updateHintButton()
   return updated
@@ -469,11 +470,27 @@ function flyCoins(source: DOMRect | undefined) {
   }
 }
 
+function startHintVideoPause() {
+  lastHintVideoAt = performance.now()
+  window.setTimeout(endHintVideoPause, hintVideoPauseMs)
+}
+
+// The offer returns by itself, both on the button and in a hint window that stayed open over the pause.
+function endHintVideoPause() {
+  lastHintVideoAt = undefined
+  videoUnavailable = false
+  updateHintButton()
+  if (screen !== 'hint' || claimingHint) return
+  const focused = dialog.querySelector<HTMLElement>('[data-action]:focus')?.dataset.action
+  renderDialog(focused === undefined)
+  if (focused) dialog.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus()
+}
+
 async function watchVideo() {
   if (screen !== 'hint' || claimingHint || document.hidden || !canWatchVideo()) return
   const magnet = findHint()
   if (!magnet) return
-  lastHintVideoAt = performance.now()
+  startHintVideoPause()
   const outcome = await playAd('rewarded')
   if (outcome === 'completed') {
     rewardHint(magnet, 'rewarded')
@@ -766,7 +783,7 @@ function renderDialog(focus = true) {
     for (const candidate of levels) {
       const earned = progress.results[candidate.id]?.stars ?? 0
       const button = actionButton(String(candidate.id), () => enter(candidate.id))
-      button.disabled = candidate.id > unlocked && !progress.results[candidate.id]
+      button.disabled = !isOpenLevel(progress, candidate.id, maximum)
       button.dataset.level = String(candidate.id)
       button.setAttribute('aria-label', copy(button.disabled ? 'lockedLevel' : 'levelEntry', { count: candidate.id, stars: earned }))
       const score = button.disabled ? lockIcon() : starRating(earned, 3, copy('stars', { count: earned }))
@@ -930,7 +947,7 @@ async function leaveLevel() {
   exitLevel()
   clearHint()
   updatingRun = true
-  // Like Restart on a board in play, leaving it discards the attempt and ends the win streak.
+  // Leaving a board in play discards the attempt like Restart, but it also ends the win streak, which Restart keeps.
   run = freshRun(level)
   await save({ run, breakStreak: true })
   updatingRun = false
@@ -1125,6 +1142,7 @@ async function activate(magnet: Magnet) {
   if (level.id === 2 && run.history.length === 0) cancelTutorial()
   const delivered = parcels.filter((parcel) => positions[parcel] < 0 && previous[parcel] >= 0).length
   const moved = parcels.filter((parcel) => positions[parcel] >= 0 && positions[parcel] !== previous[parcel]).length
+  const wasDeadEnd = isDeadEnd()
   run = movedRun
   const result = run.won ? { level: level.id, moves: run.history.length, stars: stars(level, run.history.length) } : undefined
   if (result) {
@@ -1142,7 +1160,7 @@ async function activate(magnet: Magnet) {
     if (firstCompletion) reportCompletion()
   } else if (isDeadEnd()) {
     cancelTutorial()
-    platform.record({ type: 'level_blocked', ...eventContext() })
+    if (!wasDeadEnd) platform.record({ type: 'level_blocked', ...eventContext() })
   } else if (screen === 'game' && !pendingScreen) {
     if (level.id === 1 || level.id === 2) tutorial(false)
     else cancelTutorial()
@@ -1296,6 +1314,7 @@ window.addEventListener('storage', (event) => {
   progress.paidStars = latest.progress.paidStars
   progress.owned = latest.progress.owned
   progress.equipped = latest.progress.equipped
+  progress.claimsIssued = latest.progress.claimsIssued
   progress.doubling = latest.progress.doubling
   updateHintButton()
   if (screen === 'hint' && !claimingHint) renderDialog()

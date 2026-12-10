@@ -323,7 +323,7 @@ for (const { locale, resume, label } of [
       for (const id of elementBoards) {
         const results = Object.fromEntries(boards.slice(0, id - 1).map((board) => [board.id, { moves: 99, stars: 1 }]))
         await page.evaluate((results) => {
-          localStorage.setItem('parcel-pull.profile', JSON.stringify({ version: 4, sound: false, hints: 0, results, streak: 0, coins: 0 }))
+          localStorage.setItem('parcel-pull.save', JSON.stringify({ version: 5, sound: false, hints: 0, results, streak: 0, coins: 0 }))
         }, results)
         await page.reload()
         await action(page, resume).click()

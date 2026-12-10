@@ -5,7 +5,9 @@ import type { AdOutcome } from '../src/platform/contract.ts'
 import { levels } from '../src/levels/index.ts'
 import { expect, test } from './fixtures.ts'
 
-const progressKey = 'parcel-pull.profile'
+const progressKey = 'parcel-pull.save'
+// Seeds go to the previous build's key, so every seeded test also covers the one-time import.
+const importedKey = 'parcel-pull.profile'
 const completed = (count: number) => Object.fromEntries(levels.slice(0, count).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
 const profile = (extra: object = {}) => ({ version: 4, sound: false, music: false, hints: 0, results: {}, streak: 0, coins: 0, ...extra })
 // Prague is an hour ahead of UTC in December, so these instants fall on the named local days.
@@ -18,7 +20,7 @@ async function seed(page: Page, saved: object) {
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
     localStorage.setItem(key, JSON.stringify(saved))
-  }, { key: progressKey, saved })
+  }, { key: importedKey, saved })
 }
 
 function stored(page: Page) {
@@ -247,7 +249,7 @@ test('Double (ad) skips the ad when another tab already claimed the day', async 
   await page.evaluate((key) => {
     const now = new Date()
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    const value = JSON.stringify({ version: 4, sound: false, hints: 0, results: {}, streak: 0, coins: 10, daily: { date, day: 1 } })
+    const value = JSON.stringify({ version: 5, sound: false, hints: 0, results: {}, streak: 0, coins: 10, daily: { date, day: 1 } })
     localStorage.setItem(key, value)
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }))
   }, progressKey)
@@ -265,10 +267,10 @@ test('a portal save module takes over the local progress once and keeps the dail
   await expect(daily(page)).toBeVisible()
   await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
   await expect(coins(page)).toHaveText('50')
-  const saves = await page.evaluate((key) => ({
+  const saves = await page.evaluate(({ key, imported }) => ({
     portal: JSON.parse((window as unknown as { portalSaves: Map<string, string> }).portalSaves.get(key) ?? 'null'),
-    local: JSON.parse(localStorage.getItem(key) ?? 'null'),
-  }), progressKey)
+    local: JSON.parse(localStorage.getItem(imported) ?? 'null'),
+  }), { key: progressKey, imported: importedKey })
   expect(saves.portal).toMatchObject({ coins: 50, daily: { day: 1 } })
   expect(Object.keys(saves.portal.results)).toHaveLength(3)
   expect(saves.local.coins).toBe(40)

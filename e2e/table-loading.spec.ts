@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-const progressKey = 'parcel-pull.profile'
+const progressKey = 'parcel-pull.save'
 const levelOneTable = /\/levels\/distances\/1\.json(\?|$)/
 const saved = {
   version: 5,

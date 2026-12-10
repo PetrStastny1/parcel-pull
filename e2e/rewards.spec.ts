@@ -4,15 +4,15 @@ import { boards } from '../src/levels/boards.ts'
 import { levels } from '../src/levels/index.ts'
 import { shortestRoute } from '../tools/solver/solve.ts'
 
-const progressKey = 'parcel-pull.profile'
+const progressKey = 'parcel-pull.save'
 const completed = (count: number) => Object.fromEntries(levels.slice(0, count).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
 
-async function seed(page: Page, saved: object) {
+async function seed(page: Page, saved: { version: number; [field: string]: unknown }) {
   await page.addInitScript(({ key, saved }) => {
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
     localStorage.setItem(key, JSON.stringify(saved))
-  }, { key: progressKey, saved })
+  }, { key: saved.version === 4 ? 'parcel-pull.profile' : progressKey, saved })
 }
 
 function statistic(page: Page, label: string) {

@@ -21,7 +21,7 @@ function load(used: number, flags: object = {}, version = 5) {
   const positions = level.initial
   const run = { level: 1, positions, history: Array.from({ length: used }, () => positions), won: false, ...flags }
   saved.clear()
-  saved.set('parcel-pull.profile', JSON.stringify({ version, sound: true, hints: 0, results, run }))
+  saved.set(version === 4 ? 'parcel-pull.profile' : 'parcel-pull.save', JSON.stringify({ version, sound: true, hints: 0, results, run }))
   return readProgress(levels, legacyLevelIds).progress
 }
 
@@ -46,7 +46,7 @@ const unlocked = Object.fromEntries(levels.map(({ id, minimum }) => [id, { moves
 function loadCrateRun(positions: object, history: object[] = []) {
   const run = { level: 101, positions, history, won: false }
   saved.clear()
-  saved.set('parcel-pull.profile', JSON.stringify({ version: 5, sound: true, hints: 0, results: unlocked, run }))
+  saved.set('parcel-pull.save', JSON.stringify({ version: 5, sound: true, hints: 0, results: unlocked, run }))
   return readProgress(campaign, legacyLevelIds).progress.run
 }
 
@@ -81,7 +81,8 @@ test('rejects a crate on a wall or a parcel, polarity out of range and new field
 })
 
 const campaignKey = 'parcel-pull.campaign'
-const profileKey = 'parcel-pull.profile'
+const profileKey = 'parcel-pull.save'
+const v4Key = 'parcel-pull.profile'
 const legacyKey = 'parcel-pull.progress'
 
 test('converts a legacy v2 record once, keeps the legacy key untouched and ignores it afterwards', async () => {
@@ -131,9 +132,10 @@ test('does not convert the legacy key when the campaign key is corrupted or has 
 })
 
 test('does not import older keys again when the profile key is corrupted or has another version', () => {
-  for (const invalid of ['{broken', JSON.stringify({ version: 3, sound: true, hints: 0, results }), JSON.stringify({ version: 6, sound: true, hints: 0, results })]) {
+  for (const invalid of ['{broken', JSON.stringify({ version: 4, sound: true, hints: 0, results }), JSON.stringify({ version: 6, sound: true, hints: 0, results })]) {
     saved.clear()
     saved.set(campaignKey, JSON.stringify({ version: 3, sound: true, hints: 0, results }))
+    saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results }))
     saved.set(profileKey, invalid)
     const loaded = readProgress(levels, legacyLevelIds)
     assert.equal(loaded.converted, false)
@@ -148,7 +150,7 @@ test('starts empty without either key and keeps preferences in their shared keys
   assert.equal(loaded.converted, false)
   assert.deepEqual(loaded.progress, {
     version: 5, sound: true, music: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
-    paidStars: {}, owned: [], equipped: { parcel: 'parcel-1', board: 'board-1' },
+    paidStars: {}, owned: [], equipped: { parcel: 'parcel-1', board: 'board-1' }, claimsIssued: 0,
   })
 })
 
@@ -174,11 +176,13 @@ test('reads the vibration choice from its shared key and keeps it out of the old
 
 test('never writes the older keys', async () => {
   saved.clear()
+  saved.set(v4Key, 'profile')
   saved.set(legacyKey, 'legacy')
   saved.set(campaignKey, 'campaign')
   await writeProgress(levels, legacyLevelIds, readProgress(levels, legacyLevelIds).progress, { run: freshRun(level) })
   assert.equal(saved.get(legacyKey), 'legacy')
   assert.equal(saved.get(campaignKey), 'campaign')
+  assert.equal(saved.get(v4Key), 'profile')
 })
 
 const completedLevels = (count: number) =>
@@ -209,13 +213,13 @@ test('migrates a version 3 profile to version 5 with coins for passed chests and
 
 test('keeps a saved streak and coins and repairs malformed values in a version 4 profile', () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350 }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350 }))
   assert.deepEqual(readProgress(levels, legacyLevelIds).progress, {
     version: 5, sound: true, music: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
     chestsOpened: 1, paidStars: Object.fromEntries(Object.entries(completedLevels(12)).map(([id, { stars }]) => [id, stars])),
-    owned: [], equipped: { parcel: 'parcel-1', board: 'board-1' },
+    owned: [], equipped: { parcel: 'parcel-1', board: 'board-1' }, claimsIssued: 0,
   })
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: -1, coins: 'many' }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: -1, coins: 'many' }))
   const repaired = readProgress(levels, legacyLevelIds).progress
   assert.equal(repaired.streak, 0)
   assert.equal(repaired.coins, chestCoins)
@@ -234,7 +238,7 @@ test('grows the streak with every win, also on replays, and breaks it on request
 
 test('opens a chest with coins on every tenth first completion only', () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(9), streak: 0, coins: 0 }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(9), streak: 0, coins: 0 }))
   let progress = readProgress(levels, legacyLevelIds).progress
   const tenth = applyProgressChange(progress, { result: { level: 10, moves: levels[9].minimum, stars: 3 } })
   assert.equal(tenth.chest, true)
@@ -249,7 +253,7 @@ test('opens a chest with coins on every tenth first completion only', () => {
 
 test('a new game clears levels, stars, the streak and the run but keeps coins, hints and settings', async () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({
+  saved.set(v4Key, JSON.stringify({
     version: 4, sound: true, hints: 2, results: completedLevels(12), streak: 5, coins: 100, run: freshRun(levels[12]),
   }))
   writePreference('music', false)
@@ -285,10 +289,10 @@ test('pays the daily reward once a day, doubles it on request and moves along th
 test('keeps the daily row through a reload and ignores a malformed one', () => {
   saved.clear()
   const daily = { date: '2026-12-07', day: 3 }
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 45, daily }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 45, daily }))
   assert.deepEqual(readProgress(levels, legacyLevelIds).progress.daily, daily)
   for (const broken of [{ date: '2026-02-30', day: 1 }, { date: '2026-12-07', day: 8 }, { date: 'today', day: 1 }]) {
-    saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 45, daily: broken }))
+    saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 45, daily: broken }))
     assert.equal(readProgress(levels, legacyLevelIds).progress.daily, undefined)
   }
 })
@@ -302,7 +306,7 @@ test('marks only a profile without any saved key as fresh and keeps its first vi
   assert.equal(reloaded.fresh, false)
   assert.equal(reloaded.progress.firstVisit, '2026-12-07')
   assert.equal(applyProgressChange(reloaded.progress, { reset: true }).progress.firstVisit, '2026-12-07')
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0, firstVisit: 'today' }))
+  saved.set(profileKey, JSON.stringify({ version: 5, sound: true, hints: 0, results: {}, streak: 0, coins: 0, firstVisit: 'today' }))
   assert.equal(readProgress(levels, legacyLevelIds).progress.firstVisit, undefined)
   saved.clear()
   saved.set(campaignKey, JSON.stringify({ version: 3, sound: true, hints: 0, results }))
@@ -336,7 +340,7 @@ test('a new game keeps coins, hints and the daily row and never pays a chest twi
 
 test('counts chests a version 4 profile already passed as opened', () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(25), streak: 0, coins: 0, chestsOpened: 1 }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(25), streak: 0, coins: 0, chestsOpened: 1 }))
   assert.equal(readProgress(levels, legacyLevelIds).progress.chestsOpened, 2)
 })
 
@@ -353,7 +357,7 @@ test('sells a hint for coins only when the player has enough', () => {
 
 test('a portal store takes over the local save once and then keeps its own', async () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 2, results: {}, streak: 0, coins: 70 }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 2, results: {}, streak: 0, coins: 70 }))
   saved.set(`${legacyKey}.music`, 'false')
   const portal = new Map<string, string>()
   const store = {
@@ -367,8 +371,8 @@ test('a portal store takes over the local save once and then keeps its own', asy
     assert.equal(progress.coins, 70)
     assert.equal(progress.music, false)
     await writeProgress(levels, legacyLevelIds, progress, { claimDaily: { date: '2026-12-07', doubled: false } })
-    assert.equal(JSON.parse(saved.get(profileKey) ?? '{}').coins, 70)
-    saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 999 }))
+    assert.equal(JSON.parse(saved.get(v4Key) ?? '{}').coins, 70)
+    saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 999 }))
     useSaveStore(store)
     progress = readProgress(levels, legacyLevelIds).progress
     assert.equal(progress.coins, 80)
@@ -379,7 +383,7 @@ test('a portal store takes over the local save once and then keeps its own', asy
 
 test('keeps localStorage when the portal store fails while taking over the local save', () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 70 }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 70 }))
   const failing = {
     getItem: () => null,
     setItem: () => { throw new Error('quota') },
@@ -400,11 +404,13 @@ test('keeps localStorage when the portal store fails while taking over the local
     },
     removeItem: (key: string) => { portal.delete(key) },
   }
+  // The newest save must be the one that arrives, not the version 4 it was imported from.
+  saved.set(profileKey, JSON.stringify({ version: 5, sound: true, hints: 0, results: {}, streak: 0, coins: 90 }))
   saved.set(`${legacyKey}.music`, 'false')
   assert.equal(useSaveStore(cutShort), false)
   try {
     assert.equal(useSaveStore(cutShort), true)
-    assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 70)
+    assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 90)
   } finally {
     useSaveStore(localStorage)
   }
@@ -421,7 +427,7 @@ test('migrates every older version keeping progress, coins, chests, daily row, h
     [legacyKey, JSON.stringify({ version: 1, ...kept, run }), [1]],
     [legacyKey, JSON.stringify({ version: 2, ...kept, run }), [2]],
     [campaignKey, JSON.stringify({ version: 3, ...kept, run }), [3]],
-    [profileKey, JSON.stringify({
+    [v4Key, JSON.stringify({
       version: 4, ...kept, run, streak: 4, coins: 130, chestsOpened: 1, daily: { date: '2026-12-07', day: 2 }, firstVisit: '2026-12-01',
     }), [4]],
   ]
@@ -451,7 +457,7 @@ test('migrates every older version keeping progress, coins, chests, daily row, h
 
 test('keeps a result with fewer moves than the new minimum and raises its moves to the minimum', () => {
   saved.clear()
-  saved.set(profileKey, JSON.stringify({ version: 4, sound: true, hints: 0, results: { 1: { moves: 1, stars: 3 }, 2: { moves: levels[1].minimum, stars: 2 } } }))
+  saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: { 1: { moves: 1, stars: 3 }, 2: { moves: levels[1].minimum, stars: 2 } } }))
   const { results } = readProgress(levels, legacyLevelIds).progress
   assert.deepEqual(results[1], { moves: levels[0].minimum, stars: 3 })
   assert.deepEqual(results[2], { moves: levels[1].minimum, stars: 2 })
@@ -497,24 +503,24 @@ test('a new game keeps the paid stars so the same stars pay nothing the second t
   assert.equal(applyProgressChange(after, { result: win(2, 3) }).starCoins, 15)
 })
 
-test('doubles the star coins of a win once and not the chest, also when two cards ask at once or the page reloads', async () => {
+test('doubles the star coins of a win once and not the chest, also when it is asked for twice or the page reloads', async () => {
   persist({ results: completedLevels(9), paidStars: completedPaid(9) })
   const start = readProgress(levels, legacyLevelIds).progress
   const won = await writeProgress(levels, legacyLevelIds, start, { run: wonRun(10), result: win(10, 3) })
   assert.equal(won.chest, true)
-  assert.deepEqual(readProgress(levels, legacyLevelIds).progress.doubling, { level: 10, coins: 15 })
+  assert.deepEqual(readProgress(levels, legacyLevelIds).progress.doubling, { id: 1, level: 10, coins: 15 })
   const coinsBefore = readProgress(levels, legacyLevelIds).progress.coins
   assert.equal(coinsBefore, 15 + chestCoins)
 
   const [first, second] = await Promise.all([
-    writeProgress(levels, legacyLevelIds, start, { doubleCoins: true }),
-    writeProgress(levels, legacyLevelIds, start, { doubleCoins: true }),
+    writeProgress(levels, legacyLevelIds, start, { doubleCoins: 1 }),
+    writeProgress(levels, legacyLevelIds, start, { doubleCoins: 1 }),
   ])
   assert.deepEqual([first.doubled, second.doubled], [15, 0])
   const reloaded = readProgress(levels, legacyLevelIds).progress
   assert.equal(reloaded.coins, coinsBefore + 15)
   assert.equal(reloaded.doubling, undefined)
-  assert.equal((await writeProgress(levels, legacyLevelIds, start, { doubleCoins: true })).doubled, 0)
+  assert.equal((await writeProgress(levels, legacyLevelIds, start, { doubleCoins: 1 })).doubled, 0)
 })
 
 function completedPaid(count: number) {
@@ -525,11 +531,11 @@ test('keeps the doubling claim through a reload of the won run and drops it when
   persist()
   const start = readProgress(levels, legacyLevelIds).progress
   await writeProgress(levels, legacyLevelIds, start, { run: wonRun(1), result: win(1, 3) })
-  assert.deepEqual(readProgress(levels, legacyLevelIds).progress.doubling, { level: 1, coins: 15 })
+  assert.deepEqual(readProgress(levels, legacyLevelIds).progress.doubling, { id: 1, level: 1, coins: 15 })
 
   await writeProgress(levels, legacyLevelIds, start, { run: freshRun(levels[1]) })
   assert.equal(readProgress(levels, legacyLevelIds).progress.doubling, undefined)
-  assert.equal((await writeProgress(levels, legacyLevelIds, start, { doubleCoins: true })).doubled, 0)
+  assert.equal((await writeProgress(levels, legacyLevelIds, start, { doubleCoins: 1 })).doubled, 0)
 
   await writeProgress(levels, legacyLevelIds, start, { run: wonRun(2), result: win(2, 3) })
   await writeProgress(levels, legacyLevelIds, start, { run: freshRun(levels[1]) })
@@ -537,7 +543,7 @@ test('keeps the doubling claim through a reload of the won run and drops it when
 
   // A claim that does not fit the saved run is ignored on reading.
   await writeProgress(levels, legacyLevelIds, start, { run: wonRun(3), result: win(3, 3) })
-  saved.set(profileKey, JSON.stringify({ ...stored(), doubling: { level: 2, coins: 15 } }))
+  saved.set(profileKey, JSON.stringify({ ...stored(), doubling: { ...stored().doubling, level: 2 } }))
   assert.equal(readProgress(levels, legacyLevelIds).progress.doubling, undefined)
 })
 
@@ -545,10 +551,10 @@ test('a win without new stars offers no doubling', () => {
   const progress = applyProgressChange(readProgress(levels, legacyLevelIds).progress, { result: win(1, 3) }).progress
   const replay = applyProgressChange(progress, { run: wonRun(1), result: win(1, 3) })
   assert.equal(replay.progress.doubling, undefined)
-  assert.equal(applyProgressChange(replay.progress, { doubleCoins: true }).doubled, 0)
+  assert.equal(applyProgressChange(replay.progress, { doubleCoins: 1 }).doubled, 0)
 })
 
-test('buys an item at most once and never takes the balance below zero, also when two cards buy at once', async () => {
+test('buys an item at most once and never takes the balance below zero, also when it is asked for repeatedly', async () => {
   persist({ coins: 120 })
   const start = readProgress(levels, legacyLevelIds).progress
   const bought = await Promise.all(['parcel-2', 'parcel-2', 'board-2', 'parcel-5', 'unknown-1']
@@ -577,7 +583,7 @@ test('drops unknown items on reading and returns an unowned equipped item to the
   assert.deepEqual(readProgress(levels, legacyLevelIds).progress.equipped, { parcel: 'parcel-2', board: 'board-1' })
 })
 
-test('a corrupted profile starts empty, a store that fails later keeps the game running unsaved and two cards both land', async () => {
+test('a corrupted profile starts empty, a store that fails later keeps the game running unsaved and queued writes all land', async () => {
   saved.clear()
   saved.set(profileKey, '{broken')
   assert.equal(readProgress(levels, legacyLevelIds).progress.coins, 0)
@@ -605,4 +611,54 @@ test('a corrupted profile starts empty, a store that fails later keeps the game 
   const after = readProgress(levels, legacyLevelIds).progress
   assert.deepEqual(Object.keys(after.results).sort(), ['1', '2', '3'])
   assert.equal(after.coins, 45)
+})
+
+test('a video that ends after another win neither pays nor uses up the newer claim, also on the same level', async () => {
+  for (const next of [win(2, 3), win(1, 3)]) {
+    persist()
+    const start = readProgress(levels, legacyLevelIds).progress
+    await writeProgress(levels, legacyLevelIds, start, { run: wonRun(1), result: win(1, 2) })
+    const claim = readProgress(levels, legacyLevelIds).progress.doubling!
+    await writeProgress(levels, legacyLevelIds, start, { run: freshRun(levels[next.level - 1]) })
+    await writeProgress(levels, legacyLevelIds, start, { run: wonRun(next.level), result: next })
+    const before = readProgress(levels, legacyLevelIds).progress
+    assert.ok(before.doubling && before.doubling.id > claim.id)
+
+    const late = await writeProgress(levels, legacyLevelIds, start, { doubleCoins: claim.id })
+    assert.equal(late.doubled, 0)
+    const after = readProgress(levels, legacyLevelIds).progress
+    assert.equal(after.coins, before.coins)
+    assert.deepEqual(after.doubling, before.doubling)
+    assert.equal((await writeProgress(levels, legacyLevelIds, start, { doubleCoins: after.doubling!.id })).doubled, before.doubling.coins)
+  }
+})
+
+test('a new game never hands out the id of an earlier claim again', async () => {
+  persist()
+  const start = readProgress(levels, legacyLevelIds).progress
+  await writeProgress(levels, legacyLevelIds, start, { run: wonRun(1), result: win(1, 2) })
+  await writeProgress(levels, legacyLevelIds, start, { reset: true })
+  await writeProgress(levels, legacyLevelIds, start, { run: wonRun(1), result: win(1, 3) })
+  assert.equal(readProgress(levels, legacyLevelIds).progress.doubling?.id, 2)
+  assert.equal((await writeProgress(levels, legacyLevelIds, start, { doubleCoins: 1 })).doubled, 0)
+})
+
+test('restores a run in play or won on a completed level beyond the unbroken row and drops one on a locked level', () => {
+  const completed = { 1: win(1, 3), 40: win(40, 3) }
+  const playing = { level: 40, positions: levels[39].initial, history: [levels[39].initial], won: false }
+  for (const run of [playing, wonRun(40)]) {
+    persist({ results: completed, run })
+    assert.deepEqual(readProgress(levels, legacyLevelIds).progress.run, run)
+  }
+  persist({ results: { 1: win(1, 3) }, run: playing })
+  assert.equal(readProgress(levels, legacyLevelIds).progress.run, undefined)
+})
+
+test('drops a result whose number of moves is not a positive integer instead of raising it to a win', () => {
+  for (const moves of [-1, 0, 1.5, '2', null]) {
+    persist({ results: { 1: { moves, stars: 3 } } })
+    const { results, paidStars } = readProgress(levels, legacyLevelIds).progress
+    assert.deepEqual(results, {}, String(moves))
+    assert.deepEqual(paidStars, {}, String(moves))
+  }
 })

@@ -30,7 +30,7 @@ declare global {
   }
 }
 
-const progressKey = 'parcel-pull.profile'
+const progressKey = 'parcel-pull.save'
 // Seeds go to the 100-level build's key, so every seeded test also covers the one-time import.
 const importedKey = 'parcel-pull.campaign'
 const legacyProgressKey = 'parcel-pull.progress'
@@ -644,7 +644,7 @@ test('a run saved by an older version is dropped once and the completed levels s
   await seedProgress(page, {
     version: 4, sound: true, hints: 0, results: progressAfter(1), streak: 0, coins: 0,
     run: { ...savedRun(1, levelOneStart, 3), bonus: true, bonusRequested: true },
-  }, progressKey)
+  }, 'parcel-pull.profile')
   await page.goto('/')
   await action(page, en.continue).click()
   await expect(page.locator('.level-label')).toHaveText('Level 2')
@@ -674,3 +674,117 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
     })
   })
 }
+
+test('reports the dead end once on the way in, not on every move inside it', async ({ page }) => {
+  await installPlatform(page)
+  await seedRun(page, savedRun(3, levels[2].initial, 0), progressAfter(2))
+  await page.goto('/')
+  await action(page, en.continue).click()
+  await pull(page, 'E3B N2')
+  await expect(page.locator('.moves')).toHaveText('Moves: 2')
+  await pull(page, 'N2')
+  await expect(page.locator('.moves')).toHaveText('Moves: 3')
+  await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
+  expect((await collected(page)).events.filter(({ type }) => type === 'level_blocked')).toEqual([
+    { type: 'level_blocked', level: 3, moves: 2 },
+  ])
+})
+
+test('continues a run on a completed level beyond the unbroken row after a reload', async ({ page }) => {
+  await seedProgress(page, {
+    version: 5, sound: true, hints: 0, results: { ...progressAfter(2), 40: { moves: levels[39].minimum, stars: 3 } },
+  }, progressKey)
+  await page.goto('/')
+  await action(page, en.levels).click()
+  await page.locator('button[data-level="40"]').click()
+  await expect(page.locator('.level-label')).toHaveText('Level 40')
+  const route = shortestRoute(levels[39])!
+  await pull(page, route.moves[0].magnet.id)
+  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await page.reload()
+  await action(page, en.continue).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 40')
+  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+})
+
+test('offers the hint video again by itself once its pause ends', async ({ page }) => {
+  await installPlatform(page, ['rewarded'])
+  await seedProgress(page, { version: 5, sound: true, hints: 0, results: progressAfter(6) }, progressKey)
+  await page.clock.install()
+  await page.goto('/')
+  await action(page, en.continue).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 7')
+
+  // The button on the board: the failed video leaves nothing to offer until the pause ends.
+  await action(page, en.hint).click()
+  await action(page, en.watchAd).click()
+  await finishAd(page, 'unavailable')
+  await expect(page.getByRole('alert')).toHaveText(en.videoUnavailable)
+  await expect(action(page, en.watchAd)).toHaveCount(0)
+  await action(page, en.resume).click()
+  await expect(action(page, en.hint)).toBeDisabled()
+  await page.clock.fastForward(50_000)
+  await expect(action(page, en.hint)).toBeDisabled()
+  await page.clock.fastForward(10_000)
+  await expect(action(page, en.hint)).toBeEnabled()
+
+  // The window left open over the pause keeps its focus and gets the offer back.
+  await action(page, en.hint).click()
+  await action(page, en.watchAd).click()
+  await finishAd(page, 'unavailable')
+  await action(page, en.resume).focus()
+  await page.clock.fastForward(50_000)
+  await expect(action(page, en.watchAd)).toHaveCount(0)
+  await page.clock.fastForward(10_000)
+  await expect(action(page, en.watchAd)).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(action(page, en.resume)).toBeFocused()
+})
+
+test('a move plays a short quiet mechanical tick that the next move cuts off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ticks: { start: number; stops: number[] }[] = []
+    const gains: GainNode[] = []
+    Object.assign(window, { ticks, gains })
+    const createGain = AudioContext.prototype.createGain
+    AudioContext.prototype.createGain = function () {
+      const gain = createGain.call(this)
+      gains.push(gain)
+      return gain
+    }
+    const createOscillator = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = createOscillator.call(this)
+      const tick = { start: 0, stops: [] as number[] }
+      ticks.push(tick)
+      const start = oscillator.start.bind(oscillator)
+      const stop = oscillator.stop.bind(oscillator)
+      oscillator.start = (when = 0) => {
+        tick.start = when
+        start(when)
+      }
+      oscillator.stop = (when = 0) => {
+        tick.stops.push(when)
+        stop(when)
+      }
+      return oscillator
+    }
+  })
+  await page.goto('/')
+  await action(page, en.play).click()
+  const ticks = () => page.evaluate(() => (window as unknown as { ticks: { start: number; stops: number[] }[] }).ticks)
+  // The Play button's own click sound comes first; the move's tick follows it.
+  const before = (await ticks()).length
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect.poll(async () => (await ticks()).length).toBe(before + 1)
+  await page.waitForTimeout(300)
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect.poll(async () => (await ticks()).length).toBeGreaterThan(before + 1)
+  const [move, delivery] = (await ticks()).slice(before)
+  expect(move.stops[0] - move.start).toBeLessThanOrEqual(0.1)
+  // The delivery's thunk lands 120 ms after the tap; the move's sound is stopped within 10 ms of that tap.
+  expect(move.stops.length).toBe(2)
+  expect(move.stops[1]).toBeLessThanOrEqual(delivery.start - 0.12 + 0.011)
+  // Motion runs through a gain at half the effects level, about 6 dB quieter than the delivery and the win.
+  expect(await page.evaluate(() => (window as unknown as { gains: GainNode[] }).gains.some((gain) => gain.gain.value === 0.5))).toBe(true)
+})
