@@ -70,20 +70,22 @@ export function pull(board: Board, state: State, magnet: Magnet): State {
   const repelling = isRepelling(state, magnet)
   const lane = repelling ? [...magnet.lane].reverse() : magnet.lane
   let moved = false
+  // The cell nearest to the magnet that the next piece can slide to.
+  let stop = 0
 
-  for (let offset = 0; offset < lane.length; offset++) {
-    const piece = pieceAt(next, lane[offset])
-    if (piece === undefined) continue
-
-    if (offset === 0) {
-      if (repelling || magnet.parcel !== piece) continue
-      next[piece] = -1
-    } else {
-      const target = lane[offset - 1]
-      if (board.walls.has(target) || target === closedGate || pieceAt(next, target) !== undefined) continue
-      next[piece] = target
+  for (const [offset, cell] of lane.entries()) {
+    const piece = pieceAt(state, cell)
+    if (piece !== undefined) {
+      if (stop === 0 && !repelling && magnet.parcel === piece) {
+        next[piece] = -1
+        moved = true
+      } else {
+        next[piece] = lane[stop]
+        if (stop !== offset) moved = true
+        stop++
+      }
     }
-    moved = true
+    if (board.walls.has(cell) || cell === closedGate) stop = offset + 1
   }
 
   if (!moved) return state
