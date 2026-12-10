@@ -174,8 +174,22 @@
   animation: guide-ring 0.9s ease-in-out infinite alternate;
 }
 .tutorial-feature { outline: 3px dashed var(--focus); outline-offset: 3px; border-radius: calc(var(--cell) * 0.2); }
-.tutorial-cell { outline: 2px solid var(--lane-neutral); outline-offset: -2px; border-radius: calc(var(--cell) * 0.2); }
+.hand {
+  position: absolute;
+  z-index: 80;
+  left: var(--lx);
+  top: var(--ly);
+  width: calc(var(--cell) * 0.56);
+  height: calc(var(--cell) * 0.56);
+  pointer-events: none;
+  animation: tap 1.4s var(--ease) infinite;
+}
+.hand svg { width: 100%; height: 100%; overflow: visible; fill: var(--on-color); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes tap {
+  0%, 100% { transform: translate(22%, 26%); }
+  35%, 50% { transform: translate(6%, 8%) scale(0.92); }
+}
 @keyframes guide-ring { to { transform: scale(1.06); opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) {
-  .hint-magnet::after, .tutorial-magnet::after { animation: none; }
+  .hint-magnet::after, .tutorial-magnet::after, .hand { animation: none; }
 }

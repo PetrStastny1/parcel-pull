@@ -42,9 +42,18 @@ const chevronPaths: Record<Side, string> = {
   W: '<path d="m15 5.5-6 6.5 6 6.5"/>',
   E: '<path d="m9 5.5 6 6.5-6 6.5"/>',
 }
+const handPaths = '<path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15V4a2 2 0 1 1 4 0v5.5a2 2 0 0 1 3.6-.9 2 2 0 0 1 3.4 1.4z"/><path d="M11 9.5V11M14.5 9.5V11M18 10v1"/>'
 const svgNamespace = 'http://www.w3.org/2000/svg'
 
 const icon = (paths: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`
+
+function hand() {
+  const element = document.createElement('span')
+  element.className = 'hand'
+  element.setAttribute('aria-hidden', 'true')
+  element.innerHTML = icon(handPaths)
+  return element
+}
 
 function sprite(source: string, className: string) {
   const image = document.createElement('img')
@@ -58,19 +67,6 @@ function sprite(source: string, className: string) {
 function spot(element: HTMLElement, column: number, row: number) {
   element.style.setProperty('--column', String(column))
   element.style.setProperty('--row', String(row))
-}
-
-// A slide from an offset in cells: the parcel stretches along its path, squashes as it stops and hops once.
-function slide(dx: number, dy: number): Keyframe[] {
-  const along = dx === 0 ? (scale: number, across: number) => `scale(${across}, ${scale})` : (scale: number, across: number) => `scale(${scale}, ${across})`
-  const at = (share: number) => `translate(calc(var(--cell) * ${dx * share}), calc(var(--cell) * ${dy * share}))`
-  return [
-    { transform: `${at(1)} ${along(1, 1)}`, easing: 'cubic-bezier(.45, 0, .7, 1)' },
-    { transform: `${at(0.2)} ${along(1.1, 0.92)}`, offset: 0.5, easing: 'ease-out' },
-    { transform: `${at(0)} ${along(0.86, 1.1)}`, offset: 0.68, easing: 'ease-out' },
-    { transform: `${at(0)} ${along(1.1, 1.1)}`, offset: 0.84, easing: 'ease-in' },
-    { transform: `${at(0)} ${along(1, 1)}` },
-  ]
 }
 
 // The board is drawn from the top left corner of its first cell; the frame, docks and magnets reach outside it.
@@ -431,13 +427,14 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     }
   }
 
-  // Marks the magnet to pull next with its lane, and the elements the board introduces; nothing given clears both.
+  // The lesson marks the magnet to pull next with an outline and a tapping hand, and the elements the board introduces;
+  // nothing given clears both.
   const tutorial = (guided?: Magnet, features: readonly TutorialFeature[] = []) => {
-    for (const cell of cells) cell.classList.remove('tutorial-cell')
-    for (const index of guided?.lane ?? []) cells[index].classList.add('tutorial-cell')
     for (const [magnet, button] of magnets) {
       button.classList.toggle('tutorial-magnet', magnet === guided)
       button.classList.toggle('tutorial-feature', magnet.toggle !== undefined && features.includes('toggle'))
+      button.querySelector('.hand')?.remove()
+      if (magnet === guided) button.append(hand())
     }
     crate?.classList.toggle('tutorial-feature', features.includes('crate'))
     if (level.gate) {
@@ -456,5 +453,5 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     return hintButton?.getAttribute('aria-label')
   }
 
-  return { element, columns, rows, flipped, describe, show, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
+  return { element, columns, rows, flipped, describe, show, flash, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
 }

@@ -4,7 +4,7 @@
  */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Typography: SF Pro on Apple devices, self-hosted Inter elsewhere */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Inter', 'Segoe UI', Roboto, sans-serif;
@@ -44,7 +44,6 @@
   --hit-target: 44px;
 
   /* Motion */
-  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --duration-fast: 150ms;
   --duration: 250ms;
 }
@@ -90,11 +89,9 @@ h1, h2, h3 {
   --accent-tint: rgb(46 230 255 / 0.14);
   --amber: #ffb627;
   --magenta: #ff4fd8;
-  --focus: #ffffff;
   --glow-accent: 0 0 6px rgb(46 230 255 / 0.85), 0 0 18px rgb(46 230 255 / 0.45);
   --glow-amber: 0 0 6px rgb(255 182 39 / 0.85), 0 0 18px rgb(255 182 39 / 0.4);
 
-  --bg: #05090f;
   --surface: #0d1622;
   --surface-glass: rgb(9 16 26 / 0.86);
   --steel: linear-gradient(180deg, #1c2a3b, #111b28);
@@ -119,7 +116,6 @@ h1, h2, h3 {
   --neon-a: #2ee6ff;
   --neon-b: #ffb627;
   --neon-c: #f04dff;
-  --star: #ffc53d;
   --star-empty: #6f859b;
   --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
 
@@ -166,4 +162,47 @@ h1, h2, h3 {
   --window-backdrop: rgb(2 6 12 / 0.72);
   --window-bottom: #0b131e;
   --window-top: #142133;
+}
+
+/* The look "Glass": one block per look. A second look adds [data-theme="night"] with the same names and nothing else changes. */
+:root,[data-theme="glass"]{
+ /* text */
+ --ink:#16173a; --ink-2:#45496f; --ink-off:#5a5f84; --danger:#a81e2b; --flame:#c2410c;
+ /* background */
+ --bg:#b6d6fb; --veil:#dbe4ffd9;
+ --glow:radial-gradient(70% 70% at 50% 42%,#ffffffb3,#fff0 100%);
+ /* surfaces */
+ --glass:linear-gradient(150deg,#ffffffb8,#ffffff5c 48%,#ffffff80);
+ --glass-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 -1.5px 2px #ffffffd9,inset 0 -8px 14px -8px #6f86e040,0 0 0 1px #ffffff8c,0 14px 30px -12px #3a46a84d,0 2px 6px #3a46a81f;
+ --panel:linear-gradient(150deg,#ffffffa6,#ffffff40 48%,#ffffff66);
+ --panel-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 0 0 1px #ffffff80,0 24px 50px -20px #3a46a866;
+ --card:linear-gradient(155deg,#fffffffa,#f4f4fff2 45%,#effbfff5);
+ --raised:linear-gradient(#fff,#f3f5ff); --raised-edge:inset 0 1px 1px #fff,0 0 0 1px #ffffffb3,0 6px 14px -6px #3a46a85c;
+ --well:#ffffffb3; --line:#16173a1a; --track:#16173a1f; --track-edge:inset 0 1px 2px #16173a26; --shade:#16173a54;
+ /* main action */
+ --go:linear-gradient(#0f9e5e,#067a45); --on-go:#fff; --go-solid:#067a45;
+ --go-edge:inset 0 1.5px 1px #a5f3cfcc,inset 0 -8px 14px -8px #04502dcc,0 14px 26px -10px #067a4599;
+ /* rewards */
+ --gold:#f5a300; --gold-fill:linear-gradient(#ffd36b,#f5a300); --gold-edge:inset 0 1px 1px #ffffffb0,0 1px 4px #f5a30066; --gold-ring:#f5a300b0;
+ --gold-tile:linear-gradient(155deg,#fff3cd,#ffd76a 55%,#f9b62a); --gold-tile-edge:inset 0 1.5px 1px #fffbe9,inset 0 -8px 14px -8px #b8740066,0 0 0 1px #ffffff8c,0 12px 24px -10px #b8740080; --on-gold:#5b3600;
+ --star:#ffb41f; --star-edge:#d08400; --star-glow:#f5a30080; --star-off:#16173a14; --star-off-edge:#16173a2e;
+ --rays:#fff; --halo-1:#fffbe6; --halo-2:#ffe08ad9; --halo-3:#ffd05e73; --halo-4:#ffd05e00; --star-shadow:#c97f0059;
+ --coin-1:#ffe08a; --coin-2:#ffbe2e; --coin-3:#ee9a05; --coin-edge:#b87400;
+ /* pieces: the CSS side of the images, used for goals, dotted paths and glows */
+ --a:#1e3bff; --b:#ff8a00; --c:#16c784; --x:#5f667c; --on-color:#fff;
+ /* board */
+ --board-sheen:linear-gradient(150deg,#ffffff6b,#ffffff2e 45%,#ffffff57);
+ --lane-from:#ffffff40; --lane-to:#ffffffd9; --lane-edge:0 0 calc(var(--s)*.2) #fffc,inset 0 0 0 2px #fff; --lane-neutral:#3f5c92;
+ --flash:#ffffff; --arrow-light:#fffc; --path-edge:#fff;
+ --rocker:#c9cede; --rocker-off:#16173a8c; --rocker-on:linear-gradient(160deg,#4c5088,#16173a);
+ --focus:#16173a;
+}
+
+/* Not part of a look: motion curves and the layout unit the board sets on :root. */
+:root {
+  --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.5%, 1.09 26%, 1.084 30%, 1.02 42%, .996 52%, 1);
+  --ease: cubic-bezier(.22, .8, .26, 1);
+  --launch: cubic-bezier(.45, 0, .7, .8);
+  --s: 60px;
+  --m: 12px;
 }
