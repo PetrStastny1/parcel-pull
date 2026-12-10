@@ -23,7 +23,7 @@ Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro v
 - `<html data-theme="glass">`; hodnoty pod `:root,[data-theme="glass"]`. Délky, křivky a rozměry do tématu nepatří.
 - V komponentě není žádná barva, přechod ani barevný stín. I `color-mix` bere vstupy z tokenů.
 - Token se jmenuje podle **role**, ne podle barvy. Tokeny s `var(--s)` se počítají na `:root`, proto se `--s` nastavuje tam.
-- Všechny cesty k obrázkům jdou z jedné mapy (návrh v ASSETS.md). V CSS je jen `--bg-image`.
+- Všechny cesty k obrázkům jdou z jedné mapy (návrh v ASSETS.md). Do CSS se z ní nastaví `--bg-image` a `--img-board`.
 
 | Token | Hodnota | Role |
 |---|---|---|
@@ -32,7 +32,7 @@ Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro v
 | `--ink-off` | `#5A5F84` | zakázané a zamčené |
 | `--danger` | `#A81E2B` | jen „Nová hra“ a „Začít znovu“ |
 | `--flame` | `#C2410C` | ikona série |
-| `--bg`, `--bg-image` | `#B6D6FB`, `pearl.webp` | pozadí: `#C3BCF8` → `#AED8FB` → `#B5EFDC` |
+| `--bg`, `--bg-image` | `#B6D6FB`, `bg-1` až `bg-5` | pozadí: `#C3BCF8` → `#AED8FB` → `#B5EFDC` |
 | `--veil` | `#DBE4FFD9` | závoj pod dialogem |
 | `--glow` | radiální bílá `#FFFFFFB3` → 0 | světlo za kartou výsledku |
 | `--glass`, `--glass-edge` | přechod bílé 72–36 %, světlá hrana a stín `#3A46A8` | tlačítko, pilulka, panel s údaji |
@@ -47,7 +47,7 @@ Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro v
 | `--coin-1…3`, `--coin-edge` | `#FFE08A`, `#FFBE2E`, `#EE9A05`, `#B87400` | mince |
 | `--a`, `--b`, `--c`, `--x` | `#1E3BFF`, `#FF8A00`, `#16C784`, `#5F667C` | zásilka A kruh, B trojúhelník, C kosočtverec, bedna: cíle, tečky, záře |
 | `--on-color` | `#FFF` | symbol a ikona na syté ploše |
-| `--rim*`, `--cell*` | viz předloha | CSS část desky, pokud ji ASSETS.md nemá v obrázku |
+| `--board-sheen` | přechod bílé 42 → 18 → 34 % | odlesk přes desku; rám, jamky a stín jsou v obrázku (`--rim*` a `--cell*` v předloze hra nepotřebuje) |
 | `--lane-from`, `--lane-to`, `--lane-edge`, `--lane-neutral`, `--path-edge` | bílá 25–85 % | rozsvícený pruh a tečky |
 | `--flash`, `--arrow-light`, `--rocker*` | bílá; `#C9CEDE`, `#4C5088` → `#16173A` | záblesk výhry, šipka doku, přepínací magnet |
 | `--focus` | `#16173A` | obrys fokusu, nápovědy a návodu |
@@ -132,7 +132,7 @@ První spuštění úvod přeskočí a jde rovnou do úrovně 1. Hvězdy, série
 Žádné okno. Krok zpět zesvětlá a svítí kolem něj zlatý obrys. Nápověda nic neúčtuje, jen tlačítkem Krok zpět zachvěje.
 
 ### Výsledek ([telefon](approved/result-phone.webp), [počítač](approved/result-desktop.webp))
-- Podtitul: tři hvězdy „Nejkratší možná cesta“, jinak „Na tři hvězdy stačí N tahů“. Chybějící hvězda je na svém místě šedá na 20 %; pořadí zisku levá, pravá, střední.
+- Podtitul: tři hvězdy „Nejkratší možná cesta“, jinak „Na tři hvězdy stačí N tahů“. Chybějící hvězda je na svém místě prázdná (`star-empty`); pořadí zisku levá, pravá, střední.
 - Mince: `+15 máš 35`; bez nových hvězd jen zůstatek a **bez zdvojení**.
 - Ukazatel vzhledu vede do obchodu, plný má text „Můžeš koupit“. Když hráč vlastní vše, řádek zmizí.
 - Křížek vede domů. V nízkém okně pod 350 px odpadne řádek truhly a série.

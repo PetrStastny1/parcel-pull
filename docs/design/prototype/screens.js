@@ -23,11 +23,13 @@ const done=()=>Object.keys(store.stars).length,total=()=>Object.values(store.sta
 const next=()=>Math.min(100,done()+1),worldOf=(n)=>(n-1)/20|0
 const starsIn=(w)=>Object.entries(store.stars).filter(([n])=>worldOf(+n)===w).reduce((a,[,b])=>a+b,0)
 const body=document.body
+body.classList.toggle('baked',final)
 let screen,world=0,pick
 
 function go(name){
- screen=name;body.dataset.screen=name;body.classList.remove('won');shut()
+ screen=name;if(name!=='shop')pick=undefined;body.dataset.screen=name;body.classList.remove('won');shut()
  size()
+ document.documentElement.style.setProperty('--bg-image',`url(${look.background(name==='game'?worldOf(id):name==='levels'?world:worldOf(next()))})`)
  ;({home,levels,shop:shopScreen,wait,game:build})[name]()
 }
 function size(){
@@ -49,7 +51,7 @@ function scene(stage,{w,h,docks,pieces,ride}){
   m.style.cssText=`left:${cx}px;top:${cy}px;--cx:0px;--cy:0px;${k?`--k:var(--${k.toLowerCase()})`:''}`;e.append(m)
  }
  for(const[k,c]of pieces){
-  const p=el('p',`<img class="sp" alt="" src="${k==='#'?look.wall:k==='X'?look.crate:look.parcel(k,pick?.parcel||store.equipped.parcel)}">`),x=c%w*s,y=(c/w|0)*s,place=(x,y)=>`translate(${x}px,${y}px)`
+  const p=el('p',`<img class="sp" alt="" src="${k==='#'?look.wall:k==='X'?look.crate:look.parcel(k)}">`),x=c%w*s,y=(c/w|0)*s,place=(x,y)=>`translate(${x}px,${y}px)`
   p.style.transform=place(x,y);p.style.zIndex=11+(c/w|0)*10;e.append(p)
   if(ride?.[0]===k&&!store.calm){const[dx,dy]=step[ride[1]],n=ride[2],tx=x+dx*n*s,ty=y+dy*n*s
    p.animate([{transform:place(x,y),opacity:1},{transform:place(x,y),opacity:1,offset:.3,easing:'cubic-bezier(.45,0,.7,.8)'},{transform:place(tx,ty),opacity:1,offset:.42},{transform:place(tx+dx*s*.8,ty+dy*s*.8)+' scale(.8)',opacity:0,offset:.47},{transform:place(x,y),opacity:0,offset:.8},{transform:place(x,y),opacity:1,offset:.88},{transform:place(x,y),opacity:1}],{duration:4800,iterations:Infinity})}
@@ -65,7 +67,7 @@ function home(){
  r.innerHTML=`<div class="side"><div class="logo">Parcel Pull</div>
  <div class="topbar"><div class="glass tag full" aria-label="Hvězdy: ${total()} ze 300">${star(true)}<span class="num">${total()}</span><small>z 300</small></div><div class="glass tag" aria-label="Série výher: ${store.streak}">${svg(I.flame)}<span class="num">${store.streak}</span></div>${purse()}</div>
  <div class="glass card-next"><span>Úroveň</span><b class="num">${last}</b><div class="meter"><i style="width:${done()}%"></i></div><span>${done()} ze 100 hotových</span>
-  <div class="ahead"><div class="mini"><img src="${look.chest}" alt=""><span>Truhla<small>za ${10-done()%10} ${plural(10-done()%10,'úroveň','úrovně','úrovní')}</small></span></div><div class="mini"><img src="${look.skin('parcel-2')}" alt=""><span>Opál<small>${store.coins} / 50 mincí</small></span></div></div></div>
+  <div class="ahead"><div class="mini"><img src="${look.chest()}" alt=""><span>Truhla<small>za ${10-done()%10} ${plural(10-done()%10,'úroveň','úrovně','úrovní')}</small></span></div><div class="mini"><img src="${look.skin('parcel-2')}" alt=""><span>Opál<small>${store.coins} / 50</small></span></div></div></div>
  <button class="go" id="play">${again?'Pokračovat':'Hrát'} <small>Úroveň ${last}</small></button>
  <div class="tools"><button class="glass" data-go="levels">${svg(I.grid)}Úrovně</button><button class="glass" data-go="shop">${svg(I.bag)}Obchod</button><button class="glass" id="tune">${svg(I.tune)}Nastavení</button></div>${params.get('nosave')?'<p class="note">Postup se v tomhle prohlížeči neuloží.</p>':''}</div>
  <div class="stage"></div>`
@@ -83,7 +85,7 @@ function levels(){
   return n===now&&!g?`<button class="lv now" data-n="${n}" aria-current="true" aria-label="Úroveň ${n}, další na řadě"><span class="num">${n}</span>${svg(I.play)}</button>`
    :g?`<button class="glass lv${g===3?' gold':''}" data-n="${n}" aria-label="Úroveň ${n}, hvězdy: ${g} ze 3"><span class="num">${n}</span><span class="stars">${[1,2,3].map(x=>star(x<=g)).join('')}</span></button>`
    :`<button class="glass lv" disabled aria-label="Úroveň ${n}, zamčená"><span class="num">${n}</span>${svg(I.lock)}</button>`}).join('')}</div>`
- links(r);on('#worlds button',e=>{world=[...e.parentNode.children].indexOf(e);levels()},r);on('[data-n]',e=>{open_(+e.dataset.n);go('game')},r)
+ links(r);on('#worlds button',e=>{world=[...e.parentNode.children].indexOf(e);go('levels')},r);on('[data-n]',e=>{open_(+e.dataset.n);go('game')},r)
 }
 function shopScreen(){
  const r=$('#shop-screen');pick||={...store.equipped,last:'parcel'}
@@ -125,7 +127,7 @@ const dialogs={
  leave:()=>`${X}<h2>Opustit úroveň?</h2><p>Postup v ní se ztratí a série výher začne od nuly.</p><div class="acts2"><button class="go" data-shut>Zůstat</button><button class="glass second" data-go="home">Opustit</button></div>`,
  reset:()=>`${X}<h2>Opravdu začít znovu?</h2><p>Smažou se úrovně, hvězdy a série. Mince a vzhledy ti zůstanou.</p><div class="acts2"><button class="go" data-shut>Zrušit</button><button class="glass second warn" data-reset>Začít znovu</button></div>`,
  daily:()=>`<h2 style="padding:0">Denní odměna</h2><div class="days">${days.map((n,i)=>{const d=i+1,c=d<store.day?'done':d===store.day?'today':''
-   return`<div class="day ${c}${d===7?' big':''}"${c==='today'?' aria-current="date"':''}>${d===7?`<img alt="" src="${look.chest}"><span>Den 7<b>${coin}100</b></span>`:`Den ${d}${c==='done'?svg(I.check):`<b>${coin}${n}</b>`}`}</div>`}).join('')}</div>
+   return`<div class="day ${c}${d===7?' big':''}"${c==='today'?' aria-current="date"':''}>${d===7?`<img alt="" src="${look.chest()}"><span>Den 7<b>${coin}100</b></span>`:`Den ${d}${c==='done'?svg(I.check):`<b>${coin}${n}</b>`}`}</div>`}).join('')}</div>
   <div class="acts2${store.video?'':' one'}"><button class="go" data-claim>Vyzvednout <span class="cost">${coin}<span class="num">${days[store.day-1]}</span></span></button>${store.video?`<button class="glass second" data-claim>${svg(I.film)}Zdvojit na ${days[store.day-1]*2}</button>`:''}</div>`,
  error:()=>`<h2 style="padding:0">Úroveň se nenačetla</h2><p>Zkontroluj připojení a zkus to znovu.</p><div class="acts2"><button class="go" data-shut>Zkusit znovu</button><button class="glass second" data-go="home">Domů</button></div>`,
  waitad:()=>`<div class="spin"></div><p style="text-align:center">Čekáme na video…</p>`,
@@ -169,16 +171,16 @@ function result(kind='stars'){
  document.querySelectorAll('.lane.on').forEach(e=>e.classList.remove('on'))
  const opal=Math.min(1,store.coins/50),toChest=10-done()%10
  const close=`<button class="glass close" aria-label="Domů">${svg(I.x)}</button>`
- const trophy=`<div class="trophy">${[1,2,3].map(n=>`<img class="s${n}${[1,3,2][n-1]<=got?'':' off'}" src="${look.star}" alt="">`).join('')}</div>`
+ const trophy=`<div class="trophy">${[1,2,3].map(n=>`<img class="s${n}${[1,3,2][n-1]<=got?'':look.starEmpty?' empty':' off'}" src="${[1,3,2][n-1]<=got||!look.starEmpty?look.star:look.starEmpty}" alt="">`).join('')}</div>`
  const hero={
   stars:`<div><h1>Úroveň ${id} hotová</h1><p>${got===3?'Nejkratší možná cesta':`Na tři hvězdy stačí ${level.three} ${plural(level.three,'tah','tahy','tahů')}`}</p></div>${trophy}
    <div class="pills"><div class="glass pill">Tahy <b class="num">${moves}</b></div><div class="glass pill">${coin}${plus?`<b class="num">+${plus}</b><span class="sub">máš ${store.coins}</span>`:`<b class="num">${store.coins}</b>`}</div></div>`,
-  chest:`<div><h1>Truhla je tvoje</h1><p>Za deset hotových úrovní</p></div><div class="trophy chest"><img src="${look.chest}" alt=""></div>
+  chest:`<div><h1>Truhla je tvoje</h1><p>Za deset hotových úrovní</p></div><div class="trophy chest"><img src="${look.chest(true)}" alt=""></div>
    <div class="pills" style="grid-template-columns:1fr"><div class="glass pill">${coin}<b class="num">+100</b><span class="sub">máš ${store.coins}</span></div></div>`,
   final:`<div><h1>Všech 100 úrovní</h1><p>Kampaň máš celou</p></div>${trophy}<div class="pills"><div class="glass pill">${star(true)}<b class="num">${total()}</b><span class="sub">z 300</span></div><div class="glass pill">${coin}<b class="num">${store.coins}</b></div></div>`,
  }[kind]
  const extra=`<div class="extra"><button class="skinrow" aria-label="Obchod"><img class="skin" src="${look.skin('parcel-2')}" alt=""><span class="grow"><span class="name"><span>Vzhled Opál</span><span class="num">${opal<1?`${store.coins} / 50`:'Můžeš koupit'}</span></span><span class="bar" style="display:block"><i style="--part:${opal};--from:${Math.max(0,(store.coins-plus)/50)}"></i></span></span></button>
-  <div class="mini"><img src="${look.chest}" alt=""><span>Truhla<small>za ${toChest} ${plural(toChest,'úroveň','úrovně','úrovní')}</small></span></div><div class="mini">${svg(I.flame)}<span>Série ${store.streak}<small>${plural(store.streak,'výhra','výhry','výher')} v řadě</small></span></div></div>`
+  <div class="mini"><img src="${look.chest()}" alt=""><span>Truhla<small>za ${toChest} ${plural(toChest,'úroveň','úrovně','úrovní')}</small></span></div><div class="mini">${svg(I.flame)}<span>Série ${store.streak}<small>${plural(store.streak,'výhra','výhry','výher')} v řadě</small></span></div></div>`
  const act={
   stars:`<button class="go" data-next="${chest?'chest':'level'}">${chest?'Otevřít truhlu':`Další úroveň ${svg(I.play)}`}</button>${plus&&store.video?`<button class="glass twice">${svg(I.film)}Zdvojit mince +${plus}</button>`:''}${extra}<div class="more"><button class="glass" data-next="again">Hrát znovu</button><button class="glass" data-next="levels">Úrovně</button></div>`,
   chest:`<button class="go" data-next="${last?'final':'level'}">${last?'Pokračovat':`Další úroveň ${svg(I.play)}`}</button>${extra}`,

@@ -25,6 +25,8 @@
  /* pieces: the CSS side of the images, used for goals, dotted paths and glows */
  --a:#1e3bff; --b:#ff8a00; --c:#16c784; --x:#5f667c; --on-color:#fff;
  /* board */
+ --board-sheen:linear-gradient(150deg,#ffffff6b,#ffffff2e 45%,#ffffff57);
+ /* only the drafts draw the rim and the wells in CSS; in the game they are in the picture */
  --rim:linear-gradient(150deg,#ffffff6b,#ffffff2e 45%,#ffffff57);
  --rim-edge:inset 0 0 0 2px #fff,inset 0 0 0 4px #ffffff4d,inset 0 calc(var(--s)*-.05) calc(var(--s)*.12) #5a6fe02e,inset 0 0 calc(var(--s)*.24) #ffffffb3,0 0 0 1px #5468d94d,0 calc(var(--s)*.26) calc(var(--s)*.5) calc(var(--s)*-.1) #2f3da880;
  --cell:linear-gradient(155deg,#4a63d63d,#4a63d61f 55%,#6f8ff01f);

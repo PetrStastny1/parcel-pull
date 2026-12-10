@@ -71,9 +71,11 @@ function solve(st){
  while(q.length){const n=[];for(const[x,first]of q)for(const m of board.magnets){const y=pull(x,m);if(y===x)continue;const f=first||m;if(won(y))return f;const k=key(y);if(!seen.has(k)){seen.add(k);n.push([y,f])}}q=n}
 }
 const el=(cls,html='',tag='div')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e}
-// A rendered slab where there is one, else its corners and edges stretched around the board.
-const slab=(w,h,s)=>{const src=look.board(w,h),box=`left:${-(RIM+.6)*s}px;top:${-(RIM+.6)*s}px;width:${(w+2*RIM+1.2)*s}px`
- return(src?`<img class="slab" alt="" src="${src}" style="${box}">`:`<div class="slab" style="${box};height:${(h+2*RIM+1.2)*s}px;border:${(RIM+.6)*s}px solid transparent;border-image:url(${look.boardFrame}) 211 stretch"></div>`)+'<div class="rim"></div>'}
+// Nine slices of one baked 3 x 3 board; the drafts have a whole slab for two sizes and CSS cells.
+const slab=(w,h,s)=>{
+ if(final)return`<div class="slab" style="inset:${-1.52*s}px;border:${1.52*s}px solid transparent;border-image:url(${look.boardFrame()}) 304 fill / ${1.52*s}px round"></div>`
+ const src=look.board(w,h),box=`left:${-(RIM+.6)*s}px;top:${-(RIM+.6)*s}px;width:${(w+2*RIM+1.2)*s}px`
+ return(src?`<img class="slab" alt="" src="${src}" style="${box}">`:`<div class="slab" style="${box};height:${(h+2*RIM+1.2)*s}px;border:${(RIM+.6)*s}px solid transparent;border-image:url(${look.boardFrame()}) 211 stretch"></div>`)+'<div class="rim"></div>'}
 const px=(c)=>[(c%board.w)*s,(c/board.w|0)*s]
 function build(){
  const W=innerWidth,H=innerHeight,body=document.body.classList

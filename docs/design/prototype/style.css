@@ -442,3 +442,7 @@ button.skinrow{text-align:left;width:100%}
 
 @media(max-width:379px){.portrait #moves{font-size:54px}.portrait #cargo{gap:5px}}
 .portrait #home-screen .note{margin-top:-4px}
+
+.baked .cell{display:none}
+
+.baked .slab::before{content:"";position:absolute;inset:calc(var(--s)*-.72);border-radius:calc(var(--s)*.5);background:var(--board-sheen)}
