@@ -21,3 +21,9 @@ Větev návrhu: `design/redesign-variants` (varianty, do `main` se nemerguje cel
 1. Designér: `approved/`, dočištěná bible, `FEEL.md`, zbylé obrazovky (schvaluje manažer).
 2. `PLAN.md` a arbitr. Známé body pro plán: načítání profilu dnes zahazuje výsledek s méně tahy, než je minimum desky, takže změna desek by zamkla úrovně (nutná migrace); reklama „+5 tahů“ závisí na limitu tahů; desku na výšku překlopit podle úhlopříčky.
 3. Vlny balíčků podle plánu, kontrola celku, PR, CI.
+
+## Průběh (10. 12., 23:05)
+- WP-R hotový na `wp/rules` (a59d5b7): 100 úrovní, 0 z 92 triviálních. Běží review. 5 testů v `src/game/run.test.ts` čeká na sloučení s WP-S.
+- WP-S na `wp/save` (6af139d): review Opus + Codex našlo blocker (nový klíč uložení) a 4 majory, opravuje vývojář na Opusu (pojistka). Pak sloučit oba balíčky do `release/redesign` najednou (release se pushem nasazuje jen po sloučení obou).
+- Další: WP-F (README ř. 29 odkazuje na zrušený `--selection`, BRIEF §6 a §15 mluví o starých návodech 41/53/65, `moveLimit` smazat, e2e na nové úrovně).
+- Brána vzhledu 2. kolo odeslaná (Sklo doporučené). Čeká se na výběr.
