@@ -328,14 +328,19 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   }
 
   let revision = 0
-  const show = (state: State, previous?: State, magnet?: Magnet, duration = 0) => {
-    const frame = ++revision
+  const rideTime = (cells: number) => 140 + 70 * cells
+  // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
+  // `motion` is 'ride' for a pull, or the milliseconds of a plain glide for undo and restart; nothing shows the state at once.
+  // Returns how long the board is busy.
+  const show = (state: State, previous?: State, magnet?: Magnet, motion?: 'ride' | number) => {
+    const turn = ++revision
     current = state
     if (previous && !magnet) cancelDockAfterglows()
     if (level.gate) cells[level.gate.cell].dataset.open = String(isGateOpen(level, state))
     for (const [candidate, button] of magnets) {
       if (candidate.toggle !== undefined) button.dataset.polarity = isRepelling(state, candidate) ? 'push' : 'pull'
     }
+    let busy = 0
     for (const [piece, box] of pieces) {
       for (const animation of box.getAnimations()) {
         // A new turn may replace the parcel animation just as the dock starts glowing.
@@ -346,23 +351,32 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       const next = state[piece] ?? -1
       const old = previous?.[piece] ?? next
       box.hidden = next < 0
-      if (next < 0 && (old < 0 || !magnet || !duration)) continue
+      if (next < 0 && (old < 0 || !magnet || !motion)) continue
       const [column, row] = cellPosition(next < 0 ? old : next)
       spot(box, column, row)
-      // A lower row covers a higher one, as the pieces have height.
-      box.style.zIndex = String(11 + row * 10)
-      if (!duration || next === old) continue
+      // A lower row covers a higher one, as the pieces have height; a moving piece takes its target row at once.
+      box.style.zIndex = String(11 + (next < 0 && magnet ? mouth(magnet)[1] : row) * 10)
+      if (!motion || next === old) continue
+      const [oldColumn, oldRow] = old < 0 ? [column, row] : cellPosition(old)
+      if (motion !== 'ride') {
+        const from = old < 0 ? { transform: 'scale(.5)', opacity: 0 } : { transform: `translate(calc(var(--cell) * ${oldColumn - column}), calc(var(--cell) * ${oldRow - row}))` }
+        box.animate([from, { transform: 'none', opacity: 1 }], { duration: motion, easing: 'ease-out' })
+        busy = Math.max(busy, motion)
+        continue
+      }
       if (next < 0 && magnet) {
         const [dx, dy] = directions[shown(magnet.side)]
+        const [mouthColumn, mouthRow] = mouth(magnet)
+        const ride = rideTime(Math.abs(mouthColumn - column) + Math.abs(mouthRow - row))
         box.hidden = false
-        // The parcel slides into the dock's mouth and shrinks into it, then the dock settles with a pop and sparks.
+        // The parcel does not slow down: it passes the holder by 0.8 cells, shrinking, and vanishes into the dock.
         const delivery = box.animate([
           { transform: 'translate(0, 0)', opacity: 1 },
-          { transform: `translate(calc(var(--cell) * ${dx * 0.8}), calc(var(--cell) * ${dy * 0.8})) scale(.8)`, opacity: 1, offset: 0.7 },
-          { transform: `translate(calc(var(--cell) * ${dx}), calc(var(--cell) * ${dy})) scale(.35)`, opacity: 0 },
-        ], { duration, easing: 'ease-in', fill: 'forwards' })
-        sparks(magnet, piece, duration * 0.7)
-        const afterglow = magnets.get(magnet)?.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { delay: duration * 0.7, duration: 320, easing: 'ease-out' })
+          { transform: `translate(calc(var(--cell) * ${mouthColumn - column}), calc(var(--cell) * ${mouthRow - row}))`, opacity: 1, offset: ride / (ride + 220) },
+          { transform: `translate(calc(var(--cell) * ${mouthColumn - column + dx * 0.8}), calc(var(--cell) * ${mouthRow - row + dy * 0.8})) scale(.8)`, opacity: 0 },
+        ], { duration: ride + 220, easing: 'cubic-bezier(.5, 0, .5, 1)', fill: 'forwards' })
+        sparks(magnet, piece, ride * 0.7)
+        const afterglow = magnets.get(magnet)?.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { delay: ride * 0.7, duration: 600, easing: 'cubic-bezier(.22, .8, .26, 1)' })
         if (afterglow) {
           dockAfterglows.add(afterglow)
           const forgetAfterglow = () => dockAfterglows.delete(afterglow)
@@ -371,17 +385,36 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           delivery.oncancel = () => afterglow.cancel()
         }
         delivery.onfinish = () => {
-          if (revision === frame && delivery.playState === 'finished') box.hidden = true
+          if (revision === turn && delivery.playState === 'finished') box.hidden = true
           delivery.oncancel = null
           delivery.cancel()
         }
+        busy = Math.max(busy, ride + 220)
       } else if (old < 0) {
-        box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration, easing: 'ease-out' })
+        box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 120, easing: 'ease-out' })
+        busy = Math.max(busy, 120)
       } else {
-        const [oldColumn, oldRow] = cellPosition(old)
-        box.animate(slide(oldColumn - column, oldRow - row), { duration })
+        const cellsRidden = Math.abs(oldColumn - column) + Math.abs(oldRow - row)
+        const ride = rideTime(cellsRidden)
+        const [dx, dy] = [Math.sign(column - oldColumn), Math.sign(row - oldRow)]
+        const at = (share: number, back = 0) => `translate(calc(var(--cell) * ${oldColumn - column + (column - oldColumn) * share - dx * back}), calc(var(--cell) * ${oldRow - row + (row - oldRow) * share - dy * back}))`
+        // Arrival: a rebound by 6 % of a cell and the settle, 90 ms after the ride.
+        const total = ride + 90
+        box.animate([
+          { transform: at(0), easing: 'cubic-bezier(.45, 0, .7, .8)' },
+          { transform: at(1), offset: ride / total, easing: 'ease-out' },
+          { transform: at(1, 0.06), offset: (ride + 45) / total, easing: 'ease-in-out' },
+          { transform: at(1) },
+        ], { duration: total })
+        busy = Math.max(busy, total)
       }
     }
+    return busy
+  }
+
+  // The white flash that runs across the board at the win.
+  const flash = (duration: number) => {
+    frame.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration, easing: 'cubic-bezier(.22, .8, .26, 1)' })
   }
 
   const pulse = (magnet: Magnet, blocked: boolean, duration: number, mismatch: Parcel | undefined, staticPulse: boolean) => {
