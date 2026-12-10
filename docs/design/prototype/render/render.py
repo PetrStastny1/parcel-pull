@@ -1,8 +1,8 @@
 """Renders the glass board and every piece with Cycles.
 
 Run:  python render.py <outDir> [name ...]        (bpy, numpy and pillow in a scratch venv)
-Names are file names without .webp; "parcel-*" style wildcards work. bake.mjs turns the board-* PNGs into
-the final nine-slice images. Q=0.1 in the environment is a quick draft.
+Names are file names without .webp; "parcel-*" style wildcards work. finish.py, bake.mjs and slice.py turn the
+board-* PNGs into the final pictures. Q=0.1 in the environment is a quick draft.
 One unit is one cell. The orthographic camera looks from the south at 68 degrees; depth is
 stretched by K, so a square cell stays square on the screen.
 """
@@ -525,7 +525,7 @@ def symbol(key, size, z, x=0, y=0):
 
 def parcel(key):
     tint, inner, _ = COLORS[key]
-    body = slab(clear_glass(tint, 2.4), BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, 0.44, BLOCK['bevel'], segments=BLOCK['segments'], **(dict(crown=0.02) if os.environ.get('CROWN') else dict(puff=0.02)))
+    body = slab(clear_glass(tint, 2.4), BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, 0.44, BLOCK['bevel'], segments=BLOCK['segments'], puff=0.02)
     light = slab(emissive(inner, 0.7, 1.2), 0.8, 0.8, 0.17, 0.018, 0.03, 0.004, segments=2)
     return [body, light] + symbol(key, 0.2, 0.452)
 
