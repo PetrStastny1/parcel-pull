@@ -1,10 +1,12 @@
 """Renders the glass board and every piece with Cycles.
 
 Run:  python render.py <outDir> [name ...]        (bpy, numpy and pillow in a scratch venv)
+Names are file names without .webp; "parcel-*" style wildcards work. bake.mjs turns the board-* PNGs into
+the final nine-slice images. Q=0.1 in the environment is a quick draft.
 One unit is one cell. The orthographic camera looks from the south at 68 degrees; depth is
 stretched by K, so a square cell stays square on the screen.
 """
-import math, os, sys, tempfile
+import fnmatch, math, os, sys, tempfile
 import bpy, bmesh
 import numpy as np
 from PIL import Image
@@ -34,7 +36,7 @@ prefs = bpy.context.preferences.addons['cycles'].preferences
 prefs.compute_device_type = 'METAL'
 prefs.get_devices()
 for d in prefs.devices:
-    d.use = True
+    d.use = d.type == 'METAL'                           # leave the processor to others
 scene.cycles.device = 'GPU'
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 24
@@ -84,7 +86,7 @@ def link(obj, mat):
     return obj
 
 
-def outline(w, h, r, n=14):
+def outline(w, h, r, n=28):
     pts = []
     for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
         for i in range(n + 1):
@@ -93,7 +95,7 @@ def outline(w, h, r, n=14):
     return pts
 
 
-def slab(mat, w, h, r, z0, z1, bevel, x=0, y=0, segments=6, puff=0.0, bottom=True):
+def slab(mat, w, h, r, z0, z1, bevel, x=0, y=0, segments=6, puff=0.0, bottom=True, crown=0.0):
     """Rounded plate. The profile is a quarter circle at the rim, optionally domed on top."""
     bm = bmesh.new()
     rings = []
@@ -119,6 +121,12 @@ def slab(mat, w, h, r, z0, z1, bevel, x=0, y=0, segments=6, puff=0.0, bottom=Tru
         for i in range(1, 24):
             t = 1 - i / 24
             rings.append([bm.verts.new((v.co.x * t, v.co.y * t, z1 + puff * (1 - (v.co.y * t / hh) ** 2))) for v in rim_ring])
+    if crown:                                           # the same, rounded both ways
+        hw, hh = w / 2 - bevel, h / 2 - bevel
+        rim_ring = rings[2 * segments + 1]
+        for i in range(1, 30):
+            t = 1 - i / 30
+            rings.append([bm.verts.new((v.co.x * t, v.co.y * t, z1 + crown * (1 - (v.co.x * t / hw) ** 4) * (1 - (v.co.y * t / hh) ** 4))) for v in rim_ring])
     for a, b in zip(rings, rings[1:]):
         n = len(a)
         for i in range(n):
@@ -343,17 +351,12 @@ def board(cols, rows, wells=True):
     return b
 
 
-def ground(**kw):
-    f = floor(**kw)
-    f.location.z = -THICK - BOARD_LIFT
-    return f
-
-
-PPC = 168
+PPC = 288         # pixels per cell; 1440x900 at DPR 2 shows 294, a phone at DPR 3 shows 204
+RIM_PPC = 264
 
 
 def want(name):
-    return not ONLY or name in ONLY
+    return __name__ == '__main__' and (not ONLY or any(fnmatch.fnmatch(name, o) for o in ONLY))
 
 
 def grade(rgba):
@@ -364,17 +367,90 @@ def grade(rgba):
     return rgba
 
 
-def render_board(cols, rows):
-    name = f'board-{cols}x{rows}'
+BOARDS = {
+    'clear': dict(color=(0.45, 0.72, 0.9), density=0.36),
+    'rose': dict(color=(0.93, 0.42, 0.56), density=0.75),
+    'smoke': dict(color=(0.42, 0.44, 0.56), density=1.1),
+    'gold': dict(color=(0.45, 0.72, 0.9), density=0.36),
+}
+MARGIN = 0.8      # room for the shadow around the board
+BOARD_PPC = 200
+NEAR, FAR = np.array((0.2, 0.27, 0.36)), np.array((0.07, 0.1, 0.14))      # two floors, linear colours, lit below white
+
+
+def flat_floor(color):
+    f = floor(blobs=False)
+    p = f.data.materials[0].node_tree.nodes['Principled BSDF']
+    p.inputs['Base Color'].default_value = p.inputs['Emission Color'].default_value = (*color, 1)
+    p.inputs['Emission Strength'].default_value = 0.5
+    f.location.z = -THICK - BOARD_LIFT
+    return f
+
+
+def band(mat, w, h, r, wide, z0, z1):
+    ring = slab(mat, w, h, r, z0, z1, 0.015, segments=4)
+    return cut(ring, [slab(None, w - 2 * wide, h - 2 * wide, r - wide, z0 - 1, z1 + 1, 0.002, segments=1)])
+
+
+def render_board(skin):
+    """A 3x3 board as real transparent glass: the same shot over two floors gives its colour and its alpha."""
+    name = f'board-{skin}'
     if not want(name):
         return
-    clear()
+    lights = [o for o in scene.objects if o.type == 'LIGHT']
+    for o in lights:                                    # far lights are the same for every cell
+        o.location = o.location * 4
+        o.data.size *= 4
+        o.data.size_y *= 4
+        o.data.energy *= 16
     window.hide_render = True
     key.visible_glossy = key.visible_transmission = False                     # its mirror image would burn a hole in the flat glass
-    ground()
-    b = board(cols, rows)
-    aim(0, 0, cols + 2 * RIM + 1.2, rows + 2 * RIM + 1.2, 160)
-    save(name, grade(cutout([b], 256)), 88)
+    side = 3 + 2 * RIM + 2 * MARGIN
+    views, floors, mask = [], [], None
+    for tone in (NEAR, FAR):
+        clear()
+        flat_floor(tone)
+        aim(0, 0, side, side, BOARD_PPC)
+        empty = shot(96)[..., :3]
+        g = principled('board', Base_Color=(0.965, 0.985, 1.0), Transmission_Weight=1.0, IOR=1.5, Roughness=0.0)
+        v = BOARDS[skin]
+        absorb(g, v['color'], v['density'])
+        b = slab(g, 3 + 2 * RIM, 3 + 2 * RIM, 0.5, -THICK, 0, 0.13, segments=10)
+        cut(b, [join([slab(None, 0.93, 0.93, 0.2, -0.085, 0.3, 0.08, c - 1, 1 - r, segments=5) for r in range(3) for c in range(3)])])
+        extra = []
+        if skin == 'gold':
+            metal = principled('gold', Base_Color=(1.0, 0.62, 0.16), Metallic=1.0, Roughness=0.22)
+            extra.append(band(metal, 3 + 2 * RIM - 0.1, 3 + 2 * RIM - 0.1, 0.45, 0.085, -0.03, 0.02))
+        full = shot(320)[..., :3]
+        views.append(full)
+        floors.append(empty)
+        if mask is None:
+            mats = {o: list(o.data.materials) for o in [b] + extra}
+            for o in mats:
+                o.data.materials.clear()
+                o.data.materials.append(FLAT)
+            bpy.data.objects.remove(next(o for o in scene.objects if o.name.startswith('floor')))
+            scene.render.film_transparent = True
+            mask = shot(64)[..., 3:]
+            scene.render.film_transparent = False
+    page = [f.reshape(-1, 3).mean(0) for f in floors]
+    out = []
+    for v, f, p in zip(views, floors, page):
+        n = np.clip(v / np.maximum(f, 0.02) * p, 0, 1)
+        g = grade(np.concatenate([n, np.ones_like(mask)], -1).copy())[..., :3]
+        out.append(n * (1 - mask) + g * mask)
+    through = np.clip(((out[0] - out[1]) / (page[0] - page[1])).mean(-1, keepdims=True), 0, 1)
+    ink = np.clip(out[0] - through * page[0], 0, 1)
+    alpha = np.maximum(1 - through, ink.max(-1, keepdims=True))
+    alpha = np.where(alpha < 0.012, 0, alpha)
+    rgba = np.concatenate([np.clip(ink / np.maximum(alpha, 1e-3), 0, 1), alpha], -1)
+    Image.fromarray((rgba * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, name + '.png'))
+    print('saved', name, 'page', page, flush=True)
+    for o in lights:
+        o.location = o.location / 4
+        o.data.size /= 4
+        o.data.size_y /= 4
+        o.data.energy /= 16
 
 
 # ---------------------------------------------------------------- pieces
@@ -406,7 +482,7 @@ def clear_glass(color, density, rough=0.0, ior=1.46, name='glass'):
 
 
 WHITE = (1.0, 1.0, 1.0)
-BLOCK = dict(w=0.84, h=0.84, r=0.2, bevel=0.085, segments=10, puff=0.02)
+BLOCK = dict(w=0.84, h=0.84, r=0.2, bevel=0.085, segments=24, puff=0.02)
 
 
 def soften(pts, corner, times=3):
@@ -449,7 +525,7 @@ def symbol(key, size, z, x=0, y=0):
 
 def parcel(key):
     tint, inner, _ = COLORS[key]
-    body = slab(clear_glass(tint, 2.4), BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, 0.44, BLOCK['bevel'], segments=10, puff=0.02)
+    body = slab(clear_glass(tint, 2.4), BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, 0.44, BLOCK['bevel'], segments=BLOCK['segments'], **(dict(crown=0.02) if os.environ.get('CROWN') else dict(puff=0.02)))
     light = slab(emissive(inner, 0.7, 1.2), 0.8, 0.8, 0.17, 0.018, 0.03, 0.004, segments=2)
     return [body, light] + symbol(key, 0.2, 0.452)
 
@@ -529,13 +605,16 @@ def rim_piece(name, side, make, samples=384):
     clear()
     window.hide_render = True
     key.visible_glossy = False                          # the same metal on all four sides
-    table(-THICK - BOARD_LIFT)
-    plain = principled('plain', Base_Color=(0.8, 0.84, 0.9), Roughness=0.6)
-    slab(plain, 3 + 2 * RIM, 3 + 2 * RIM, 0.5, -THICK, 0, 0.1)
+    if side == 'S':
+        table(-THICK - BOARD_LIFT)
+        plain = principled('plain', Base_Color=(0.8, 0.84, 0.9), Roughness=0.6)
+        slab(plain, 9, 3 + 2 * RIM, 0.5, -THICK, 0, 0.1)
+    else:
+        table()
     dx, dy = SIDES[side]
     far = 1.5 + RIM / 2
     objs = make(dx * far, dy * far, side)
-    aim(dx * far, dy * far, 1.5, 1.5, PPC)
+    aim(dx * far, dy * far, 1.5, 1.5, RIM_PPC)
     save(name, silver(cutout(objs, samples)))
 
 
@@ -573,15 +652,11 @@ def frame(x, y, side):
 
 def screws(piece, spots):
     head = principled('screw', Base_Color=(0.5, 0.52, 0.57), Metallic=1.0, Roughness=0.25)
-    dark = principled('slot', Base_Color=(0.2, 0.21, 0.25), Roughness=0.6)
-    out = []
-    for a, d in spots:
-        out.append(piece(head, a, d, 0.07, 0.07, 0.0345, 0.1, 0.158, 0.008, segments=3))
-        out.append(piece(dark, a, d, 0.046, 0.01, 0.003, 0.157, 0.16, 0.001, segments=1))
-    return out
+    return [piece(head, a, d, 0.072, 0.072, 0.0355, 0.1, 0.16, 0.01, segments=3) for a, d in spots]
 
 
 TOP = 0.15
+HANG = {'N': -0.34, 'S': -0.34, 'E': -0.03, 'W': -0.03}         # only the front edge is seen hanging over the glass
 
 
 def dock(key):
@@ -589,7 +664,7 @@ def dock(key):
     def make(x, y, side):
         tint, inner, _ = COLORS[key]
         piece, at = frame(x, y, side)
-        metal = piece(brushed(), 0, 0.075, 0.96, 0.85, 0.17, -0.34, TOP, 0.05, segments=6)
+        metal = piece(brushed(), 0, 0.075, 0.96, 0.85, 0.17, HANG[side], TOP, 0.05, segments=6)
         cut(metal, [piece(None, 0, -0.31, 0.62, 0.98, 0.11, 0.0, 0.5, 0.004, segments=2)])
         pad = piece(clear_glass(tint, 2.4), 0, -0.1, 0.6, 0.58, 0.1, 0.002, 0.11, 0.03, segments=5)
         light = piece(emissive(inner, 0.8, 1.15), 0, -0.1, 0.57, 0.55, 0.09, 0.004, 0.012, 0.001, segments=1)
@@ -601,7 +676,7 @@ def dock(key):
 def holder(x, y, side):
     """The same bracket without a colour: a white pad for a big arrow."""
     piece, at = frame(x, y, side)
-    metal = piece(brushed(), 0, 0.035, 0.9, 0.75, 0.17, -0.34, TOP, 0.05, segments=6)
+    metal = piece(brushed(), 0, 0.035, 0.9, 0.75, 0.17, HANG[side], TOP, 0.05, segments=6)
     cut(metal, [piece(None, 0, 0.035, 0.66, 0.55, 0.12, 0.05, 0.5, 0.004, segments=2)])
     pad = principled('pad', Base_Color=(0.72, 0.75, 0.82), Roughness=0.2, Coat_Weight=0.5, Emission_Color=(0.85, 0.9, 1.0), Emission_Strength=0.12)
     out = [metal, piece(pad, 0, 0.035, 0.62, 0.51, 0.1, 0.04, 0.135, 0.04, segments=6)]
@@ -669,8 +744,7 @@ for side in SIDES:
     for key_ in COLORS:
         rim_piece(f'dock-{key_.lower()}-{side.lower()}', side, dock(key_))
     rim_piece(f'holder-{side.lower()}', side, holder)
-sprite('star', lambda: star(True), frame=2.7, ppc=150, tone=(1.0, 0.5, 0.05))
-sprite('chest', chest, frame=1.5, ppc=130)
-sprite('skin-opal', opal, frame=1.5, ppc=130)
-render_board(5, 4)
-render_board(4, 5)
+sprite('star', lambda: star(True), frame=2.7, ppc=240, tone=(1.0, 0.5, 0.05))
+sprite('chest', chest, frame=1.5, ppc=200)
+for skin_ in BOARDS:
+    render_board(skin_)
