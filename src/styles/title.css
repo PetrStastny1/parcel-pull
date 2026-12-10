@@ -1,0 +1,182 @@
+/* The title keeps the quick mute in the same corner as the game bar, on the same glass. */
+.icon-button.title-sound {
+  position: fixed;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  border: 1px solid var(--separator);
+  background: var(--surface-glass);
+  backdrop-filter: blur(6px);
+}
+/* On short landscape windows the progress tiles reach the right corner, while the logo column leaves the left one free. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .icon-button.title-sound { right: auto; left: max(var(--space-3), env(safe-area-inset-left)); }
+}
+.title-screen {
+  width: 100%;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  /* Moves the card's middle onto the panel's middle; the shift is the panel's offset from the window's middle, doubled. */
+  padding-top: calc(var(--space-3) + max(0px, var(--title-shift, 0px)));
+  padding-bottom: calc(var(--space-3) + max(0px, -1 * var(--title-shift, 0px)));
+}
+.title-card {
+  width: min(100%, 420px);
+  display: grid;
+  justify-items: center;
+  gap: clamp(var(--space-3), 3.5svh, var(--space-8));
+  padding: clamp(var(--space-4), 3svh, var(--space-8)) var(--space-5);
+  border-color: var(--edge-neon);
+  border-radius: 24px;
+  background: var(--title-glass);
+}
+.title-hero { display: grid; justify-items: center; gap: clamp(var(--space-2), 2.5svh, var(--space-5)); }
+.title-scene {
+  --scene-cell: clamp(34px, 8vmin, 52px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, var(--scene-cell));
+  grid-auto-rows: var(--scene-cell);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--cell-seam);
+  box-shadow: 0 0 0 2px var(--board-rim), 0 0 0 3px var(--accent-30), 0 0 22px var(--accent-20);
+}
+.scene-cell {
+  margin: 1px;
+  border-radius: 3px;
+  background-color: var(--cell-bg);
+  background-image: linear-gradient(135deg, var(--light-07), transparent 55%);
+}
+.scene-dock {
+  position: relative;
+  --cell: var(--scene-cell);
+  --sprite-inset: 18% 36% 18% 0;
+  --band-x: 84%;
+  --band-y: 50%;
+  --chevron: var(--parcel-neon);
+}
+.scene-dock::before {
+  content: '';
+  position: absolute;
+  inset: var(--sprite-inset);
+  background: var(--image-dock-a) center / contain no-repeat;
+  rotate: 90deg;
+  filter: drop-shadow(0 0 6px var(--parcel-neon));
+}
+.scene-dock .magnet-arrow { width: calc(var(--cell) * .46); height: calc(var(--cell) * .2); }
+.scene-parcel {
+  position: absolute;
+  top: calc(var(--space-2) + var(--scene-cell) * .05);
+  left: calc(var(--space-2) + 4 * var(--scene-cell) + var(--scene-cell) * .05);
+  width: calc(var(--scene-cell) * .9);
+  height: calc(var(--scene-cell) * .9);
+  display: grid;
+  place-items: center;
+  background: var(--image-parcel-a) center / contain no-repeat;
+  --cell: var(--scene-cell);
+}
+.scene-parcel { filter: drop-shadow(0 0 calc(var(--cell) * .08) var(--parcel-neon)); }
+.scene-parcel::before {
+  content: '';
+  position: absolute;
+  inset: 31% 22% 28%;
+  border-radius: 4px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--parcel-neon) 55%, var(--white)), var(--parcel-neon) 45%, color-mix(in srgb, var(--parcel-neon) 75%, var(--black)));
+  box-shadow: 0 0 0 1px var(--shade-50), 0 0 calc(var(--cell) * .12) var(--parcel-neon), inset 0 1px var(--light-50);
+}
+.title-logo {
+  margin: 0;
+  color: var(--logo);
+  font-size: clamp(2.5rem, 11vw, 4.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 4px var(--white), 0 0 12px var(--accent), 0 0 32px var(--accent-70);
+}
+.title-panel { width: 100%; display: grid; gap: var(--space-3); }
+.title-progress { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.title-progress > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--steel);
+  text-align: center;
+}
+.title-progress dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.title-coins dd::before { width: .8em; height: .8em; border-width: 1px; }
+/* The whole coins tile opens the shop. */
+.title-progress > .title-coins { position: relative; border-color: var(--edge-neon); }
+.title-coins button { padding: 0; border: 0; background: none; font: inherit; color: inherit; }
+.title-coins button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+@media (max-width: 359px) {
+  .title-progress dd { font-size: var(--text-callout); }
+}
+.title-progress dt { color: var(--label-secondary); font-size: var(--text-footnote); }
+.title-stars dd, .title-coins dd { color: var(--star); text-shadow: 0 0 10px var(--star-40); }
+.title-streak dd { color: var(--accent); text-shadow: 0 0 10px var(--accent-40); }
+.title-notice { margin: 0; color: var(--label-secondary); font-size: var(--text-subhead); text-align: center; }
+.title-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.title-actions .action { font-size: var(--text-callout); }
+.title-actions .primary { grid-column: 1 / -1; min-height: 56px; font-size: var(--text-title-3); text-transform: uppercase; letter-spacing: 0.04em; }
+/* After the full-width main action, a lone last button takes the whole row instead of leaving a gap. */
+.title-actions .action:last-child:nth-child(even) { grid-column: 1 / -1; }
+@media (max-height: 560px) and (orientation: landscape) {
+  .title-card {
+    width: min(100%, 720px);
+    grid-template-columns: auto minmax(0, 320px);
+    align-items: center;
+    justify-content: center;
+    column-gap: var(--space-6);
+    padding: var(--space-3) var(--space-4);
+  }
+  .title-scene { --scene-cell: clamp(30px, 9svh, 44px); }
+  .title-logo { font-size: clamp(2rem, 11svh, 3.25rem); }
+  .title-panel { gap: var(--space-2); }
+  .title-actions .primary { min-height: 48px; }
+}
+/* With New game the secondary actions share one row, so the card still fits a short window either way round. */
+@media (max-height: 560px) {
+  .title-actions { display: flex; flex-wrap: wrap; }
+  .title-actions .primary { flex-basis: 100%; }
+  .title-actions .action:not(.primary) { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); white-space: nowrap; }
+  .title-actions:has(> :nth-child(4)) .action:not(.primary) { font-size: var(--text-footnote); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-parcel { animation: scene-parcel 3.6s var(--ease) infinite; }
+  .scene-cell { animation: scene-lane 3.6s var(--ease) infinite; }
+  .scene-dock::before { animation: scene-dock 3.6s var(--ease) infinite; }
+}
+@keyframes scene-parcel {
+  0% { transform: scale(.6); opacity: 0; }
+  10%, 30% { transform: none; opacity: 1; }
+  52% { transform: translateX(calc(-3.2 * var(--scene-cell))) scale(1.08, .94); opacity: 1; }
+  58% { transform: translateX(calc(-3 * var(--scene-cell))) scale(.9, 1.1); opacity: 1; }
+  68% { transform: translateX(calc(-3.8 * var(--scene-cell))) scale(.4); opacity: 0; }
+  100% { transform: translateX(calc(-3.8 * var(--scene-cell))) scale(.4); opacity: 0; }
+}
+@keyframes scene-lane {
+  0%, 26% { background-color: var(--cell-bg); }
+  34% { background-color: var(--lane-pulse); }
+  60%, 100% { background-color: var(--cell-bg); }
+}
+@keyframes scene-dock {
+  0%, 62% { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
+  70% { filter: brightness(1.8) drop-shadow(0 0 10px var(--parcel-neon)); }
+  88%, 100% { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
+}

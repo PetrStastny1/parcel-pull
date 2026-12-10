@@ -84,17 +84,17 @@ test.describe('rewards', () => {
   })
 
   test('restarting a board never breaks the streak, leaving it does', async ({ page }) => {
-    await seed(page, { version: 5, sound: false, hints: 0, results: {}, streak: 4, coins: 0 })
+    await seed(page, { version: 5, sound: false, hints: 0, results: completed(1), streak: 4, coins: 0 })
     await page.goto('/')
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await page.getByRole('button', { name: 'Restart', exact: true }).click()
     expect((await stored(page)).streak).toBe(4)
-    await page.locator('button[data-magnet="W1A"]').click()
+    await page.locator('button[data-magnet="W1"]').click()
     await expect(page.locator('.moves')).toHaveText('Moves: 1')
     await page.getByRole('button', { name: 'Restart', exact: true }).click()
     await expect(page.locator('.moves')).toHaveText('Moves: 0')
     expect((await stored(page)).streak).toBe(4)
-    await page.locator('button[data-magnet="W1A"]').click()
+    await page.locator('button[data-magnet="W1"]').click()
     await expect(page.locator('.moves')).toHaveText('Moves: 1')
     await page.getByRole('button', { name: 'Home', exact: true }).click()
     await page.getByRole('button', { name: 'Leave', exact: true }).click()
@@ -102,12 +102,12 @@ test.describe('rewards', () => {
   })
 
   test('a long run is not lost on the old limit and keeps the streak', async ({ page }) => {
-    const start = levels[0].initial
-    const run = { level: 1, positions: start, history: Array.from({ length: 12 }, () => start), won: false }
-    await seed(page, { version: 5, sound: false, hints: 0, results: {}, streak: 6, coins: 0, run })
+    const start = levels[1].initial
+    const run = { level: 2, positions: start, history: Array.from({ length: 12 }, () => start), won: false }
+    await seed(page, { version: 5, sound: false, hints: 0, results: completed(1), streak: 6, coins: 0, run })
     await page.goto('/')
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
-    await page.locator('button[data-magnet="W1A"]').click()
+    await page.locator('button[data-magnet="W1"]').click()
     await expect(page.locator('.moves')).toHaveText('Moves: 13')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect((await stored(page)).streak).toBe(6)

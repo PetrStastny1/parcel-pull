@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { isWon, pull } from '../../src/game/logic/game.ts'
 import type { State } from '../../src/game/logic/game.ts'
 import { boards, parseBoard } from '../../src/levels/boards.ts'
-import { levels, loadDistances } from '../../src/levels/index.ts'
+import { levels, loadDistances, tutorialLevels } from '../../src/levels/index.ts'
 import manifest from '../../src/levels/boards.json' with { type: 'json' }
 import attempts from './attempts.json' with { type: 'json' }
 import { tutorials, worlds } from './campaign.ts'
@@ -38,6 +38,7 @@ test('every world uses the elements the plan gives it', () => {
 
 test('the tutorials are the hand-made boards and each introduces one new element', () => {
   for (const { id, grid, docks } of tutorials) deepStrictEqual(layout(id), { grid, docks }, `Level ${id}`)
+  deepStrictEqual(tutorials.map(({ id }) => id), tutorialLevels)
   deepStrictEqual([21, 41, 61].map(elements), [['toggle'], ['crate'], ['crate', 'gate']])
   deepStrictEqual([1, 2].map((id) => difficulty(id).minimum), [1, 2])
   equal(difficulty(3).parcels, 2)

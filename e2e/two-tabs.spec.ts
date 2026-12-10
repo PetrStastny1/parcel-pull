@@ -55,14 +55,14 @@ test('two tabs buying a hint at the same moment pay once and only one shows it',
   expect((await stored(page)).coins).toBe(5)
 })
 
-// The shop and the doubling have no screen yet, so both tabs call the same saving function the screens will.
+// Both tabs call the saving function the screens use, so their writes can wait for the lock at the same moment.
 function write(page: Page, change: object) {
   return page.evaluate(async (change) => {
     const [storage, campaign] = ['/src/game/storage.ts', '/src/levels/index.ts']
     const { readProgress, writeProgress } = await import(storage)
-    const { levels, legacyLevelIds } = await import(campaign)
-    const { progress } = readProgress(levels, legacyLevelIds)
-    const { doubled, purchased } = await writeProgress(levels, legacyLevelIds, progress, change)
+    const { levels } = await import(campaign)
+    const { progress } = readProgress(levels)
+    const { doubled, purchased } = await writeProgress(levels, progress, change)
     return { doubled, purchased }
   }, change)
 }

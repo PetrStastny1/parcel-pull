@@ -26,7 +26,7 @@ npm run build
 npm run test:e2e
 ```
 
-Playwright starts a dedicated Vite server on port 43273. Use `E2E_PORT` to select another port. In environments where Chromium must run in a single process, set `PARCEL_TEST_SINGLE_PROCESS=1` to isolate each test's browser while retaining parallel workers. To regenerate the reachability tables, run `node tools/solver/generate.ts`. To reproduce the campaign selection, run `node tools/solver/generate-campaign.ts --selection`.
+Playwright starts a dedicated Vite server on port 43273. Use `E2E_PORT` to select another port. In environments where Chromium must run in a single process, set `PARCEL_TEST_SINGLE_PROCESS=1` to isolate each test's browser while retaining parallel workers. To regenerate the reachability tables, run `node tools/solver/generate.ts`. To reproduce the campaign, run `node tools/solver/generate-campaign.ts`, then regenerate the tables.
 
 
 For the brief's performance checks, serve the local production build on port 4240:

@@ -1,7 +1,7 @@
 import { deepStrictEqual, equal, strictEqual } from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseBoard } from '../../levels/boards.ts'
-import { isGateOpen, isRepelling, isWon, moveLimit, positionKey, pull, stars } from './game.ts'
+import { isGateOpen, isRepelling, isWon, positionKey, pull, stars } from './game.ts'
 import type { Board, Level } from './game.ts'
 
 function magnetOf(board: Board, id: string) {
@@ -218,10 +218,6 @@ const level = (id: number, minimum: number): Level => ({ ...parseBoard(id, ['.A.
 
 test('stars use the three documented thresholds', () => {
   deepStrictEqual([4, 5, 6, 7, 8].map((moves) => stars(level(1, 5), moves)), [3, 3, 2, 2, 1])
-})
-
-test('the move limit adds a reserve that shrinks across the campaign', () => {
-  deepStrictEqual([1, 5, 6, 20, 21, 30, 31, 40].map((id) => moveLimit(level(id, 5)) - 5), [4, 4, 3, 3, 2, 2, 1, 1])
 })
 
 test('state keys add the crate and polarity and keep the keys of boards without them', () => {

@@ -3,7 +3,6 @@ import type { Level, Magnet, Parcel, Side, State } from '../logic/game.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 
 export type Copy = (key: MessageKey, values?: Record<string, string | number>) => string
-export type TutorialLane = 'none' | 'full' | 'dock-edge'
 export type TutorialFeature = 'crate' | 'toggle' | 'switch' | 'gate'
 const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
@@ -274,20 +273,14 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void) {
     }
   }
 
-  const tutorial = (ids: readonly string[], lane: TutorialLane, matchParcels = false, features: readonly TutorialFeature[] = []) => {
-    for (const cell of cells) cell.classList.remove('tutorial-cell', 'tutorial-dock-edge')
+  // Marks the magnet to pull next with its lane, and the elements the board introduces; nothing given clears both.
+  const tutorial = (guided?: Magnet, features: readonly TutorialFeature[] = []) => {
+    for (const cell of cells) cell.classList.remove('tutorial-cell')
+    for (const index of guided?.lane ?? []) cells[index].classList.add('tutorial-cell')
     for (const [magnet, button] of magnets) {
-      const highlighted = ids.includes(magnet.id)
-      button.classList.toggle('tutorial-magnet', highlighted && lane !== 'dock-edge')
+      button.classList.toggle('tutorial-magnet', magnet === guided)
       button.classList.toggle('tutorial-feature', magnet.toggle !== undefined && features.includes('toggle'))
-      if (!highlighted) continue
-      if (lane === 'full') {
-        for (const index of magnet.lane) cells[index].classList.add('tutorial-cell')
-      } else if (lane === 'dock-edge') {
-        cells[magnet.lane[0]].classList.add('tutorial-cell', 'tutorial-dock-edge')
-      }
     }
-    for (const parcel of parcels) boxes[parcel].classList.toggle('tutorial-parcel', matchParcels)
     crate?.classList.toggle('tutorial-feature', features.includes('crate'))
     if (level.gate) {
       cells[level.gate.switch].classList.toggle('tutorial-feature', features.includes('switch'))

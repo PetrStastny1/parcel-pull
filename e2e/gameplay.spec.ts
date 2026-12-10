@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
 import type { AdKind, AdOutcome, GameEvent } from '../src/platform/contract.ts'
-import { legacyLevelIds, levels } from '../src/levels/index.ts'
+import { pull as pullMagnet } from '../src/game/logic/game.ts'
+import { levels } from '../src/levels/index.ts'
 import { shortestRoute } from '../tools/solver/solve.ts'
 import cs from '../src/i18n/cs.json' with { type: 'json' }
 import en from '../src/i18n/en.json' with { type: 'json' }
 import { expect, test } from './fixtures.ts'
+import { blockingRoute, hintedMagnet, solution } from './routes.ts'
 
 type Signal = 'loadingStart' | 'loadingStop' | 'gameplayStart' | 'gameplayStop'
 type Trace = {
@@ -35,14 +37,10 @@ const progressKey = 'parcel-pull.save'
 const importedKey = 'parcel-pull.campaign'
 const legacyProgressKey = 'parcel-pull.progress'
 const recommendation = '.magnet.hint-magnet'
-const firstSix = [
-  'W1A W1A',
-  'W1 S1A S1A',
-  'E3B N3A N3A N3A E3B E3B',
-  'W1 S2A E1 S2A S2A E3B E3B',
-  'W2 N1A W2 N1A E1B E1B E1B E1B',
-  'E1B W3 N1 N1 E1B N3A E1B E1B E1B',
-]
+const firstSix = [1, 2, 3, 4, 5, 6].map(solution)
+// Level 5 teaches the trap, so a single pull already leads to a dead end there.
+const trapLevel = levels[4]
+const trap = blockingRoute(trapLevel).map(({ id }) => id).join(' ')
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
@@ -157,9 +155,9 @@ test('earns and uses a local hint without allowing a second claim on replay', as
   await expect(page.getByText('Hints available: 1')).toBeVisible()
   await expect(action(page, en.watchAd)).toHaveCount(0)
   await action(page, en.useHint).click()
-  await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', 'W1')
+  await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[3]).id)
   await expect(page.getByRole('status')).toContainText('Suggested magnet')
-  await pull(page, 'W1')
+  await pull(page, hintedMagnet(levels[3]).id)
   await expect(page.locator(recommendation)).toHaveCount(0)
   await action(page, en.restart).click()
   await expect(action(page, en.hint)).toBeDisabled()
@@ -224,7 +222,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   ])
   expect((await collected(page)).events).toEqual([
     { type: 'level_start', level: 1, moves: 0 },
-    { type: 'level_win', level: 1, moves: 2, durationMs: expect.any(Number) },
+    { type: 'level_win', level: 1, moves: 1, durationMs: expect.any(Number) },
   ])
   const firstWin = (await collected(page)).events.find((event) => event.type === 'level_win')
   if (firstWin?.type !== 'level_win') throw new Error('Expected a win event')
@@ -236,13 +234,15 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
   expect((await collected(page)).completion).toEqual([0, 100 / levels.length])
   await action(page, en.next).click()
-  await pull(page, firstSix[1])
-  await action(page, en.next).click()
-  await pull(page, 'E3B N2')
+  for (const route of firstSix.slice(1, 4)) {
+    await pull(page, route)
+    await action(page, en.next).click()
+  }
+  await pull(page, trap)
   await expect(page.getByRole('status')).toContainText(en.deadEnd)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
-  expect((await collected(page)).events).toContainEqual({ type: 'level_blocked', level: 3, moves: 2 })
+  expect((await collected(page)).events).toContainEqual({ type: 'level_blocked', level: 5, moves: 1 })
   const signalsBeforeUndo = (await collected(page)).signals
   await action(page, en.undo).click()
   await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
@@ -254,7 +254,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await action(page, en.levels).click()
   await action(page, 'Level 1, stars: 3').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect((await collected(page)).events).toContainEqual({ type: 'level_exit', level: 3, moves: 1 })
+  expect((await collected(page)).events).toContainEqual({ type: 'level_exit', level: 5, moves: 0 })
   expect((await collected(page)).requests).toEqual([])
 })
 
@@ -275,7 +275,7 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   await page.keyboard.press('z')
   await page.keyboard.press('r')
   await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
-  await expect(page.locator('.moves')).toHaveText('Moves: 2')
+  await expect(page.locator('.moves')).toHaveText('Moves: 1')
   await setHidden(page, true)
   expect((await collected(page)).signals).toEqual(beforeAd)
   expect((await collected(page)).requests).toEqual(['interstitial'])
@@ -294,10 +294,10 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.level-label')).toHaveText('Level 3')
   expect((await collected(page)).events.filter(({ type }) => type === 'ad_request' || type === 'ad_outcome')).toEqual([
-    { type: 'ad_request', placement: 'interstitial', level: 1, moves: 2 },
-    { type: 'ad_outcome', placement: 'interstitial', outcome: 'error', level: 1, moves: 2 },
-    { type: 'ad_request', placement: 'interstitial', level: 2, moves: 3 },
-    { type: 'ad_outcome', placement: 'interstitial', outcome: 'cancelled', level: 2, moves: 3 },
+    { type: 'ad_request', placement: 'interstitial', level: 1, moves: 1 },
+    { type: 'ad_outcome', placement: 'interstitial', outcome: 'error', level: 1, moves: 1 },
+    { type: 'ad_request', placement: 'interstitial', level: 2, moves: 2 },
+    { type: 'ad_outcome', placement: 'interstitial', outcome: 'cancelled', level: 2, moves: 2 },
   ])
 })
 
@@ -322,7 +322,7 @@ test('offers video from level six and delays the only rewarded hint until visibl
   expect((await collected(page)).signals).toEqual(beforeReward)
   await setHidden(page, false)
   await action(page, en.resume).click()
-  await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', 'E1B')
+  await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[5]).id)
   expect((await collected(page)).signals).toEqual([...beforeReward, 'gameplayStart'])
   expect((await collected(page)).events.filter(({ type }) => type === 'hint_use')).toEqual([
     { type: 'hint_use', source: 'rewarded', level: 6, moves: 0 },
@@ -503,20 +503,14 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.musicGain())).toBe(0)
 })
 
-test('migrates legacy wins and the real partial board without granting adjacent levels', async ({ page }) => {
-  const previousWin = legacyLevelIds[13]
-  const previousRun = legacyLevelIds[14]
-  const winLevel = levels[previousWin - 1]
-  const runLevel = levels[previousRun - 1]
-  const route = shortestRoute(runLevel)
-  if (!route?.moves.length) throw new Error('Expected a route for the migrated board')
+test('imports wins of the first build under their own numbers and drops its partial board', async ({ page }) => {
   await installPlatform(page)
   await seedProgress(page, {
     version: 1,
     language: 'cs',
     sound: false,
-    results: { ...progressAfter(12), 13: { moves: winLevel.minimum + 2, stars: 2 } },
-    run: { level: 14, positions: route.moves[0].after, history: [runLevel.initial], won: false },
+    results: { ...progressAfter(12), 13: { moves: levels[12].minimum + 2, stars: 2 } },
+    run: { level: 14, positions: levels[13].initial, history: [levels[13].initial], won: false },
   }, legacyProgressKey)
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'cs')
@@ -525,16 +519,16 @@ test('migrates legacy wins and the real partial board without granting adjacent 
   const saved = await storedProgress(page)
   expect(saved?.version).toBe(5)
   expect(saved?.run).toBeUndefined()
-  expect(saved?.results[previousWin]).toEqual({ moves: winLevel.minimum + 2, stars: 2 })
+  expect(saved?.results[13]).toEqual({ moves: levels[12].minimum + 2, stars: 2 })
   expect(saved?.hints).toBe(3)
   await action(page, cs.continue).click()
-  const frontier = previousWin === 13 ? 14 : 13
+  const frontier = 14
   await expect(page.locator('.level-label')).toHaveText(cs.level.replace('{count}', String(frontier)))
   await expect(page.locator('.moves')).toHaveText(cs.moves.replace('{count}', '0'))
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.effectsGain())).toBe(0)
   await action(page, cs.pause).click()
   await action(page, cs.levels).click()
-  await expect(page.locator(`button[data-level="${previousWin}"]`)).toBeEnabled()
+  await expect(page.locator('button[data-level="13"]')).toBeEnabled()
   await expect(page.locator(`button[data-level="${frontier}"]`)).toBeEnabled()
   await expect(page.locator(`button[data-level="${frontier + 1}"]`)).toBeDisabled()
   await action(page, cs.back).click()
@@ -549,8 +543,10 @@ test('migrates legacy wins and the real partial board without granting adjacent 
 
 test('keeps the dead end marked while Undo waits for its storage lock', async ({ page }) => {
   await installPlatform(page)
-  await playThrough(page, 2)
-  await pull(page, 'E3B N2')
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(4) })
+  await page.goto('/')
+  await action(page, en.continue).click()
+  await pull(page, trap)
   await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
   await page.evaluate((key) => new Promise<void>((locked) => {
     void navigator.locks.request(key, () => new Promise<void>((release) => {
@@ -562,12 +558,12 @@ test('keeps the dead end marked while Undo waits for its storage lock', async ({
     await action(page, en.undo).click()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.locator('.moves')).toHaveText('Moves: 2')
+    await expect(page.locator('.moves')).toHaveText('Moves: 1')
     await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
   } finally {
     await page.evaluate(() => window.__parcelScenario.releaseLock?.())
   }
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves')).toHaveText('Moves: 0')
   await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
 })
 
@@ -577,7 +573,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 
     test('renders localized loading and dead end states', async ({ page }) => {
       await installPlatform(page)
-      await seedProgress(page, { version: 1, sound: true, results: progressAfter(2) }, legacyProgressKey)
+      await seedProgress(page, { version: 1, sound: true, results: progressAfter(4) }, legacyProgressKey)
       await page.addInitScript((key) => {
         void navigator.locks.request(key, () => new Promise<void>((release) => {
           window.__parcelScenario.releaseLock = release
@@ -593,7 +589,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
         await page.evaluate(() => window.__parcelScenario.releaseLock?.())
       }
       await action(page, copy.continue).click()
-      await pull(page, 'E3B N2')
+      await pull(page, trap)
       await expect(page.getByRole('status')).toContainText(copy.deadEnd)
       await expect(page.getByRole('dialog')).toHaveCount(0)
     })
@@ -604,7 +600,7 @@ function savedRun(level: number, positions: object, used: number, won = false) {
   return { level, positions, history: Array.from({ length: used }, () => positions), won }
 }
 
-const levelOneStart = { A: 1, B: -1, C: -1 }
+const levelOneStart = levels[0].initial
 
 function seedRun(page: Page, run: object, results: object = {}) {
   return seedProgress(page, { version: 5, sound: true, hints: 0, results, run }, progressKey)
@@ -618,22 +614,22 @@ test('has no move limit: a long run goes on without a dialog and still wins', as
   await expect(page.locator('.moves')).toHaveText('Moves: 40')
   await expect(page.locator('.moves-left')).toHaveCount(0)
   await expect.poll(async () => (await collected(page)).signals.at(-1)).toBe('gameplayStart')
-  await pull(page, 'W1A W1A')
+  await pull(page, firstSix[0])
   await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
-  expect((await storedProgress(page))?.results[1]).toEqual({ moves: 42, stars: 1 })
+  expect((await storedProgress(page))?.results[1]).toEqual({ moves: 41, stars: 1 })
 })
 
 test('Undo and Restart work in a dead end and never open a window or an ad', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
-  await seedRun(page, savedRun(3, levels[2].initial, 8), progressAfter(2))
+  await seedRun(page, savedRun(5, trapLevel.initial, 8), progressAfter(4))
   await page.goto('/')
   await action(page, en.continue).click()
-  await pull(page, 'E3B N2')
-  await expect(page.locator('.moves')).toHaveText('Moves: 10')
+  await pull(page, trap)
+  await expect(page.locator('.moves')).toHaveText('Moves: 9')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await action(page, en.undo).click()
-  await expect(page.locator('.moves')).toHaveText('Moves: 9')
-  await pull(page, 'E3B N2')
+  await expect(page.locator('.moves')).toHaveText('Moves: 8')
+  await pull(page, trap)
   await action(page, en.restart).click()
   await expect(page.locator('.moves')).toHaveText('Moves: 0')
   await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
@@ -659,10 +655,10 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 
     test('marks Undo and tells a screen reader instead of covering the board', async ({ page }) => {
       await installPlatform(page, ['rewarded'])
-      await seedRun(page, savedRun(3, levels[2].initial, 0), progressAfter(2))
+      await seedRun(page, savedRun(5, trapLevel.initial, 0), progressAfter(4))
       await page.goto('/')
       await action(page, copy.continue).click()
-      await pull(page, 'E3B N2')
+      await pull(page, trap)
       await expect(page.getByRole('status')).toContainText(copy.deadEnd)
       await expect(page.getByRole('dialog')).toHaveCount(0)
       const undo = action(page, copy.undo)
@@ -677,16 +673,17 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 
 test('reports the dead end once on the way in, not on every move inside it', async ({ page }) => {
   await installPlatform(page)
-  await seedRun(page, savedRun(3, levels[2].initial, 0), progressAfter(2))
+  await seedRun(page, savedRun(5, trapLevel.initial, 0), progressAfter(4))
   await page.goto('/')
   await action(page, en.continue).click()
-  await pull(page, 'E3B N2')
+  await pull(page, trap)
+  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  const trapped = blockingRoute(trapLevel).reduce((state, magnet) => pullMagnet(trapLevel, state, magnet), trapLevel.initial)
+  await pull(page, trapLevel.magnets.find((magnet) => pullMagnet(trapLevel, trapped, magnet) !== trapped)!.id)
   await expect(page.locator('.moves')).toHaveText('Moves: 2')
-  await pull(page, 'N2')
-  await expect(page.locator('.moves')).toHaveText('Moves: 3')
   await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
   expect((await collected(page)).events.filter(({ type }) => type === 'level_blocked')).toEqual([
-    { type: 'level_blocked', level: 3, moves: 2 },
+    { type: 'level_blocked', level: 5, moves: 1 },
   ])
 })
 
@@ -770,15 +767,17 @@ test('a move plays a short quiet mechanical tick that the next move cuts off', a
       return oscillator
     }
   })
+  await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(1) })
   await page.goto('/')
-  await action(page, en.play).click()
+  await action(page, en.continue).click()
+  await expect(page.locator('.board :focus')).toHaveCount(1)
   const ticks = () => page.evaluate(() => (window as unknown as { ticks: { start: number; stops: number[] }[] }).ticks)
-  // The Play button's own click sound comes first; the move's tick follows it.
+  // The Continue button's own click sound comes first; the move's tick follows it.
   const before = (await ticks()).length
-  await page.locator('[data-magnet="W1A"]').click()
+  await pull(page, firstSix[1].split(' ')[0])
   await expect.poll(async () => (await ticks()).length).toBe(before + 1)
   await page.waitForTimeout(300)
-  await page.locator('[data-magnet="W1A"]').click()
+  await pull(page, firstSix[1].split(' ')[1])
   await expect.poll(async () => (await ticks()).length).toBeGreaterThan(before + 1)
   const [move, delivery] = (await ticks()).slice(before)
   expect(move.stops[0] - move.start).toBeLessThanOrEqual(0.1)

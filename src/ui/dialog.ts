@@ -1,4 +1,4 @@
-import type { Language, MessageKey } from '../i18n/index.ts'
+import type { MessageKey } from '../i18n/index.ts'
 import type { Copy } from '../game/render/board.ts'
 import { iconButton } from './icons.ts'
 
@@ -9,23 +9,6 @@ export function actionButton(label: string, action: () => void, primary = false)
   button.textContent = label
   button.addEventListener('click', action)
   return button
-}
-
-export function labeledControl(label: string, control: HTMLElement) {
-  const row = document.createElement('label')
-  row.className = 'setting-row'
-  row.append(label, control)
-  return row
-}
-
-export function languageSelect(language: Language, copy: Copy, change: (language: Language) => void) {
-  const select = document.createElement('select')
-  select.append(new Option(copy('languageEnglish'), 'en'), new Option(copy('languageCzech'), 'cs'))
-  select.options[0].lang = 'en'
-  select.options[1].lang = 'cs'
-  select.value = language
-  select.addEventListener('change', () => change(select.value === 'cs' ? 'cs' : 'en'))
-  return select
 }
 
 export function starRating(count: number, maximum: number, label: string) {
@@ -47,17 +30,31 @@ export function starRating(count: number, maximum: number, label: string) {
   return rating
 }
 
-// The Lucide "lock" outline icon, used under the ISC and MIT licenses in THIRD_PARTY_NOTICES.md.
-// The minified build drops source comments, so the notice travels inside the markup string.
-const lockNotice = '<!-- Lucide "lock" icon (lucide v1.8.0). Copyright (c) 2026 Lucide Icons and Contributors, ISC License. ' +
-  'Derived from Feather, Copyright (c) 2013-present Cole Bemis, MIT License. Full texts: THIRD_PARTY_NOTICES.md. -->'
+// What a screen gets to fill its window with: the text above and the row of actions below.
+export type Pane = {
+  copy: Copy
+  details: HTMLElement
+  add: (key: MessageKey, handler: () => void, primary?: boolean) => HTMLButtonElement
+}
 
-export function lockIcon() {
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  icon.setAttribute('class', 'lock-icon')
-  icon.setAttribute('viewBox', '0 0 24 24')
-  icon.innerHTML = lockNotice + '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
-  return icon
+export function paragraph(text: string, className = '') {
+  const element = document.createElement('p')
+  element.className = className
+  element.textContent = text
+  return element
+}
+
+export function alertText(text: string) {
+  const element = paragraph(text)
+  element.setAttribute('role', 'alert')
+  return element
+}
+
+export function addVideoIcon(button: HTMLButtonElement) {
+  const icon = document.createElement('span')
+  icon.setAttribute('aria-hidden', 'true')
+  icon.className = 'video-icon'
+  button.prepend(icon)
 }
 
 export function dialogContent(

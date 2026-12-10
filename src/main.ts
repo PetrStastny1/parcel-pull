@@ -3,9 +3,9 @@ import { dailyOffer, dailyRewards, localDate } from './game/daily.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
 import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
-import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
+import type { Copy, TutorialFeature } from './game/render/board.ts'
 import { freshRun, moveRun, undoRun } from './game/run.ts'
-import { canWatchHintVideo, hintVideoPauseMs } from './game/rewards.ts'
+import { canWatchHintVideo, hintVideoPauseMs, nextReward } from './game/rewards.ts'
 import type { SavedRun } from './game/run.ts'
 import {
   applyProgressChange, canWriteProgress, chestCoins, chestInterval, hintPrice, isOpenLevel, progressKey, readProgress, unlockedLevel, useSaveStore,
@@ -13,25 +13,44 @@ import {
 } from './game/storage.ts'
 import type { ProgressChange } from './game/storage.ts'
 import { browserLanguage, translate } from './i18n/index.ts'
-import type { MessageKey } from './i18n/index.ts'
-import { legacyLevelIds, levels, loadDistances } from './levels/index.ts'
+import type { Language, MessageKey } from './i18n/index.ts'
+import { levels, loadDistances, tutorialLevels } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
-import { actionButton, dialogContent, labeledControl, languageSelect, lockIcon, starRating } from './ui/dialog.ts'
-import { icon, iconButton, labeledIconButton } from './ui/icons.ts'
+import { actionButton, dialogContent } from './ui/dialog.ts'
+import type { Pane } from './ui/dialog.ts'
 import { gameLayout, panelRect, sceneRect } from './ui/scene.ts'
-import { createTitleScreen } from './ui/title.ts'
+import { renderLeave, renderNewGame } from './ui/screens/confirm.ts'
+import { renderDaily } from './ui/screens/daily.ts'
+import { renderHint } from './ui/screens/hint.ts'
+import { createHud } from './ui/screens/hud.ts'
+import { renderLevels } from './ui/screens/levels.ts'
+import { renderPause } from './ui/screens/pause.ts'
+import { renderSettings } from './ui/screens/settings.ts'
+import { renderShop } from './ui/screens/shop.ts'
+import { renderLoadFailed } from './ui/screens/status.ts'
+import { createTitleScreen } from './ui/screens/title.ts'
+import { renderWon } from './ui/screens/won.ts'
 import './styles/tokens.css'
-import './styles/game.css'
+import './styles/images.css'
+import './styles/base.css'
+import './styles/board.css'
+import './styles/hud.css'
+import './styles/title.css'
+import './styles/won.css'
+import './styles/levels.css'
+import './styles/shop.css'
+import './styles/windows.css'
 
 type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'won' | 'hint' | 'ad' |
-  'levelLoading' | 'loadFailed' | 'leave' | 'newGame' | 'daily'
+  'levelLoading' | 'loadFailed' | 'leave' | 'newGame' | 'daily' | 'shop'
 type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
   pause: resume,
   settings: back,
   levels: back,
+  shop: back,
   won: openMenu,
   hint: resume,
   leave: stay,
@@ -44,7 +63,7 @@ const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(any-p
 const app = document.querySelector<HTMLElement>('#app')
 if (!app) throw new Error('Missing game mount')
 
-let loaded = readProgress(levels, legacyLevelIds)
+let loaded = readProgress(levels)
 const progress = loaded.progress
 let storageAvailable = loaded.available && canWriteProgress()
 let language = progress.language ?? browserLanguage(navigator.languages, navigator.language)
@@ -65,8 +84,6 @@ let returnAction: MessageKey = 'levels'
 let dialogReturnFocus: HTMLElement | undefined
 let animationTimer: number | undefined
 let pendingScreen: 'won' | undefined
-let tutorialTimer: number | undefined
-let tutorialClear: number | undefined
 let platform: Platform
 let platformMuted = false
 let updatingRun = false
@@ -78,7 +95,14 @@ let activeSince: number | undefined
 let activeDuration = 0
 let campaignJustCompleted = false
 let chestJustOpened = false
+let wonCoins = 0
+let doubledCoins = 0
+// The doubling claim of the win on screen; another tab's newer win has another id and is not this window's to double.
+let wonClaim: number | undefined
+let doublingFailed = false
 let celebrate = false
+// The boards that introduce a new element.
+const newElements: Readonly<Record<number, readonly TutorialFeature[]>> = { 21: ['toggle'], 41: ['crate'], 61: ['switch', 'gate'] }
 const usedHints = new Set<number>()
 // When the last hint video was requested, in performance.now() time; the pause between two of them is in rewards.ts.
 let lastHintVideoAt: number | undefined
@@ -94,48 +118,14 @@ let hintTimer: number | undefined
 // Focus moved by the game shows its ring only after keyboard input, so a click does not outshine the board.
 let keyboardInput = false
 
-const game = document.createElement('section')
-game.className = 'game'
-game.hidden = true
-game.innerHTML = `<header class="game-header"><div class="brand"></div><div class="level-label"></div></header>
-  <div class="stage"></div>
-  <div class="controls">
-    <p class="objective"></p>
-    <div class="move-count"><div class="moves"></div></div>
-    <div class="remaining"></div>
-    <div class="game-actions"></div>
-    <div class="sr-only" role="status" aria-atomic="true"></div>
-  </div>
-  <div class="game-toolbar"></div>`
-const stage = game.querySelector<HTMLElement>('.stage')!
-const header = game.querySelector<HTMLElement>('.game-header')!
-const controls = game.querySelector<HTMLElement>('.controls')!
-const brand = game.querySelector<HTMLElement>('.brand')!
-const levelLabel = game.querySelector<HTMLElement>('.level-label')!
-const objective = game.querySelector<HTMLElement>('.objective')!
-const moves = game.querySelector<HTMLElement>('.moves')!
-const remaining = game.querySelector<HTMLElement>('.remaining')!
-const actions = game.querySelector<HTMLElement>('.game-actions')!
-const toolbar = game.querySelector<HTMLElement>('.game-toolbar')!
-const status = game.querySelector<HTMLElement>('[role="status"]')!
+const hud = createHud(copy, {
+  undo, restart, hint: openHint, home: requestHome, toggleSound, settings: () => openSettings('game'), pause: () => pause(),
+})
+const { element: game, stage, header, controls, toolbar } = hud
 const dialog = document.createElement('dialog')
 dialog.className = 'game-dialog'
 dialog.setAttribute('aria-labelledby', 'dialog-title')
-const undoButton = labeledIconButton('undo', copy('undo'), undo)
-const restartButton = labeledIconButton('restart', copy('restart'), restart)
-const hintButton = labeledIconButton('hint', copy('hint'), openHint)
-hintButton.classList.add('game-hint')
-actions.append(undoButton, restartButton, hintButton)
-const homeButton = iconButton('home', copy('home'), requestHome)
-const soundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
-const titleSoundButton = iconButton(progress.sound ? 'soundOn' : 'soundOff', copy('sound'), toggleSound)
-titleSoundButton.classList.add('title-sound')
-const settingsButton = iconButton('settings', copy('settings'), () => openSettings('game'))
-const pauseButton = iconButton('pause', copy('pause'), () => pause())
-toolbar.append(homeButton, soundButton, settingsButton, pauseButton)
-const title = createTitleScreen()
-const titleCard = title.element.querySelector<HTMLElement>('.title-card')!
-title.element.append(titleSoundButton)
+const title = createTitleScreen(copy, toggleSound)
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
 const scenery = document.createElement('div')
@@ -148,7 +138,7 @@ stage.append(board.element)
 async function save(change: ProgressChange) {
   if (change.run) progress.run = change.run
   const updated = storageAvailable
-    ? await writeProgress(levels, legacyLevelIds, progress, change)
+    ? await writeProgress(levels, progress, change)
     : { ...applyProgressChange(progress, change), available: false }
   storageAvailable = updated.available
   progress.results = updated.progress.results
@@ -164,7 +154,14 @@ async function save(change: ProgressChange) {
   progress.claimsIssued = updated.progress.claimsIssued
   progress.doubling = updated.progress.doubling
   updateHintButton()
+  showLooks()
   return updated
+}
+
+// The equipped looks; the styles draw the board by them.
+function showLooks() {
+  document.documentElement.dataset.parcel = progress.equipped.parcel
+  document.documentElement.dataset.board = progress.equipped.board
 }
 
 function place(element: HTMLElement, { x, y, width }: { x: number; y: number; width: number }) {
@@ -186,7 +183,7 @@ function layoutScene() {
   const panel = panelRect(width, height)
   // The side padding is the title screen's own margin; the top and bottom ones also carry the shift.
   const margin = parseFloat(getComputedStyle(title.element).paddingLeft)
-  const room = Math.max(0, (height - titleCard.offsetHeight) / 2 - margin)
+  const room = Math.max(0, (height - title.card.offsetHeight) / 2 - margin)
   const offset = Math.min(Math.max(panel.y + panel.height / 2 - height / 2, -room), room)
   document.documentElement.style.setProperty('--title-shift', `${2 * offset}px`)
   if (game.hidden) return
@@ -209,10 +206,8 @@ function layoutScene() {
 function updateAudio() {
   audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && screen !== 'ad')
   const audible = progress.sound || progress.music
-  for (const button of [soundButton, titleSoundButton]) {
-    button.querySelector('.icon')?.replaceWith(icon(audible ? 'soundOn' : 'soundOff'))
-    button.setAttribute('aria-pressed', String(audible))
-  }
+  hud.showSound(audible)
+  title.showSound(audible)
 }
 
 function setSound(enabled: boolean) {
@@ -227,6 +222,22 @@ function setMusic(enabled: boolean) {
   audio.unlock()
   updateAudio()
   if (storageAvailable) storageAvailable = writePreference('music', enabled)
+}
+
+function setVibration(enabled: boolean) {
+  progress.vibration = enabled
+  if (storageAvailable) storageAvailable = writePreference('vibration', enabled)
+  vibrate(20)
+}
+
+function setLanguage(selected: Language) {
+  language = selected
+  progress.language = selected
+  if (storageAvailable) storageAvailable = writePreference('language', language)
+  updateCopy()
+  refreshBoard()
+  renderDialog(false)
+  dialog.querySelector('select')?.focus()
 }
 
 // The bar's speaker is a quick mute for both: off while anything plays, otherwise music and sounds come back together.
@@ -295,9 +306,14 @@ function canBuyHint() {
   return level.id >= 4 && !isDeadEnd() && !usedHints.has(level.id) && progress.coins >= hintPrice
 }
 
+// In a dead end the hint window opens only to offer the way back.
+function canOpenHint() {
+  return level.id >= 4 && (isDeadEnd() || canUseFreeHint() || canWatchVideo() || canBuyHint())
+}
+
 function updateHintButton() {
-  hintButton.hidden = level.id < 4 || screen === 'loading'
-  hintButton.disabled = hintButton.hidden || (!canUseFreeHint() && !canWatchVideo() && !canBuyHint())
+  hud.hintButton.hidden = level.id < 4 || screen === 'loading'
+  hud.hintButton.disabled = hud.hintButton.hidden || !canOpenHint()
 }
 
 function clearHint() {
@@ -326,7 +342,7 @@ function showHint() {
   }
   hintSince = performance.now()
   const magnet = board.highlightHint(hintMagnet, copy('hintedMagnet'))
-  if (magnet) status.textContent = copy('hintSuggestion', { magnet })
+  if (magnet) hud.announce(copy('hintSuggestion', { magnet }))
   hintTimer = window.setTimeout(clearHint, hintRemaining)
 }
 
@@ -341,11 +357,9 @@ function findHint() {
 }
 
 function openHint() {
-  if (screen !== 'game' || updatingRun || animationTimer !== undefined || document.hidden ||
-      (!canUseFreeHint() && !canWatchVideo() && !canBuyHint())) return
-  dialogReturnFocus = hintButton
+  if (screen !== 'game' || updatingRun || animationTimer !== undefined || document.hidden || !canOpenHint()) return
+  dialogReturnFocus = hud.hintButton
   stopGameplay()
-  cancelTutorial()
   videoUnavailable = false
   screen = 'hint'
   renderDialog()
@@ -364,6 +378,11 @@ function rewardHint(magnet: Magnet, source: 'free' | 'rewarded' | 'coins') {
   } else {
     resume()
   }
+}
+
+function undoFromHint() {
+  resume()
+  undo()
 }
 
 async function useFreeHint() {
@@ -481,8 +500,13 @@ function endHintVideoPause() {
   videoUnavailable = false
   updateHintButton()
   if (screen !== 'hint' || claimingHint) return
+  refreshDialog()
+}
+
+// Draws the open window again with the focus where it was.
+function refreshDialog() {
   const focused = dialog.querySelector<HTMLElement>('[data-action]:focus')?.dataset.action
-  renderDialog(focused === undefined)
+  renderDialog()
   if (focused) dialog.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus()
 }
 
@@ -518,6 +542,26 @@ async function playAd(placement: AdKind) {
   return outcome
 }
 
+function canDoubleCoins() {
+  return wonClaim !== undefined && progress.doubling?.id === wonClaim && !doublingFailed && platform.supportsAd('rewarded')
+}
+
+async function doubleCoins() {
+  if (screen !== 'won' || document.hidden) return
+  const claim = wonClaim
+  // Another tab may have used or replaced the claim meanwhile; then there is nothing left to double.
+  if (!canDoubleCoins()) {
+    renderDialog()
+    return
+  }
+  const outcome = await playAd('rewarded')
+  if (outcome === 'completed') doubledCoins = (await save({ doubleCoins: claim })).doubled
+  else doublingFailed = true
+  screen = 'won'
+  updateAudio()
+  renderDialog()
+}
+
 async function nextLevel() {
   if (screen !== 'won' || document.hidden) return
   const next = level.id + 1
@@ -528,84 +572,127 @@ async function nextLevel() {
 function updateCopy() {
   document.documentElement.lang = language
   document.title = copy('title')
-  brand.textContent = copy('title')
-  levelLabel.textContent = copy('level', { count: level.id })
-  objective.textContent = copy('objective')
-  // The rule is a reminder for the first boards only; later boards keep the panel to the numbers and actions.
-  objective.hidden = level.id > 5
-  for (const [button, key] of [[undoButton, 'undo'], [restartButton, 'restart'], [hintButton, 'hint']] as const) {
-    button.querySelector('.icon-action-label')!.textContent = copy(key)
-  }
-  for (const [button, key] of [[homeButton, 'home'], [soundButton, 'sound'], [titleSoundButton, 'sound'], [settingsButton, 'settings'], [pauseButton, 'pause']] as const) {
-    button.setAttribute('aria-label', copy(key))
-    button.title = copy(key)
-  }
+  hud.translate(copy, level.id)
+  title.translate(copy)
 }
 
 function refreshBoard(previous?: State, magnet?: Magnet, duration?: number, announcement = '') {
   const count = parcels.filter((parcel) => run.positions[parcel] >= 0).length
   const deadEnd = isDeadEnd()
-  moves.textContent = copy('moves', { count: run.history.length })
-  remaining.textContent = copy('remaining', { count })
-  undoButton.disabled = run.history.length === 0
-  undoButton.toggleAttribute('data-suggested', deadEnd)
+  hud.show(copy, { moves: run.history.length, parcelsLeft: count, stars: stars(level, run.history.length), canUndo: run.history.length > 0, deadEnd })
   updateHintButton()
   board.show(run.positions, previous, magnet, duration)
+  showTutorial()
   const positions = board.describe(copy, run.positions)
-  status.textContent = [announcement, remaining.textContent, deadEnd ? copy('deadEnd') : '', positions].filter(Boolean).join(' ')
+  hud.announce([announcement, copy('remaining', { count }), deadEnd ? copy('deadEnd') : '', positions].filter(Boolean).join(' '))
 }
 
-function cancelTutorial() {
-  window.clearTimeout(tutorialTimer)
-  window.clearTimeout(tutorialClear)
-  board.tutorial([], 'none')
+// On a teaching board the magnet to pull next stays marked; a dead end has none.
+function showTutorial() {
+  const guided = tutorialLevels.includes(level.id) ? findHint() : undefined
+  board.tutorial(guided, run.history.length === 0 ? newElements[level.id] : [])
 }
 
-function tutorial(initial: boolean) {
-  cancelTutorial()
-  const show = (ids: string[], lane: TutorialLane, duration: number, match = false, features: TutorialFeature[] = []) => {
-    board.tutorial(ids, lane, match, features)
-    if (duration) tutorialClear = window.setTimeout(() => board.tutorial([], 'none'), duration)
+// Keeps a press from acting while a save is under way.
+function unlessSaving(handler: () => void) {
+  return () => {
+    if (!updatingRun && !claimingHint) handler()
   }
-  const short = reducedMotion.matches ? 120 : 0
-  if (level.id === 1) show(['W1A'], run.history.length === 0 ? 'full' : 'dock-edge', short)
-  if (level.id === 2) {
-    if (run.history.length === 0 && initial) {
-      tutorialTimer = window.setTimeout(() => show(['W1'], 'none', short || 600), 1500)
-    } else if (run.history.length === 1) {
-      show(['S1A'], 'none', short || 600)
-    }
-  }
-  if (level.id === 3 && run.history.length === 0 && initial) show(['N3A', 'E3B'], 'none', short || 600, true)
-  if (run.history.length === 0 && initial) {
-    const introduction = short || 1500
-    if (level.id === 41) show([], 'none', introduction, false, ['crate'])
-    if (level.id === 53) show([], 'none', introduction, false, ['toggle'])
-    if (level.id === 65) show([], 'none', introduction, false, ['switch', 'gate'])
-  }
+}
+
+function earnedStars() {
+  return Object.values(progress.results).reduce((sum, result) => sum + result.stars, 0)
 }
 
 function renderTitle(focus: boolean) {
-  const results = Object.values(progress.results)
-  const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
-  const notice = screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable')
-  const buttons = title.render(copy, results.length, maximum, earnedStars, progress.streak, progress.coins, notice)
-  titleSoundButton.hidden = screen === 'loading'
-  if (screen === 'loading') return
-  const add = (key: MessageKey, handler: () => void, primary = false) => {
-    const button = actionButton(copy(key), () => {
-      if (!updatingRun && !claimingHint) handler()
-    }, primary)
-    button.dataset.action = key
-    buttons.append(button)
-    return button
+  const completed = Object.keys(progress.results).length
+  title.render(copy, {
+    loading: screen === 'loading',
+    started: Boolean(progress.run) || completed > 0,
+    completed,
+    levelCount: maximum,
+    stars: earnedStars(),
+    streak: progress.streak,
+    coins: progress.coins,
+    notice: screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable'),
+  }, {
+    play: unlessSaving(continueGame),
+    newGame: unlessSaving(requestNewGame),
+    levels: unlessSaving(() => openLevels('menu')),
+    settings: unlessSaving(() => openSettings('menu')),
+    shop: unlessSaving(() => openShop('menu')),
+  })
+  if (focus) title.focus()
+}
+
+// The whole campaign is done and this win is its last board.
+function isFinal() {
+  return Object.keys(progress.results).length === maximum && (level.id === maximum || campaignJustCompleted)
+}
+
+function renderScreen(pane: Pane) {
+  switch (screen) {
+    case 'hint': return renderHint(pane, {
+      deadEnd: isDeadEnd(),
+      stock: progress.hints,
+      coins: progress.coins,
+      price: hintPrice,
+      canUseStock: canUseFreeHint(),
+      canBuy: canBuyHint(),
+      canWatch: canWatchVideo(),
+      videoFailed: videoUnavailable,
+    }, { useStock: () => void useFreeHint(), buy: () => void buyHint(), watch: () => void watchVideo(), resume, undo: undoFromHint })
+    case 'daily': return renderDaily(pane, {
+      today: dailyOffer(progress.daily, dailyShownFor).day,
+      rewards: dailyRewards,
+      canDouble: platform.supportsAd('rewarded') && !dailyAdFailed,
+      adFailed: dailyAdFailed,
+    }, { claim: () => void claimDaily(false), double: () => void doubleDaily() })
+    case 'pause': return renderPause(pane, { resume, levels: () => openLevels('pause'), settings: () => openSettings('pause') })
+    case 'leave': return renderLeave(pane, { leave: () => void leaveLevel(), stay })
+    case 'newGame': return renderNewGame(pane, { startOver: () => void startOver(), cancel: cancelNewGame })
+    case 'settings': return renderSettings(pane, {
+      music: progress.music, sound: progress.sound, vibration: canVibrate ? progress.vibration : undefined, language,
+    }, { setMusic, setSound, setVibration, setLanguage, close: back })
+    case 'levels': {
+      const unlocked = unlockedLevel(progress, maximum)
+      const upcoming = levels.find(({ id }) => id <= unlocked && !progress.results[id])
+      return renderLevels(pane, levels.map((candidate) => ({
+        id: candidate.id,
+        stars: progress.results[candidate.id]?.stars ?? 0,
+        open: isOpenLevel(progress, candidate.id, maximum),
+        upcoming: candidate === upcoming,
+      })), (id) => void enter(id))
+    }
+    case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id), close: back })
+    case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, levels: () => openLevels('loadFailed') })
+    case 'won': {
+      const final = isFinal()
+      const completed = Object.keys(progress.results).length
+      return renderWon(pane, {
+        stars: final ? earnedStars() : stars(level, run.history.length),
+        starCount: final ? maximum * 3 : 3,
+        moves: run.history.length,
+        streak: progress.streak,
+        coins: progress.coins,
+        earnedCoins: wonCoins,
+        doubledCoins,
+        doubling: canDoubleCoins() ? progress.doubling?.coins : undefined,
+        videoFailed: doublingFailed,
+        nextLook: nextReward(progress.owned),
+        chestCoins: chestJustOpened ? chestCoins : undefined,
+        levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
+        hasNext: !final && level.id < unlockedLevel(progress, maximum),
+        confetti: celebrate && !reducedMotion.matches,
+      }, {
+        next: () => void nextLevel(),
+        replay: () => void enter(level.id, true),
+        levels: () => openLevels('won'),
+        double: () => void doubleCoins(),
+        shop: () => openShop('won'),
+      })
+    }
   }
-  const started = Boolean(progress.run) || results.length > 0
-  const play = add(started ? 'continue' : 'play', continueGame, true)
-  if (started) add('newGame', requestNewGame)
-  add('levels', () => openLevels('menu'))
-  add('settings', () => openSettings('menu'))
-  if (focus) play.focus()
 }
 
 function renderDialog(focus = true) {
@@ -619,221 +706,25 @@ function renderDialog(focus = true) {
     return
   }
   if (onTitle) renderTitle(false)
-  const results = Object.values(progress.results)
-  const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
-  const final = results.length === maximum && (level.id === maximum || campaignJustCompleted)
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
-    pause: 'pause', settings: 'settings', levels: 'levels', won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
+    pause: 'pause', settings: 'settings', levels: 'levels', won: isFinal() ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
     levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
+    shop: 'shop',
   }
   dialog.dataset.screen = screen
-  const dismissible = dialogDismissals[screen] !== undefined
   const { details, actions: buttons } = dialogContent(dialog, copy, screenTitle[screen], { count: level.id }, {
-    dismiss: dismissible ? dismissDialog : undefined,
+    dismiss: dialogDismissals[screen] ? dismissDialog : undefined,
     // The arrow names the step back when another window waits underneath; over the board or the title the cross is enough.
-    back: (screen === 'settings' || screen === 'levels') && returnTo !== 'menu' && returnTo !== 'game' ? back : undefined,
+    back: (screen === 'settings' || screen === 'levels' || screen === 'shop') && returnTo !== 'menu' && returnTo !== 'game' ? back : undefined,
   })
   const add = (key: MessageKey, handler: () => void, primary = false) => {
-    const button = actionButton(copy(key), () => {
-      if (!updatingRun && !claimingHint) handler()
-    }, primary)
+    const button = actionButton(copy(key), unlessSaving(handler), primary)
     button.dataset.action = key
     buttons.append(button)
     return button
   }
-
-  if (screen === 'hint') {
-    if (videoUnavailable) {
-      const notice = document.createElement('p')
-      notice.setAttribute('role', 'alert')
-      notice.textContent = copy('videoUnavailable')
-      details.append(notice)
-    }
-    if (canUseFreeHint()) {
-      const stock = document.createElement('p')
-      stock.textContent = copy('hintStock', { count: progress.hints })
-      details.append(stock)
-      add('useHint', useFreeHint, true)
-    }
-    const wallet = document.createElement('p')
-    wallet.className = 'hint-wallet'
-    wallet.textContent = copy('coinBalance', { count: progress.coins })
-    details.append(wallet)
-    const purchase = add('buyHint', () => void buyHint(), !canUseFreeHint() && canBuyHint())
-    purchase.textContent = copy('buyHint', { count: hintPrice })
-    purchase.disabled = !canBuyHint()
-    if (canWatchVideo()) {
-      const video = add('watchAd', watchVideo)
-      const icon = document.createElement('span')
-      icon.setAttribute('aria-hidden', 'true')
-      icon.className = 'video-icon'
-      video.prepend(icon)
-    }
-    add('resume', resume)
-  }
-
-  if (screen === 'daily') {
-    const offer = dailyOffer(progress.daily, dailyShownFor)
-    const row = document.createElement('ol')
-    row.className = 'daily-row'
-    dailyRewards.forEach((coins, index) => {
-      const day = index + 1
-      const tile = document.createElement('li')
-      tile.className = 'daily-day'
-      const chest = day === dailyRewards.length
-      const state = day < offer.day ? 'claimed' : day === offer.day ? 'today' : 'upcoming'
-      tile.dataset.state = state
-      if (state === 'today') tile.setAttribute('aria-current', 'date')
-      tile.setAttribute('aria-label', copy(state === 'claimed' ? 'dailyDayClaimed' : chest ? 'dailyChestDay' : 'dailyDay', { count: day, coins }))
-      const label = document.createElement('span')
-      label.className = 'daily-label'
-      label.textContent = copy('dailyDayShort', { count: day })
-      const symbol = document.createElement('span')
-      symbol.className = chest ? 'daily-chest' : 'daily-coin'
-      const amount = document.createElement('span')
-      amount.className = 'daily-amount'
-      amount.textContent = String(coins)
-      for (const part of [label, symbol, amount]) part.setAttribute('aria-hidden', 'true')
-      tile.append(label, symbol, amount)
-      if (state === 'claimed') {
-        const check = document.createElement('span')
-        check.className = 'daily-check'
-        check.setAttribute('aria-hidden', 'true')
-        check.textContent = '✓'
-        tile.append(check)
-      }
-      row.append(tile)
-    })
-    details.append(row)
-    if (dailyAdFailed) {
-      const notice = document.createElement('p')
-      notice.setAttribute('role', 'alert')
-      notice.textContent = copy('videoUnavailable')
-      details.append(notice)
-    }
-    add('claimDaily', () => void claimDaily(false), true)
-    if (platform.supportsAd('rewarded') && !dailyAdFailed) {
-      const video = add('doubleDaily', () => void doubleDaily())
-      const icon = document.createElement('span')
-      icon.setAttribute('aria-hidden', 'true')
-      icon.className = 'video-icon'
-      video.prepend(icon)
-    }
-  }
-
-  if (screen === 'pause') {
-    add('resume', resume, true)
-    add('levels', () => openLevels('pause'))
-    add('settings', () => openSettings('pause'))
-  }
-
-  if (screen === 'leave') {
-    const detail = document.createElement('p')
-    detail.textContent = copy('leaveDetail')
-    details.append(detail)
-    add('leave', () => void leaveLevel())
-    add('stay', stay, true)
-  }
-
-  if (screen === 'newGame') {
-    const detail = document.createElement('p')
-    detail.textContent = copy('newGameDetail')
-    details.append(detail)
-    add('startOver', () => void startOver())
-    add('cancel', cancelNewGame, true)
-  }
-
-  if (screen === 'settings') {
-    const toggle = (checked: boolean, change: (checked: boolean) => void) => {
-      const input = document.createElement('input')
-      input.type = 'checkbox'
-      input.className = 'switch'
-      input.checked = checked
-      input.addEventListener('change', () => change(input.checked))
-      return input
-    }
-    const music = toggle(progress.music, setMusic)
-    const sound = toggle(progress.sound, setSound)
-    const select = languageSelect(language, copy, (selected) => {
-      language = selected
-      progress.language = selected
-      if (storageAvailable) storageAvailable = writePreference('language', language)
-      updateCopy()
-      refreshBoard()
-      renderDialog(false)
-      dialog.querySelector('select')?.focus()
-    })
-    details.append(labeledControl(copy('music'), music), labeledControl(copy('sounds'), sound))
-    if (canVibrate) {
-      details.append(labeledControl(copy('vibration'), toggle(progress.vibration, (enabled) => {
-        progress.vibration = enabled
-        if (storageAvailable) storageAvailable = writePreference('vibration', enabled)
-        vibrate(20)
-      })))
-    }
-    details.append(labeledControl(copy('language'), select))
-    add('close', back, true)
-  }
-
-  if (screen === 'levels') {
-    const grid = document.createElement('div')
-    grid.className = 'level-grid'
-    const unlocked = unlockedLevel(progress, maximum)
-    const upcoming = levels.find((candidate) => candidate.id <= unlocked && !progress.results[candidate.id])
-    for (const candidate of levels) {
-      const earned = progress.results[candidate.id]?.stars ?? 0
-      const button = actionButton(String(candidate.id), () => enter(candidate.id))
-      button.disabled = !isOpenLevel(progress, candidate.id, maximum)
-      button.dataset.level = String(candidate.id)
-      button.setAttribute('aria-label', copy(button.disabled ? 'lockedLevel' : 'levelEntry', { count: candidate.id, stars: earned }))
-      const score = button.disabled ? lockIcon() : starRating(earned, 3, copy('stars', { count: earned }))
-      score.setAttribute('aria-hidden', 'true')
-      button.append(score)
-      if (candidate === upcoming) {
-        button.classList.add('upcoming-level')
-        button.setAttribute('aria-current', 'step')
-      }
-      grid.append(button)
-    }
-    details.append(grid)
-  }
-
-  if (screen === 'loadFailed') {
-    const notice = document.createElement('p')
-    notice.setAttribute('role', 'alert')
-    notice.textContent = copy('levelLoadFailedDetail')
-    details.append(notice)
-    add('retry', retryEntry, true)
-    add('levels', () => openLevels('loadFailed'))
-  }
-
   dialog.toggleAttribute('data-celebrate', screen === 'won' && celebrate)
-  if (screen === 'won') {
-    const earned = final ? earnedStars : stars(level, run.history.length)
-    const rating = starRating(earned, final ? maximum * 3 : 3, copy('stars', { count: earned }))
-    rating.classList.add('result-stars')
-    details.append(rating)
-    const line = (text: string, className = '') => {
-      const paragraph = document.createElement('p')
-      paragraph.className = className
-      paragraph.textContent = text
-      details.append(paragraph)
-      return paragraph
-    }
-    line(copy('moves', { count: run.history.length }))
-    line(copy('streakResult', { count: progress.streak }), 'result-streak')
-    if (chestJustOpened) {
-      line(copy('chestOpened', { count: chestCoins }), 'result-chest')
-    } else if (results.length < maximum) {
-      line(copy('nextChest', { count: chestInterval - results.length % chestInterval }), 'result-next-chest')
-    }
-    if (celebrate && !reducedMotion.matches) dialog.append(confetti())
-    const hasNext = !final && level.id < unlockedLevel(progress, maximum)
-    if (hasNext) add('next', nextLevel, true)
-    add('replay', () => enter(level.id, true), !hasNext)
-    add('levels', () => openLevels('won'))
-  }
-
+  renderScreen({ copy, details, add })
   if (menuScreens.includes(screen)) add('menu', requestHome)
 
   celebrate = false
@@ -854,26 +745,6 @@ function renderDialog(focus = true) {
   }
 }
 
-const confettiColors = ['var(--accent)', 'var(--amber)', 'var(--magenta)', '#fff']
-
-function confetti() {
-  const layer = document.createElement('div')
-  layer.className = 'confetti'
-  layer.setAttribute('aria-hidden', 'true')
-  for (let index = 0; index < 48; index++) {
-    const piece = document.createElement('span')
-    piece.style.setProperty('--x', `${Math.random() * 100}vw`)
-    piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 30}vw`)
-    piece.style.setProperty('--spin', `${(Math.random() - 0.5) * 1440}deg`)
-    piece.style.setProperty('--delay', `${Math.random() * 400}ms`)
-    piece.style.setProperty('--fall', `${1400 + Math.random() * 1000}ms`)
-    piece.style.setProperty('--color', confettiColors[index % confettiColors.length])
-    layer.append(piece)
-  }
-  window.setTimeout(() => layer.remove(), 3000)
-  return layer
-}
-
 function openMenu() {
   exitLevel()
   onTitle = true
@@ -888,12 +759,27 @@ function openLevels(from: LevelPickerSource, opener: MessageKey = 'levels') {
   renderDialog()
 }
 
+function openShop(from: 'menu' | 'won') {
+  returnTo = from
+  returnAction = 'shop'
+  screen = 'shop'
+  renderDialog()
+}
+
+// Buying a look puts it on at once; one already owned is only put on.
+async function chooseLook(id: string) {
+  if (screen !== 'shop' || updatingRun) return
+  updatingRun = true
+  await save({ buyItem: id, equipItem: id })
+  updatingRun = false
+  refreshDialog()
+}
+
 function openSettings(from: 'menu' | 'pause' | 'game') {
   if (from === 'game') {
     if (screen !== 'game' || animationTimer !== undefined || updatingRun) return
     stopGameplay()
-    dialogReturnFocus = settingsButton
-    cancelTutorial()
+    dialogReturnFocus = hud.settingsButton
   }
   returnTo = from
   returnAction = 'settings'
@@ -923,8 +809,7 @@ function requestHome() {
   if (screen === 'game') {
     if (animationTimer !== undefined) return
     stopGameplay()
-    dialogReturnFocus = homeButton
-    cancelTutorial()
+    dialogReturnFocus = hud.homeButton
   }
   leaveFrom = screen
   screen = 'leave'
@@ -983,7 +868,6 @@ function resume() {
   screen = 'game'
   updateAudio()
   renderDialog()
-  tutorial(true)
   startGameplay()
   if (dialogReturnFocus?.isConnected && !dialogReturnFocus.matches(':disabled')) {
     dialogReturnFocus.focus({ focusVisible: keyboardInput })
@@ -997,7 +881,6 @@ function pause(fromVisibility = false) {
   if ((animationTimer !== undefined || updatingRun) && !fromVisibility) return
   stopGameplay()
   dialogReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
-  cancelTutorial()
   screen = 'pause'
   renderDialog()
 }
@@ -1044,7 +927,6 @@ async function enter(id: number, reset = false) {
   window.clearTimeout(slowLoad)
   failedEntry = undefined
   if (!afterAd) exitLevel()
-  cancelTutorial()
   clearHint()
   dialogReturnFocus = undefined
   level = entered
@@ -1062,6 +944,7 @@ async function enter(id: number, reset = false) {
   activeDuration = 0
   campaignJustCompleted = false
   chestJustOpened = false
+  wonClaim = undefined
   updatingRun = false
   onTitle = false
   screen = document.hidden ? 'pause' : 'game'
@@ -1074,7 +957,6 @@ async function enter(id: number, reset = false) {
     platform.loadingStop()
   }
   if (screen === 'game') {
-    tutorial(true)
     startGameplay()
     board.focus(keyboardInput)
   }
@@ -1139,7 +1021,6 @@ async function activate(magnet: Magnet) {
   updatingRun = true
   skipMoveAnimation = false
   clearHint()
-  if (level.id === 2 && run.history.length === 0) cancelTutorial()
   const delivered = parcels.filter((parcel) => positions[parcel] < 0 && previous[parcel] >= 0).length
   const moved = parcels.filter((parcel) => positions[parcel] >= 0 && positions[parcel] !== previous[parcel]).length
   const wasDeadEnd = isDeadEnd()
@@ -1148,22 +1029,21 @@ async function activate(magnet: Magnet) {
   if (result) {
     pendingScreen = 'won'
     stopGameplay()
-    cancelTutorial()
   }
-  const { firstCompletion, chest } = await save({ run, result })
+  const { firstCompletion, chest, starCoins } = await save({ run, result })
   updatingRun = false
 
   if (result) {
     chestJustOpened = chest
+    wonCoins = starCoins
+    doubledCoins = 0
+    wonClaim = progress.doubling?.id
+    doublingFailed = false
     campaignJustCompleted = firstCompletion && Object.keys(progress.results).length === maximum
     platform.record({ type: 'level_win', durationMs: Math.round(activeDuration), ...eventContext() })
     if (firstCompletion) reportCompletion()
-  } else if (isDeadEnd()) {
-    cancelTutorial()
-    if (!wasDeadEnd) platform.record({ type: 'level_blocked', ...eventContext() })
-  } else if (screen === 'game' && !pendingScreen) {
-    if (level.id === 1 || level.id === 2) tutorial(false)
-    else cancelTutorial()
+  } else if (isDeadEnd() && !wasDeadEnd) {
+    platform.record({ type: 'level_blocked', ...eventContext() })
   }
 
   const animate = screen === 'game' && !document.hidden && !skipMoveAnimation
@@ -1195,7 +1075,6 @@ async function restore(restoredRun: SavedRun, animate: boolean) {
   updatingRun = false
   const duration = screen === 'game' && animate && !reducedMotion.matches ? 120 : 0
   refreshBoard(previous, undefined, duration, copy('restored'))
-  if (screen === 'game') tutorial(true)
   lock(duration)
 }
 
@@ -1302,7 +1181,7 @@ window.addEventListener('pagehide', () => {
 
 window.addEventListener('storage', (event) => {
   if (event.key !== progressKey || !storageAvailable) return
-  const latest = readProgress(levels, legacyLevelIds)
+  const latest = readProgress(levels)
   if (!latest.available) return
   progress.hints = latest.progress.hints
   progress.results = latest.progress.results
@@ -1317,19 +1196,21 @@ window.addEventListener('storage', (event) => {
   progress.claimsIssued = latest.progress.claimsIssued
   progress.doubling = latest.progress.doubling
   updateHintButton()
-  if (screen === 'hint' && !claimingHint) renderDialog()
+  showLooks()
+  if (claimingHint || updatingRun) return
+  if (screen === 'hint' || screen === 'shop' || screen === 'won') refreshDialog()
 })
 
 window.addEventListener('resize', layoutScene)
 const sceneObserver = new ResizeObserver(layoutScene)
 sceneObserver.observe(controls)
-sceneObserver.observe(titleCard)
+sceneObserver.observe(title.card)
 
 updateCopy()
 renderDialog()
 platform = await createPlatform()
 if (platform.store && useSaveStore(platform.store)) {
-  loaded = readProgress(levels, legacyLevelIds)
+  loaded = readProgress(levels)
   Object.assign(progress, loaded.progress)
   // Fields the portal's profile lacks must not keep the values read from localStorage.
   progress.run = loaded.progress.run
@@ -1345,6 +1226,7 @@ if (platform.store && useSaveStore(platform.store)) {
   stage.replaceChildren(board.element)
   updateCopy()
 }
+showLooks()
 platform.loadingStart()
 platform.watchMuted?.((muted) => {
   platformMuted = muted

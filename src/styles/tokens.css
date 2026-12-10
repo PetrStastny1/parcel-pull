@@ -1,6 +1,6 @@
 /*
  * Design tokens: the only source of colors, type, spacing, radii and motion in the project.
- * The game is always dark; its palette is the Parcel Pull block at the end of this file.
+ * Colors belong to a theme: the palette at the end of this file.
  */
 
 :root {
@@ -8,9 +8,7 @@
 
   /* Typography: SF Pro on Apple devices, self-hosted Inter elsewhere */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Inter', 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --text-large-title: 2.125rem; /* 34px */
   --text-title-1: 1.75rem;      /* 28px */
   --text-title-2: 1.375rem;     /* 22px */
   --text-title-3: 1.25rem;      /* 20px */
@@ -20,8 +18,6 @@
   --text-footnote: 0.8125rem;   /* 13px */
   --text-caption: 0.75rem;      /* 12px */
 
-  --weight-regular: 400;
-  --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
 
@@ -37,8 +33,6 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
 
   /* Radii */
   --radius-sm: 8px;   /* inputs, small buttons */
@@ -48,36 +42,11 @@
 
   /* Sizes */
   --hit-target: 44px;
-  --sidebar-width: 260px;
-  --content-max: 1080px;
 
   /* Motion */
   --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --duration-fast: 150ms;
   --duration: 250ms;
-
-  /* Base colors, overridden by the Parcel Pull palette below */
-  --accent: #007aff;
-  --accent-contrast: #ffffff;
-  --accent-tint: rgb(0 122 255 / 0.12);
-
-  --bg: #ffffff;
-  --bg-grouped: #f2f2f7;
-  --surface: #ffffff;           /* rows and blocks on --bg-grouped */
-  --fill: rgb(120 120 128 / 0.12);
-
-  --label: #000000;
-  --label-secondary: rgb(60 60 67 / 0.6);
-  --label-tertiary: rgb(60 60 67 / 0.3);
-  --separator: rgb(60 60 67 / 0.29);
-
-  --success: #34c759;
-  --warning: #ff9500;
-  --danger: #ff3b30;
-
-  --material-bar: rgb(255 255 255 / 0.72);
-  --material-blur: saturate(180%) blur(20px);
-  --shadow-overlay: 0 8px 32px rgb(0 0 0 / 0.12); /* only modals and popovers */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -114,8 +83,8 @@ h1, h2, h3 {
   outline-offset: 2px;
 }
 
-/* Parcel Pull: an industrial neon sorting hall. Always dark: blackened steel, cyan and amber neon. */
-:root {
+/* The look of the game: every color, for the theme the page starts with. */
+:root, [data-theme="glass"] {
   --accent: #2ee6ff;
   --accent-contrast: #021219;
   --accent-tint: rgb(46 230 255 / 0.14);
@@ -126,27 +95,21 @@ h1, h2, h3 {
   --glow-amber: 0 0 6px rgb(255 182 39 / 0.85), 0 0 18px rgb(255 182 39 / 0.4);
 
   --bg: #05090f;
-  --bg-grouped: #05090f;
   --surface: #0d1622;
   --surface-glass: rgb(9 16 26 / 0.86);
   --steel: linear-gradient(180deg, #1c2a3b, #111b28);
   --steel-raised: linear-gradient(180deg, #24364b, #16222f);
-  --fill: rgb(150 180 210 / 0.14);
 
   --label: #eef6ff;
   --label-secondary: #a8bdd2;
-  --label-tertiary: #6f859b;
   --separator: #2a3d54;
   --edge-neon: rgb(46 230 255 / 0.55);
 
   --success: #4ff08a;
   --warning: #ffb627;
-  --danger: #ff5c6c;
 
-  --stage: #031627;
   --cell-bg: #172433;
   --cell-seam: #060c14;
-  --wall: #48596b;
   --magnet-bg: #1b2938;
   --lane-pulse: #1d6b80;
   --blocked-pulse: #6e2a35;
@@ -159,4 +122,48 @@ h1, h2, h3 {
   --star: #ffc53d;
   --star-empty: #6f859b;
   --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
+
+  /* Shades and tints of the palette above */
+  --accent-04: rgb(46 230 255 / 0.04);
+  --accent-15: rgb(46 230 255 / 0.15);
+  --accent-20: rgb(46 230 255 / 0.2);
+  --accent-25: rgb(46 230 255 / 0.25);
+  --accent-30: rgb(46 230 255 / 0.3);
+  --accent-35: rgb(46 230 255 / 0.35);
+  --accent-40: rgb(46 230 255 / 0.4);
+  --accent-45: rgb(46 230 255 / 0.45);
+  --accent-55: rgb(46 230 255 / 0.55);
+  --accent-70: rgb(46 230 255 / 0.7);
+  --accent-90: rgb(46 230 255 / 0.9);
+  --accent-edge: #06505c;
+  --amber-45: rgb(255 182 39 / 0.45);
+  --black: #000;
+  --board-rim: #0b1724;
+  --chest-lid: #ffcf5a;
+  --coin-dark: #b36b00;
+  --coin-rim: #ffe08a;
+  --coin-shine: #fff3c4;
+  --light-03: rgb(255 255 255 / 0.03);
+  --light-06: rgb(255 255 255 / 0.06);
+  --light-07: rgb(255 255 255 / 0.07);
+  --light-08: rgb(255 255 255 / 0.08);
+  --light-45: rgb(255 255 255 / 0.45);
+  --light-50: rgb(255 255 255 / 0.5);
+  --logo: #f2fdff;
+  --primary-border: #9df7ff;
+  --primary-bottom: #1ccbe8;
+  --primary-top: #74f1ff;
+  --shade-40: rgb(0 0 0 / 0.4);
+  --shade-45: rgb(0 0 0 / 0.45);
+  --shade-50: rgb(0 0 0 / 0.5);
+  --shade-55: rgb(0 0 0 / 0.55);
+  --star-40: rgb(255 197 61 / 0.4);
+  --star-45: rgb(255 197 61 / 0.45);
+  --steel-edge: #02060b;
+  --success-contrast: #04110a;
+  --title-glass: rgb(5 11 19 / 0.84);
+  --white: #fff;
+  --window-backdrop: rgb(2 6 12 / 0.72);
+  --window-bottom: #0b131e;
+  --window-top: #142133;
 }
