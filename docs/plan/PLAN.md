@@ -21,7 +21,7 @@ Nový čistý, moderní a dospělý vzhled podle varianty vybrané na bráně vz
 4. **Odměny:** 5 mincí za nově získanou hvězdu, nápověda za 20 mincí nebo video, zdvojení mincí z úrovně za video, obchod se vzhledy (8 položek, 0–500 mincí), ukazatel do dalšího vzhledu ve výsledku, vyplacené hvězdy evidované trvale (Nová hra je nevyplatí znovu), denní odměna a truhla beze změny. Pravidla portálů z `PORTALY-POZADAVKY.md` a `ODMENY.md` §4 (obyčejná možnost hlavní, jedna reklama = jedna odměna, bez reklam jde všechno dál, tlačítko bez efektu neexistuje).
 5. **Uložení:** verze 5 s migrací. Hvězdy, odemčené úrovně, mince, truhly, denní řada, nápovědy a nastavení zůstanou; rozehraná deska se jednou zahodí. Obnova stránky ani druhá karta nic nepřipíše dvakrát.
 6. **Vzhled:** všechny obrazovky odpovídají `docs/design/approved/`, `STYLE.md` a `FEEL.md` na 390 × 844 a 1440 × 900, bez přesahu na 568 × 320, 844 × 390, 821 × 462, 1366 × 768 a 1920 × 1080.
-7. **Portály:** nový hráč je nejvýš jedno klepnutí od hry, návod beze slov, cíle aspoň 44 px, EN a CS, bez síťových požadavků, plynulé na slabém zařízení.
+7. **Portály:** nový hráč je nejvýš jedno klepnutí od hry, návod jednou krátkou větou a rukou, cíle aspoň 44 px, EN a CS, bez síťových požadavků, plynulé na slabém zařízení.
 8. Lint, typecheck, testy, build (web, crazygames, poki) a celá e2e sada projdou, CI je zelené.
 9. PR do `main`, po zeleném CI nasazení na GitHub Pages ověřené podle nové verze, odkaz v předání.
 10. Hotový balíček pro CrazyGames: složka k nahrání, obaly, dvě videa, text formuláře.
