@@ -56,9 +56,9 @@ test.describe('rewards', () => {
 
     await result.getByRole('button', { name: 'Menu', exact: true }).click()
     await expect(statistic(page, 'Win streak')).toHaveText('3')
-    await expect(statistic(page, 'Coins')).toHaveText('100')
+    await expect(statistic(page, 'Coins')).toHaveText('115')
     await page.reload()
-    await expect(statistic(page, 'Coins')).toHaveText('100')
+    await expect(statistic(page, 'Coins')).toHaveText('115')
     await expect(statistic(page, 'Win streak')).toHaveText('3')
   })
 
@@ -113,7 +113,7 @@ test.describe('rewards', () => {
     expect((await stored(page)).streak).toBe(6)
   })
 
-  test('pays 5 coins per new star with the result and nothing for the same stars after a new game', async ({ page }) => {
+  test('pays 5 coins per new star with the result and nothing for the same stars on a replay', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await solve(page, 1)
@@ -124,7 +124,8 @@ test.describe('rewards', () => {
     expect((await stored(page)).doubling).toBeUndefined()
     await solve(page, 1)
     await expect(page.getByRole('dialog', { name: 'Level 1 complete' })).toBeVisible()
-    expect(await stored(page)).toMatchObject({ coins: 15, doubling: undefined })
+    expect(await stored(page)).toMatchObject({ coins: 15 })
+    expect((await stored(page)).doubling).toBeUndefined()
   })
 })
 

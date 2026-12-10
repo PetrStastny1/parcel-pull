@@ -606,8 +606,7 @@ function renderDialog(focus = true) {
   const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
   const final = results.length === maximum && (level.id === maximum || campaignJustCompleted)
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
-    pause: 'pause', settings: 'settings', levels: 'levels',
-        won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
+    pause: 'pause', settings: 'settings', levels: 'levels', won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
     levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
   }
   dialog.dataset.screen = screen
@@ -1142,6 +1141,7 @@ async function activate(magnet: Magnet) {
     platform.record({ type: 'level_win', durationMs: Math.round(activeDuration), ...eventContext() })
     if (firstCompletion) reportCompletion()
   } else if (isDeadEnd()) {
+    cancelTutorial()
     platform.record({ type: 'level_blocked', ...eventContext() })
   } else if (screen === 'game' && !pendingScreen) {
     if (level.id === 1 || level.id === 2) tutorial(false)
