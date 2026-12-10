@@ -1,4 +1,5 @@
 import type { Copy } from '../../game/render/board.ts'
+import { starRating } from '../dialog.ts'
 import { icon, iconButton, labeledIconButton } from '../icons.ts'
 
 export type HudActions = {
@@ -11,7 +12,7 @@ export type HudActions = {
   pause: () => void
 }
 
-export type HudState = { moves: number; parcelsLeft: number; canUndo: boolean; deadEnd: boolean }
+export type HudState = { moves: number; parcelsLeft: number; stars: number; canUndo: boolean; deadEnd: boolean }
 
 // Everything around the board: the header, the numbers, the tools and the bar in the corner.
 export function createHud(copy: Copy, actions: HudActions) {
@@ -22,7 +23,7 @@ export function createHud(copy: Copy, actions: HudActions) {
   <div class="stage"></div>
   <div class="controls">
     <p class="objective"></p>
-    <div class="move-count"><div class="moves"></div></div>
+    <div class="move-count"><div class="moves"></div><div class="stars-now"></div></div>
     <div class="remaining"></div>
     <div class="game-actions"></div>
     <div class="sr-only" role="status" aria-atomic="true"></div>
@@ -60,8 +61,10 @@ export function createHud(copy: Copy, actions: HudActions) {
     }
   }
 
-  function show(copy: Copy, { moves, parcelsLeft, canUndo, deadEnd }: HudState) {
+  function show(copy: Copy, { moves, parcelsLeft, stars, canUndo, deadEnd }: HudState) {
     part('.moves').textContent = copy('moves', { count: moves })
+    // The stars a win would earn with the moves made so far.
+    part('.stars-now').replaceChildren(starRating(stars, 3, copy('starsNow', { count: stars })))
     part('.remaining').textContent = copy('remaining', { count: parcelsLeft })
     undoButton.disabled = !canUndo
     undoButton.toggleAttribute('data-suggested', deadEnd)

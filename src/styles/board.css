@@ -166,8 +166,8 @@
 
 .hint-magnet::before { outline: 3px solid var(--star); outline-offset: 1px; filter: drop-shadow(0 0 10px var(--star)); }
 .tutorial-cell { background-color: var(--lane-pulse); }
-.tutorial-magnet::before, .tutorial-parcel, .tutorial-dock-edge { outline: 2px solid var(--accent); }
-.tutorial-magnet::before, .tutorial-dock-edge { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
+.tutorial-magnet::before { outline: 2px solid var(--accent); }
+.tutorial-magnet::before { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
 @keyframes tutorial-glow { to { outline-offset: 3px; } }
 /* A new element's introduction sits apart from its own frame: a heavier ring with a gap and a tinted face. */
 .tutorial-feature {
@@ -181,3 +181,6 @@
 .magnet.tutorial-feature { outline-offset: 0; background-color: transparent; }
 .magnet.tutorial-feature::before { background-color: var(--accent-tint); }
 @keyframes feature-glow { to { outline-offset: 7px; } }
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-magnet::before, .tutorial-feature { animation: none; }
+}

@@ -39,6 +39,7 @@
 }
 .move-count { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .moves { font-size: var(--text-title-3); font-weight: var(--weight-semibold); white-space: nowrap; }
+.stars-now .rating { font-size: var(--text-subhead); line-height: 1; }
 .remaining { color: var(--label-secondary); font-size: var(--text-subhead); white-space: nowrap; }
 .objective { color: var(--label-secondary); font-size: var(--text-subhead); line-height: var(--leading-normal); margin: 0; }
 .game-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
@@ -72,9 +73,6 @@
   .game-actions .action { font-size: var(--text-footnote); }
   .moves { font-size: var(--text-callout); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tutorial-magnet::before, .tutorial-dock-edge, .tutorial-feature { animation: none; }
-}
 
 .game-toolbar {
   display: flex;
@@ -96,3 +94,5 @@
   text-align: center;
 }
 :root[data-scene='portrait'] .icon-action .icon { width: 20px; height: 20px; }
+/* The way out of a dead end. */
+.icon-action[data-suggested] { border-color: var(--amber); box-shadow: var(--glow-amber); }

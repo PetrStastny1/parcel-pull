@@ -2,6 +2,8 @@ import { addVideoIcon, alertText, paragraph } from '../dialog.ts'
 import type { Pane } from '../dialog.ts'
 
 export type HintOffer = {
+  // No move leads to the win any more: the window offers the way back instead of a hint, for nothing.
+  deadEnd: boolean
   stock: number
   coins: number
   price: number
@@ -11,9 +13,15 @@ export type HintOffer = {
   videoFailed: boolean
 }
 
-export type HintActions = { useStock: () => void; buy: () => void; watch: () => void; resume: () => void }
+export type HintActions = { useStock: () => void; buy: () => void; watch: () => void; resume: () => void; undo: () => void }
 
 export function renderHint({ copy, details, add }: Pane, offer: HintOffer, actions: HintActions) {
+  if (offer.deadEnd) {
+    details.append(paragraph(copy('deadEnd')))
+    add('undo', actions.undo, true)
+    add('resume', actions.resume)
+    return
+  }
   if (offer.videoFailed) details.append(alertText(copy('videoUnavailable')))
   if (offer.canUseStock) {
     details.append(paragraph(copy('hintStock', { count: offer.stock })))

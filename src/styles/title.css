@@ -120,6 +120,10 @@
   white-space: nowrap;
 }
 .title-coins dd::before { width: .8em; height: .8em; border-width: 1px; }
+/* The whole coins tile opens the shop. */
+.title-progress > .title-coins { position: relative; border-color: var(--edge-neon); }
+.title-coins button { padding: 0; border: 0; background: none; font: inherit; color: inherit; }
+.title-coins button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 @media (max-width: 359px) {
   .title-progress dd { font-size: var(--text-callout); }
 }

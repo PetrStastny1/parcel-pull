@@ -17,7 +17,17 @@ export type TitleState = {
   notice: string
 }
 
-export type TitleActions = { play: () => void; newGame: () => void; levels: () => void; settings: () => void }
+export type TitleActions = { play: () => void; newGame: () => void; levels: () => void; settings: () => void; shop: () => void }
+
+function shopButton(copy: Copy, coins: number, open: () => void) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.dataset.action = 'shop'
+  button.textContent = String(coins)
+  button.setAttribute('aria-label', copy('shopBalance', { count: coins }))
+  button.addEventListener('click', open)
+  return button
+}
 
 export function createTitleScreen(copy: Copy, toggleSound: () => void) {
   const element = document.createElement('section')
@@ -44,12 +54,12 @@ export function createTitleScreen(copy: Copy, toggleSound: () => void) {
   const notice = element.querySelector<HTMLElement>('.title-notice')!
   const actions = element.querySelector<HTMLElement>('.title-actions')!
 
-  function entry(label: string, value: string) {
+  function entry(label: string, value: string | HTMLElement) {
     const item = document.createElement('div')
     const term = document.createElement('dt')
     term.textContent = label
     const detail = document.createElement('dd')
-    detail.textContent = value
+    detail.append(value)
     item.append(term, detail)
     return item
   }
@@ -74,7 +84,7 @@ export function createTitleScreen(copy: Copy, toggleSound: () => void) {
     starsEntry.className = 'title-stars'
     const streakEntry = entry(copy('winStreak'), String(state.streak))
     streakEntry.className = 'title-streak'
-    const coinsEntry = entry(copy('coins'), String(state.coins))
+    const coinsEntry = entry(copy('coins'), state.loading ? String(state.coins) : shopButton(copy, state.coins, handlers.shop))
     coinsEntry.className = 'title-coins'
     progress.replaceChildren(
       entry(copy('completedLevels'), `${state.completed} / ${state.levelCount}`), starsEntry, streakEntry, coinsEntry,

@@ -128,12 +128,12 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
   return level
 }
 
-// A level completed beyond the unbroken row, such as a remapped one, stays open too.
+// A level completed beyond the unbroken row, such as one won in an older campaign, stays open too.
 export function isOpenLevel(progress: Progress, id: number, lastLevel: number) {
   return id <= unlockedLevel(progress, lastLevel) || progress.results[id] !== undefined
 }
 
-export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
+export function readProgress(levels: readonly Level[]) {
   const empty: Progress = {
     version: 5, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
     paidStars: {}, owned: [], equipped: { ...defaultWardrobe.equipped }, claimsIssued: 0,
@@ -183,18 +183,13 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
     return { progress: empty, available: true, converted: false, fresh: false }
   }
 
-  const remapped = saved.version === 1
-  const currentId = (id: number) => {
-    if (!remapped || id <= 12) return id
-    return legacyLevelIds[id]
-  }
   const progress: Progress = { ...empty, sound: soundPreference ?? saved.sound }
   if (languagePreference === undefined && (saved.language === 'en' || saved.language === 'cs')) {
     progress.language = saved.language
   }
   for (const [storedId, result] of Object.entries(saved.results)) {
     const id = Number(storedId)
-    const level = String(id) === storedId ? levels[currentId(id) - 1] : undefined
+    const level = String(id) === storedId ? levels[id - 1] : undefined
     if (level && record(result) && typeof result.moves === 'number' && Number.isSafeInteger(result.moves) && result.moves > 0 &&
         typeof result.stars === 'number' && Number.isInteger(result.stars) && result.stars >= 1 && result.stars <= 3) {
       // A level can have a higher minimum than when the result was saved; the result stays and its moves rise to it.
@@ -233,7 +228,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   }
   if (!beforeChests && isLocalDate(saved.firstVisit)) progress.firstVisit = saved.firstVisit
 
-  if (remapped) {
+  if (saved.version === 1) {
     progress.hints = Math.min(3, Math.floor(Object.keys(progress.results).length / 3))
   } else if (typeof saved.hints === 'number' && Number.isInteger(saved.hints) && saved.hints >= 0 && saved.hints <= 3) {
     progress.hints = saved.hints
@@ -242,7 +237,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   // A run saved by an older version is dropped once: its limits and bonus no longer exist.
   if (saved.version === 5 && record(saved.run)) {
     const run = saved.run
-    const level = typeof run.level === 'number' ? levels[currentId(run.level) - 1] : undefined
+    const level = typeof run.level === 'number' ? levels[run.level - 1] : undefined
     if (level && isOpenLevel(progress, level.id, levels.length) &&
       validPositions(run.positions, level) && run.won === isWon(run.positions) &&
       Array.isArray(run.history) && run.history.every((state: unknown) => validPositions(state, level))) {
@@ -349,12 +344,11 @@ export function applyProgressChange(
 
 export async function writeProgress(
   levels: readonly Level[],
-  legacyLevelIds: Readonly<Record<number, number>>,
   fallback: Progress,
   change: ProgressChange,
 ) {
   const write = () => {
-    const latest = readProgress(levels, legacyLevelIds)
+    const latest = readProgress(levels)
     const updated = applyProgressChange(latest.available ? latest.progress : fallback, change)
     if (!latest.available) return { ...updated, available: false }
     try {
