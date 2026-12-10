@@ -1,22 +1,9 @@
 import { expect, test } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import { boards } from '../src/levels/boards.ts'
-import { shortestRoute } from '../tools/solver/solve.ts'
+import { solution } from './routes.ts'
 
-const routes = [
-  'W1A W1A',
-  'W1 S1A S1A',
-  'E3B N3A N3A N3A E3B E3B',
-  'W1 S2A E1 S2A S2A E3B E3B',
-  'W2 N1A W2 N1A E1B E1B E1B E1B',
-  'E1B W3 N1 N1 E1B N3A E1B E1B E1B',
-  'N4 E1 S3 S3 W3 W3 N1A N1A W3 N1A W2B',
-  'N1 E1 S2A S2A W1 S2A S2A E3B E3B E3B',
-  'W3 N1A N1A N1A E1 E1 S3 S3 W3 S2B S2B',
-  'S4 S4 W4 W4 N1A W4 N1A N1A E2 N2B N2B W1C',
-  'S3 E3 E3 W4B S3 W4B N1A S3 W4B W4B N1A N1A N1A W1C',
-  'W2 W2 N1C N1C E1 N3A E1 E1 S4 S4 S4 W4B W4B W4B W4B',
-]
+const routes = boards.map(({ id }) => solution(id))
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
@@ -57,12 +44,7 @@ async function checkFit(page: Page) {
 
 test('plays all hundred solutions and persists completion and stars', async ({ page }) => {
   test.setTimeout(300_000)
-  const generatedRoutes = boards.slice(routes.length).map((board) => {
-    const solution = shortestRoute(board)
-    if (!solution) throw new Error(`Level ${board.id} has no solution`)
-    return solution.moves.map(({ magnet }) => magnet.id).join(' ')
-  })
-  const campaignRoutes = [...routes, ...generatedRoutes]
+  const campaignRoutes = routes
   expect(campaignRoutes).toHaveLength(100)
 
   await start(page)
@@ -70,7 +52,7 @@ test('plays all hundred solutions and persists completion and stars', async ({ p
     await expect(moves(page, 0)).toBeVisible()
     if (index === 5) {
       await expect(page.getByRole('group', { name: 'Board' })).toHaveAccessibleDescription(
-        '4 columns, 3 rows. Wall at column 2, row 2.',
+        '5 columns, 4 rows. Wall at column 3, row 3.',
       )
     }
     await pull(page, route)
@@ -112,7 +94,7 @@ test('returns to the same victory after closing the level picker', async ({ page
   await action(page, 'Back').click()
   await expect(victory).toBeVisible()
   await expect(picker).toBeFocused()
-  await expect(moves(page, 2)).toBeVisible()
+  await expect(moves(page, 1)).toBeVisible()
   await expect(page.getByRole('img', { name: 'Stars: 3' })).toBeVisible()
 
   await picker.click()
@@ -145,43 +127,42 @@ test('unlocks the next level and starts it through the level picker', async ({ p
   await expect(moves(page, 0)).toBeVisible()
 })
 
-test('restores the third board, marks the dead end, and accepts Undo and Restart', async ({ page }) => {
+test('restores the fifth board, marks the dead end, and accepts Undo and Restart', async ({ page }) => {
   await start(page)
-  for (const route of routes.slice(0, 2)) {
+  for (const route of routes.slice(0, 4)) {
     await pull(page, route)
     await action(page, 'Next level').click()
   }
 
-  await pull(page, 'E3B')
+  await pull(page, 'E3')
   const parcelA = page.locator('.parcel[data-parcel="A"]')
   const parcelB = page.locator('.parcel[data-parcel="B"]')
   await expect(parcelA).toHaveCSS('--column', '3')
-  await expect(parcelB).toHaveCSS('--column', '2')
+  await expect(parcelB).toHaveCSS('--column', '4')
   await expect(moves(page, 1)).toBeVisible()
 
   await page.reload()
   await action(page, 'Continue').click()
   await expect(parcelA).toHaveCSS('--column', '3')
-  await expect(parcelB).toHaveCSS('--column', '2')
+  await expect(parcelB).toHaveCSS('--column', '4')
   await expect(moves(page, 1)).toBeVisible()
-  await expect(action(page, 'Undo')).toBeEnabled()
+  await action(page, 'Undo').click()
+  await expect(moves(page, 0)).toBeVisible()
+  await expect(parcelA).toHaveCSS('--column', '1')
 
-  await pull(page, 'N2')
+  await pull(page, 'N4B')
   await expect(page.getByRole('status')).toContainText('Dead end')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(parcelB).toBeHidden()
   await expect(action(page, 'Undo')).toHaveAttribute('data-suggested', '')
   await action(page, 'Undo').click()
   await expect(action(page, 'Undo')).not.toHaveAttribute('data-suggested')
+  await expect(parcelB).toHaveCSS('--column', '4')
   await expect(parcelB).toHaveCSS('--row', '3')
-  await expect(moves(page, 1)).toBeVisible()
-
-  await action(page, 'Undo').click()
   await expect(moves(page, 0)).toBeVisible()
-  await expect(parcelA).toHaveCSS('--column', '2')
-  await expect(parcelB).toHaveCSS('--column', '1')
   await expect(action(page, 'Undo')).toBeDisabled()
 
-  await pull(page, 'E3B')
+  await pull(page, 'E3')
   await action(page, 'Restart').click()
   await expect(moves(page, 0)).toBeVisible()
   await expect(action(page, 'Undo')).toBeDisabled()
@@ -197,13 +178,22 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }
   })
 }
 
-test('completes level one with the keyboard and visible focus', async ({ page }) => {
+test('completes levels one and two with the keyboard and visible focus', async ({ page }) => {
   await page.goto('/')
   await action(page, 'Play').press('Enter')
 
-  const dock = magnet(page, 'W1A')
+  await expect(magnet(page, 'W1A')).toBeFocused()
+  await expect(magnet(page, 'W1A')).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(action(page, 'Next level')).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  const dock = magnet(page, 'S1A')
+  const neutral = magnet(page, 'W1')
   await expect(dock).toBeFocused()
-  await expect(dock).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Tab')
+  await expect(neutral).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(moves(page, 1)).toBeVisible()
   await page.keyboard.press('z')
@@ -220,12 +210,14 @@ test('completes level one with the keyboard and visible focus', async ({ page })
   await page.keyboard.up('Escape')
   await page.keyboard.press('Escape')
   await expect(action(page, 'Resume')).toBeHidden()
-  await expect(dock).toBeFocused()
+  await expect(neutral).toBeFocused()
 
   await page.keyboard.press('Space')
   await expect(moves(page, 1)).toBeVisible()
+  await page.keyboard.press('Shift+Tab')
+  await expect(dock).toBeFocused()
   await page.keyboard.press('Space')
-  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 2 complete' })).toBeVisible()
 })
 
 test.describe('touch input', () => {
@@ -250,8 +242,6 @@ test.describe('touch input', () => {
     await expect(moves(page, 0)).toBeVisible()
 
     await dock.tap()
-    await expect(moves(page, 1)).toBeVisible()
-    await dock.tap()
     await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
   })
 })
@@ -260,15 +250,21 @@ test.describe('animated input', () => {
   test.use({ reducedMotion: 'no-preference' })
 
   test('discards a second mouse activation during the move', async ({ page }) => {
-    await start(page)
-    const dock = magnet(page, 'W1A')
-    await dock.dblclick()
+    // The toggle magnet of level 21 moves the parcel on every pull, so a second one would count.
+    const results = Object.fromEntries(boards.slice(0, 20).map(({ id }) => [id, { moves: 99, stars: 1 }]))
+    await page.addInitScript((results) => localStorage.setItem('parcel-pull.save',
+      JSON.stringify({ version: 5, sound: false, hints: 0, results, streak: 0, coins: 0 })), results)
+    await page.goto('/')
+    await action(page, 'Continue').click()
+    const toggle = magnet(page, 'W1T')
+    await toggle.dblclick()
     await expect(moves(page, 1)).toBeVisible()
-    await expect.poll(() => dock.evaluate((button) => button.getAnimations().some(
+    await expect.poll(() => toggle.evaluate((button) => button.getAnimations().some(
       (animation) => animation.effect?.getTiming().duration === 200,
     ))).toBe(false)
-    await dock.click()
-    await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+    await expect(moves(page, 1)).toBeVisible()
+    await toggle.click()
+    await expect(moves(page, 2)).toBeVisible()
   })
 })
 
@@ -307,7 +303,7 @@ test.describe('Czech compact layout', () => {
 })
 
 const elementBoards = [
-  41, 53, 65, 92,
+  21, 41, 61, 100,
   boards.slice(40).reduce((largest, board) => board.magnets.length > largest.magnets.length ? board : largest).id,
 ]
 

@@ -8,13 +8,13 @@ test.use({ locale: 'en-US', reducedMotion: 'reduce', hasTouch: true })
 const english = {
   close: 'Close', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
   levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
-  won: 'Level 1 complete', summary: 'All levels complete', moves: 'Moves',
+  won: 'Level 2 complete', summary: 'All levels complete', moves: 'Moves',
   completed: 'Completed levels', stars: 'Earned stars',
 }
 const czech: typeof english = {
   close: 'Zavřít', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
   levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
-  won: 'Úroveň 1 dokončena', summary: 'Všechny úrovně dokončeny', moves: 'Tahů',
+  won: 'Úroveň 2 dokončena', summary: 'Všechny úrovně dokončeny', moves: 'Tahů',
   completed: 'Dokončené úrovně', stars: 'Získané hvězdy',
 }
 
@@ -104,6 +104,9 @@ for (const { locale, labels, viewport, method } of cases) {
 
       await button(page, labels.play).click()
       await magnet(page, 'W1A').click()
+      await dialogButton(page, labels.levels).click()
+      await page.locator('[data-level="2"]').click()
+      await magnet(page, 'W1').click()
       await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 1`)
       await button(page, labels.pause).click()
       await checkDialog(page, labels, labels.pause)
@@ -145,13 +148,13 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(button(page, labels.continue)).toBeFocused()
       await button(page, labels.continue).click()
       await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 0`)
-      for (let move = 0; move < 2; move++) await magnet(page, 'W1A').click()
+      for (const id of ['W1', 'S1A']) await magnet(page, id).click()
       await checkDialog(page, labels, labels.won)
       await dismiss(page, labels, method)
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
-      await checkProgress(page, labels, 1, 3)
+      await checkProgress(page, labels, 2, 6)
 
       const finalLevel = levels[levels.length - 1]
       const route = shortestRoute(finalLevel)
@@ -175,7 +178,7 @@ for (const { locale, labels, viewport, method } of cases) {
 
       await button(page, labels.levels).click()
       await page.locator('[data-level="1"]').click()
-      for (let move = 0; move < 2; move++) await magnet(page, 'W1A').click()
+      await magnet(page, 'W1A').click()
       await button(page, labels.next).click()
       await expect(page.getByRole('dialog')).toBeHidden()
       expect(await adRequests(page)).toBe(1)
@@ -193,6 +196,9 @@ test('returns from settings to the same board and leaves it with storage denied'
   await expect(page.getByText("Progress won't save")).toBeVisible()
   await button(page, 'Play').click()
   await magnet(page, 'W1A').click()
+  await dialogButton(page, 'Levels').click()
+  await page.locator('[data-level="2"]').click()
+  await magnet(page, 'W1').click()
   await expect(page.locator('.moves')).toHaveText('Moves: 1')
   await button(page, 'Pause').click()
   await dialogButton(page, 'Settings').click()

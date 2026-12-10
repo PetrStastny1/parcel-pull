@@ -28,10 +28,15 @@ async function seed(page: Page, profile: Record<string, unknown>) {
   }, { version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0, ...profile })
 }
 
+// Level 2: its first pull only moves the parcel, the second one delivers it and wins.
+const moving = '[data-magnet="W1"]'
+const delivering = '[data-magnet="S1A"]'
+
 async function play(page: Page) {
+  await seed(page, { results: results(1) })
   await page.goto('/')
-  await button(page, en.play).click()
-  await expect(page.locator('[data-magnet="W1A"]')).toBeVisible()
+  await button(page, en.continue).click()
+  await expect(page.locator(moving)).toBeVisible()
 }
 
 for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 320, height: 480 }]) {
@@ -91,7 +96,7 @@ test('goes home at once from an untouched board and asks first once a move is ma
 
 test('leaves through the keyboard: Tab to Home, Enter, Escape stays and Enter on Leave goes home', async ({ page }) => {
   await play(page)
-  await page.locator('[data-magnet="W1A"]').focus()
+  await page.locator(moving).focus()
   await page.keyboard.press('Enter')
   await expect(moves(page)).toHaveText('Moves: 1')
   const home = button(page, en.home)
@@ -116,7 +121,7 @@ test.describe('touch', () => {
 
   test('leaves the board by tapping Home and Leave', async ({ page }) => {
     await play(page)
-    await page.locator('[data-magnet="W1A"]').tap()
+    await page.locator(moving).tap()
     await expect(moves(page)).toHaveText('Moves: 1')
     await button(page, en.home).tap()
     await dialogButton(page, en.leave).tap()
@@ -126,7 +131,7 @@ test.describe('touch', () => {
 
 test('pauses for settings, turns the sound off and returns to the same board', async ({ page }) => {
   await play(page)
-  await page.locator('[data-magnet="W1A"]').click()
+  await page.locator(moving).click()
   await expect(moves(page)).toHaveText('Moves: 1')
   await button(page, en.settings).click()
   const settings = page.getByRole('dialog', { name: en.settings })
@@ -150,7 +155,7 @@ test('pauses for settings, turns the sound off and returns to the same board', a
   await page.keyboard.press('Escape')
   await expect(settings).toBeHidden()
   await expect(button(page, en.settings)).toBeFocused()
-  await page.locator('[data-magnet="W1A"]').click()
+  await page.locator(moving).click()
   await expect(moves(page)).toHaveText('Moves: 1')
 })
 
@@ -211,11 +216,11 @@ test.describe('vibration', () => {
   test('stays still on a plain move and buzzes briefly on a delivery and a win', async ({ page }) => {
     await recordBuzzes(page)
     await play(page)
-    await page.locator('[data-magnet="W1A"]').tap()
+    await page.locator(moving).tap()
     await expect(moves(page)).toHaveText('Moves: 1')
     // The magnet takes input again once the move animation ends.
     await expect(async () => {
-      await page.locator('[data-magnet="W1A"]').tap()
+      await page.locator(delivering).tap()
       await expect(page.getByRole('dialog')).toBeVisible({ timeout: 300 })
     }).toPass()
     await expect.poll(() => buzzes(page)).toEqual([15, [15, 60, 15]])
@@ -224,7 +229,7 @@ test.describe('vibration', () => {
   test('stops buzzing once the switch is off', async ({ page }) => {
     await recordBuzzes(page)
     await play(page)
-    await page.locator('[data-magnet="W1A"]').tap()
+    await page.locator(moving).tap()
     await expect(moves(page)).toHaveText('Moves: 1')
     // Settings wait for the move animation to end, like Pause.
     await expect(async () => {
@@ -235,7 +240,7 @@ test.describe('vibration', () => {
     await expect(vibration).toBeChecked()
     await vibration.uncheck()
     await dialogButton(page, en.close).first().tap()
-    await page.locator('[data-magnet="W1A"]').tap()
+    await page.locator(delivering).tap()
     await expect(page.getByRole('dialog')).toBeVisible()
     expect(await buzzes(page)).toEqual([])
   })
