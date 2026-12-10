@@ -1,35 +1,18 @@
-# Stav projektu: 100 úrovní a nové překážky
+# Stav projektu: předělávka vzhledu, pocitu a odměn
 
-Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez commitu.
+Předchozí stav (100 úrovní) je v historii gitu a v [REPORT.md](REPORT.md).
 
-## Hotovo
-- Průzkum kódu a podkladů (BRIEF, LOG, solver, uložení, layout).
-- Arbitr rozhodl otázky 1–4 (bedna jako pohyblivá překážka, pole zůstává 5 × 4, úrovně 1–40 beze změny + 41–100 s rezervou 1, výuková deska s neverbálním zvýrazněním). Zapsáno v `docs/decisions/LOG.md` (otázka 1 zatím ne, protože ji Petrovo doplnění otevřelo znovu).
+Větev návrhu: `design/redesign-variants` (varianty, do `main` se nemerguje celá). Stavba půjde z `main` do `release/redesign`, z variant se přenese jen vybraná do `docs/design/approved/`.
 
-- Otázka 6 rozhodnuta: tabulky vzdáleností po deskách, dynamický import, minima v manifestu (LOG).
-- Otázka 1 zapsána v LOG (bedna).
-- Otázka 5, první kolo: arbitr zvolil A (bedna + přepínací magnet, nejvýše 2 na desku, polarita se mění jen po účinném tahu, odpuzování pruh vyhodnocuje od protějšího okraje, nic nevypadne; fáze 41–60 bedna, 61–80 přepínací magnet, 81–100 kombinace). Do LOG zatím nezapsáno, protože běží druhé kolo.
-
-- Otázka 5 rozhodnuta (druhé kolo): bedna, přepínací magnet, spínač a brána. V LOG.
-- PLAN.md schválen arbitrem (druhé kolo). V LOG.
-
-- WP1 `engine` zkontrolován (PM kontroly, reviewer bez blocker/major) a mergnut do release (c499ac4). Codex nedostupný (limit do 3. 12. 2026) – druhý názor čeká.
-
-- WP2 `campaign` zkontrolován (PM kontroly, reviewer 2 kola: major opraven, blocker měření desky 92 přesunut do WP3 podle LOG) a mergnut (a524131).
-
-- WP3 `presentation` zkontrolován (PM kontroly, reviewer 3 kola, vizuální kontrola 2 kola, arbitr schválil obrazovky ve 2. kole) a mergnut (759b4f5). Na release: lint, typecheck, 63 unit, build, 95 e2e prošly.
-
-- Kontrola celku hotová: reviewer, QA a vizuální kontrola bez blockerů a majorů. Opravný balíček `release-polish` (časový limit načtení, test rozpočtu, měření, dokumentace Retry) zkontrolován a mergnut.
-- `docs/plan/REPORT.md` napsaný. Číslo PR a výsledek CI se doplní.
-
-- PR #10 otevřený, CI zelené (aecb234). Hotovo, čeká na Petrovo schválení PR. Nemergovat.
-
-- 30. 11. 2026: Petr potvrdil 4 body „k potvrzení“ („ok pokračuj“). Zapsáno v LOG a REPORT.
-- 1. 12. 2026: ověřen WebKit (macOS) a Firefox (Linux, kontejner Playwright). Žádná chyba hry, výsledky a otevřené body jsou v REPORT. Doplněn popis Retry po poškozené odpovědi (BRIEF §14, API.md).
-
-## Běží
-- Nic. PR #10 má zelené CI na b820f52 (běhy 46547403983 a 46547411652).
+## Hotovo (10. 12. 2026)
+- Průzkum žánru `docs/design/RESEARCH.md`, bible `docs/design/STYLE.md` (návrh pro všechny varianty).
+- Varianty A (hračkové překladiště), B (městečko), C (dřevěná magnetická hra) v `docs/design/variants/`, zadání `SPEC.md`.
+- Kritik navrhl 3 úpravy hratelnosti: 1. jedno klepnutí = celá jízda, 2. víc zásilek od barvy (vyžaduje 1), 3. konec skryté prohry (tahy jen pro hvězdy). Manažer ověřil řešičem: při celé jízdě zůstane řešitelných 45 ze 100 desek, průměrné minimum 9,1 tahu (dnes 18,6 na všech 100).
 
 ## Čeká
-- Codex (limit do 3. 12. 2026), Firefox na macOS, živé portály. Příkazy a podrobnosti jsou v REPORT.
-- PR #10 mergne Petr sám. Nemergovat a nenasazovat.
+- Brána vzhledu: výběr varianty a schválení úprav 1–3.
+
+## Potom
+1. Designér: `approved/`, dočištěná bible, `FEEL.md`, zbylé obrazovky (schvaluje manažer).
+2. `PLAN.md` a arbitr. Známé body pro plán: načítání profilu dnes zahazuje výsledek s méně tahy, než je minimum desky, takže změna desek by zamkla úrovně (nutná migrace); reklama „+5 tahů“ závisí na limitu tahů; desku na výšku překlopit podle úhlopříčky.
+3. Vlny balíčků podle plánu, kontrola celku, PR, CI.
