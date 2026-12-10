@@ -18,6 +18,7 @@ import { levels, loadDistances, tutorialLevels } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent } from './ui/dialog.ts'
+import { setBackground, worldOf } from './ui/images.ts'
 import type { Pane } from './ui/dialog.ts'
 import { gameLayout, panelRect, sceneRect } from './ui/scene.ts'
 import { renderLeave, renderNewGame } from './ui/screens/confirm.ts'
@@ -132,6 +133,7 @@ const scenery = document.createElement('div')
 scenery.className = 'scenery'
 for (const layer of [backdrop, scenery]) layer.setAttribute('aria-hidden', 'true')
 app.append(backdrop, scenery, title.element, game, dialog)
+setBackground(worldOf(level.id))
 let board = createBoard(level, activate)
 stage.append(board.element)
 
@@ -934,6 +936,7 @@ async function enter(id: number, reset = false) {
   run = !reset && progress.run?.level === id && !progress.run.won ? progress.run : freshRun(level)
   const saved = save({ run })
   board.cancelDockAfterglows()
+  setBackground(worldOf(level.id))
   board = createBoard(level, activate)
   stage.replaceChildren(board.element)
   updateCopy()
