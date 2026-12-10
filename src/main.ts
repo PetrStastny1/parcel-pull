@@ -4,10 +4,11 @@ import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game
 import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
 import type { Copy, TutorialFeature, TutorialLane } from './game/render/board.ts'
-import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './game/run.ts'
+import { freshRun, moveRun, undoRun } from './game/run.ts'
+import { canWatchHintVideo, hintVideoPauseMs } from './game/rewards.ts'
 import type { SavedRun } from './game/run.ts'
 import {
-  applyProgressChange, canWriteProgress, chestCoins, chestInterval, hintPrice, progressKey, readProgress, unlockedLevel, useSaveStore,
+  applyProgressChange, canWriteProgress, chestCoins, chestInterval, hintPrice, isOpenLevel, progressKey, readProgress, unlockedLevel, useSaveStore,
   writePreference, writeProgress,
 } from './game/storage.ts'
 import type { ProgressChange } from './game/storage.ts'
@@ -23,9 +24,9 @@ import { createTitleScreen } from './ui/title.ts'
 import './styles/tokens.css'
 import './styles/game.css'
 
-type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'blocked' | 'outOfMoves' | 'won' | 'hint' | 'ad' |
+type Screen = 'loading' | 'menu' | 'game' | 'pause' | 'settings' | 'levels' | 'won' | 'hint' | 'ad' |
   'levelLoading' | 'loadFailed' | 'leave' | 'newGame' | 'daily'
-type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'blocked' | 'won' | 'loadFailed'>
+type LevelPickerSource = Extract<Screen, 'menu' | 'pause' | 'won' | 'loadFailed'>
 
 const dialogDismissals: Partial<Record<Screen, () => void>> = {
   pause: resume,
@@ -63,7 +64,7 @@ let leaveFrom: Screen = 'game'
 let returnAction: MessageKey = 'levels'
 let dialogReturnFocus: HTMLElement | undefined
 let animationTimer: number | undefined
-let pendingScreen: 'won' | 'blocked' | 'outOfMoves' | undefined
+let pendingScreen: 'won' | undefined
 let tutorialTimer: number | undefined
 let tutorialClear: number | undefined
 let platform: Platform
@@ -79,12 +80,12 @@ let campaignJustCompleted = false
 let chestJustOpened = false
 let celebrate = false
 const usedHints = new Set<number>()
-const requestedVideos = new Set<number>()
+// When the last hint video was requested, in performance.now() time; the pause between two of them is in rewards.ts.
+let lastHintVideoAt: number | undefined
 let videoUnavailable = false
 let dailyAdFailed = false
 // The day the reward window shows; claiming pays that day even when midnight passes while the window is open.
 let dailyShownFor = ''
-let bonusAnnouncementPending = false
 let claimingHint = false
 let hintMagnet: Magnet | undefined
 let hintRemaining = 0
@@ -100,7 +101,7 @@ game.innerHTML = `<header class="game-header"><div class="brand"></div><div clas
   <div class="stage"></div>
   <div class="controls">
     <p class="objective"></p>
-    <div class="move-count"><div class="moves"></div><div class="moves-left"></div></div>
+    <div class="move-count"><div class="moves"></div></div>
     <div class="remaining"></div>
     <div class="game-actions"></div>
     <div class="sr-only" role="status" aria-atomic="true"></div>
@@ -113,7 +114,6 @@ const brand = game.querySelector<HTMLElement>('.brand')!
 const levelLabel = game.querySelector<HTMLElement>('.level-label')!
 const objective = game.querySelector<HTMLElement>('.objective')!
 const moves = game.querySelector<HTMLElement>('.moves')!
-const movesLeftLabel = game.querySelector<HTMLElement>('.moves-left')!
 const remaining = game.querySelector<HTMLElement>('.remaining')!
 const actions = game.querySelector<HTMLElement>('.game-actions')!
 const toolbar = game.querySelector<HTMLElement>('.game-toolbar')!
@@ -158,6 +158,11 @@ async function save(change: ProgressChange) {
   progress.chestsOpened = updated.progress.chestsOpened
   progress.daily = updated.progress.daily
   progress.firstVisit = updated.progress.firstVisit
+  progress.paidStars = updated.progress.paidStars
+  progress.owned = updated.progress.owned
+  progress.equipped = updated.progress.equipped
+  progress.claimsIssued = updated.progress.claimsIssued
+  progress.doubling = updated.progress.doubling
   updateHintButton()
   return updated
 }
@@ -272,17 +277,22 @@ function reportCompletion() {
   platform.recordCompletion?.(100 * Object.keys(progress.results).length / maximum)
 }
 
+// A dead end offers Undo instead of a hint: the hint would have no move to point at, so it charges and shows nothing.
+function isDeadEnd() {
+  return distances !== undefined && distances[positionKey(run.positions)] === undefined
+}
+
 function canUseFreeHint() {
-  return level.id >= 4 && !usedHints.has(level.id) && progress.hints > 0
+  return level.id >= 4 && !isDeadEnd() && !usedHints.has(level.id) && progress.hints > 0
 }
 
 function canWatchVideo() {
-  return level.id >= 6 && !usedHints.has(level.id) && !requestedVideos.has(level.id) &&
-    platform.supportsAd('rewarded')
+  return level.id >= 6 && !isDeadEnd() && !usedHints.has(level.id) && platform.supportsAd('rewarded') &&
+    canWatchHintVideo(lastHintVideoAt, performance.now())
 }
 
 function canBuyHint() {
-  return level.id >= 4 && !usedHints.has(level.id) && progress.coins >= hintPrice
+  return level.id >= 4 && !isDeadEnd() && !usedHints.has(level.id) && progress.coins >= hintPrice
 }
 
 function updateHintButton() {
@@ -460,11 +470,27 @@ function flyCoins(source: DOMRect | undefined) {
   }
 }
 
+function startHintVideoPause() {
+  lastHintVideoAt = performance.now()
+  window.setTimeout(endHintVideoPause, hintVideoPauseMs)
+}
+
+// The offer returns by itself, both on the button and in a hint window that stayed open over the pause.
+function endHintVideoPause() {
+  lastHintVideoAt = undefined
+  videoUnavailable = false
+  updateHintButton()
+  if (screen !== 'hint' || claimingHint) return
+  const focused = dialog.querySelector<HTMLElement>('[data-action]:focus')?.dataset.action
+  renderDialog(focused === undefined)
+  if (focused) dialog.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus()
+}
+
 async function watchVideo() {
   if (screen !== 'hint' || claimingHint || document.hidden || !canWatchVideo()) return
   const magnet = findHint()
   if (!magnet) return
-  requestedVideos.add(level.id)
+  startHintVideoPause()
   const outcome = await playAd('rewarded')
   if (outcome === 'completed') {
     rewardHint(magnet, 'rewarded')
@@ -474,41 +500,6 @@ async function watchVideo() {
     updateAudio()
     updateHintButton()
     renderDialog()
-  }
-}
-
-function canWatchBonus() {
-  return !run.bonusRequested && platform.supportsAd('rewarded')
-}
-
-async function watchBonus() {
-  if (screen !== 'outOfMoves' || document.hidden || !canWatchBonus()) return
-  updatingRun = true
-  run = requestBonus(run)
-  await save({ run })
-  updatingRun = false
-  const outcome = await playAd('rewarded')
-  if (outcome !== 'completed') {
-    videoUnavailable = true
-    screen = 'outOfMoves'
-    updateAudio()
-    renderDialog()
-    return
-  }
-  updatingRun = true
-  run = grantBonus(run)
-  await save({ run })
-  updatingRun = false
-  dialogReturnFocus = undefined
-  // The status region is outside the accessibility tree while a modal dialog is open, so announce on return to play.
-  bonusAnnouncementPending = true
-  if (document.hidden) {
-    screen = 'pause'
-    updateAudio()
-    renderDialog()
-    refreshBoard()
-  } else {
-    resume()
   }
 }
 
@@ -553,16 +544,15 @@ function updateCopy() {
 
 function refreshBoard(previous?: State, magnet?: Magnet, duration?: number, announcement = '') {
   const count = parcels.filter((parcel) => run.positions[parcel] >= 0).length
-  const left = movesLeft(level, run)
+  const deadEnd = isDeadEnd()
   moves.textContent = copy('moves', { count: run.history.length })
-  movesLeftLabel.textContent = copy('movesLeftShort', { count: left })
-  movesLeftLabel.toggleAttribute('data-low', left <= 2)
   remaining.textContent = copy('remaining', { count })
   undoButton.disabled = run.history.length === 0
+  undoButton.toggleAttribute('data-suggested', deadEnd)
   updateHintButton()
   board.show(run.positions, previous, magnet, duration)
   const positions = board.describe(copy, run.positions)
-  status.textContent = [announcement, remaining.textContent, copy('movesLeft', { count: left }), positions].filter(Boolean).join(' ')
+  status.textContent = [announcement, remaining.textContent, deadEnd ? copy('deadEnd') : '', positions].filter(Boolean).join(' ')
 }
 
 function cancelTutorial() {
@@ -633,8 +623,7 @@ function renderDialog(focus = true) {
   const earnedStars = results.reduce((sum, result) => sum + result.stars, 0)
   const final = results.length === maximum && (level.id === maximum || campaignJustCompleted)
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
-    pause: 'pause', settings: 'settings', levels: 'levels', blocked: 'routeBlocked', outOfMoves: 'outOfMoves',
-    won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
+    pause: 'pause', settings: 'settings', levels: 'levels', won: final ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
     levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
   }
   dialog.dataset.screen = screen
@@ -794,7 +783,7 @@ function renderDialog(focus = true) {
     for (const candidate of levels) {
       const earned = progress.results[candidate.id]?.stars ?? 0
       const button = actionButton(String(candidate.id), () => enter(candidate.id))
-      button.disabled = candidate.id > unlocked && !progress.results[candidate.id]
+      button.disabled = !isOpenLevel(progress, candidate.id, maximum)
       button.dataset.level = String(candidate.id)
       button.setAttribute('aria-label', copy(button.disabled ? 'lockedLevel' : 'levelEntry', { count: candidate.id, stars: earned }))
       const score = button.disabled ? lockIcon() : starRating(earned, 3, copy('stars', { count: earned }))
@@ -807,34 +796,6 @@ function renderDialog(focus = true) {
       grid.append(button)
     }
     details.append(grid)
-  }
-
-  if (screen === 'blocked') {
-    add('undo', undo, true)
-    add('restart', restart)
-    add('levels', () => openLevels('blocked'))
-  }
-
-  if (screen === 'outOfMoves') {
-    const detail = document.createElement('p')
-    detail.textContent = copy('outOfMovesDetail', { count: run.history.length })
-    details.append(detail)
-    if (videoUnavailable) {
-      const notice = document.createElement('p')
-      notice.setAttribute('role', 'alert')
-      notice.textContent = copy('videoUnavailable')
-      details.append(notice)
-    }
-    add('undo', undo, true)
-    add('restart', restart)
-    if (canWatchBonus()) {
-      const video = add('extraMoves', watchBonus)
-      video.setAttribute('aria-label', copy('extraMovesLabel'))
-      const icon = document.createElement('span')
-      icon.setAttribute('aria-hidden', 'true')
-      icon.className = 'video-icon'
-      video.prepend(icon)
-    }
   }
 
   if (screen === 'loadFailed') {
@@ -986,7 +947,7 @@ async function leaveLevel() {
   exitLevel()
   clearHint()
   updatingRun = true
-  // Like Restart on a board in play, leaving it discards the attempt and ends the win streak.
+  // Leaving a board in play discards the attempt like Restart, but it also ends the win streak, which Restart keeps.
   run = freshRun(level)
   await save({ run, breakStreak: true })
   updatingRun = false
@@ -1017,15 +978,11 @@ async function startOver() {
 }
 
 function resume() {
-  if (document.hidden || claimingHint || (screen !== 'pause' && screen !== 'blocked' && screen !== 'outOfMoves' &&
+  if (document.hidden || claimingHint || (screen !== 'pause' &&
       screen !== 'hint' && screen !== 'ad' && screen !== 'settings' && screen !== 'levels' && screen !== 'leave')) return
   screen = 'game'
   updateAudio()
   renderDialog()
-  if (bonusAnnouncementPending) {
-    bonusAnnouncementPending = false
-    refreshBoard(undefined, undefined, undefined, copy('extraMoves'))
-  }
   tutorial(true)
   startGameplay()
   if (dialogReturnFocus?.isConnected && !dialogReturnFocus.matches(':disabled')) {
@@ -1090,7 +1047,6 @@ async function enter(id: number, reset = false) {
   cancelTutorial()
   clearHint()
   dialogReturnFocus = undefined
-  bonusAnnouncementPending = false
   level = entered
   distances = table
   run = !reset && progress.run?.level === id && !progress.run.won ? progress.run : freshRun(level)
@@ -1108,9 +1064,7 @@ async function enter(id: number, reset = false) {
   chestJustOpened = false
   updatingRun = false
   onTitle = false
-  if (table[positionKey(run.positions)] === undefined) screen = 'blocked'
-  else if (isOutOfMoves(level, run)) screen = 'outOfMoves'
-  else screen = document.hidden ? 'pause' : 'game'
+  screen = document.hidden ? 'pause' : 'game'
   videoUnavailable = false
   updateAudio()
   renderDialog()
@@ -1188,24 +1142,15 @@ async function activate(magnet: Magnet) {
   if (level.id === 2 && run.history.length === 0) cancelTutorial()
   const delivered = parcels.filter((parcel) => positions[parcel] < 0 && previous[parcel] >= 0).length
   const moved = parcels.filter((parcel) => positions[parcel] >= 0 && positions[parcel] !== previous[parcel]).length
+  const wasDeadEnd = isDeadEnd()
   run = movedRun
   const result = run.won ? { level: level.id, moves: run.history.length, stars: stars(level, run.history.length) } : undefined
   if (result) {
     pendingScreen = 'won'
     stopGameplay()
     cancelTutorial()
-  } else if (distances?.[positionKey(positions)] === undefined) {
-    pendingScreen = 'blocked'
-    stopGameplay()
-    cancelTutorial()
-  } else if (isOutOfMoves(level, run)) {
-    pendingScreen = 'outOfMoves'
-    videoUnavailable = false
-    stopGameplay()
-    cancelTutorial()
   }
-  const lost = pendingScreen === 'blocked' || pendingScreen === 'outOfMoves'
-  const { firstCompletion, chest } = await save({ run, result, breakStreak: lost })
+  const { firstCompletion, chest } = await save({ run, result })
   updatingRun = false
 
   if (result) {
@@ -1213,8 +1158,9 @@ async function activate(magnet: Magnet) {
     campaignJustCompleted = firstCompletion && Object.keys(progress.results).length === maximum
     platform.record({ type: 'level_win', durationMs: Math.round(activeDuration), ...eventContext() })
     if (firstCompletion) reportCompletion()
-  } else if (pendingScreen === 'blocked') {
-    platform.record({ type: 'level_blocked', ...eventContext() })
+  } else if (isDeadEnd()) {
+    cancelTutorial()
+    if (!wasDeadEnd) platform.record({ type: 'level_blocked', ...eventContext() })
   } else if (screen === 'game' && !pendingScreen) {
     if (level.id === 1 || level.id === 2) tutorial(false)
     else cancelTutorial()
@@ -1240,22 +1186,13 @@ async function activate(magnet: Magnet) {
   else finishAnimation(false)
 }
 
-async function restore(restoredRun: SavedRun, animate: boolean, breakStreak = false) {
+async function restore(restoredRun: SavedRun, animate: boolean) {
   updatingRun = true
   clearHint()
   const previous = run.positions
   run = restoredRun
-  await save({ run, breakStreak })
+  await save({ run })
   updatingRun = false
-  if (screen === 'blocked' || screen === 'outOfMoves') {
-    dialogReturnFocus = undefined
-    if (document.hidden) {
-      screen = 'pause'
-      renderDialog()
-    } else {
-      resume()
-    }
-  }
   const duration = screen === 'game' && animate && !reducedMotion.matches ? 120 : 0
   refreshBoard(previous, undefined, duration, copy('restored'))
   if (screen === 'game') tutorial(true)
@@ -1263,7 +1200,7 @@ async function restore(restoredRun: SavedRun, animate: boolean, breakStreak = fa
 }
 
 function undo() {
-  if ((screen !== 'game' && screen !== 'blocked' && screen !== 'outOfMoves') || updatingRun || animationTimer !== undefined ||
+  if (screen !== 'game' || updatingRun || animationTimer !== undefined ||
       document.hidden) return
   const restoredRun = undoRun(run)
   if (restoredRun === run) return
@@ -1273,12 +1210,11 @@ function undo() {
 }
 
 function restart() {
-  if ((screen !== 'game' && screen !== 'blocked' && screen !== 'outOfMoves') || updatingRun || animationTimer !== undefined ||
+  if (screen !== 'game' || updatingRun || animationTimer !== undefined ||
       document.hidden) return
   activeDuration = 0
   if (activeSince !== undefined) activeSince = performance.now()
-  // Starting over a board that is already in play ends the win streak, like losing it.
-  void restore(freshRun(level), false, run.history.length > 0)
+  void restore(freshRun(level), false)
 }
 
 function dismissDialog() {
@@ -1375,6 +1311,11 @@ window.addEventListener('storage', (event) => {
   progress.chestsOpened = latest.progress.chestsOpened
   progress.daily = latest.progress.daily
   progress.firstVisit = latest.progress.firstVisit
+  progress.paidStars = latest.progress.paidStars
+  progress.owned = latest.progress.owned
+  progress.equipped = latest.progress.equipped
+  progress.claimsIssued = latest.progress.claimsIssued
+  progress.doubling = latest.progress.doubling
   updateHintButton()
   if (screen === 'hint' && !claimingHint) renderDialog()
 })
@@ -1394,6 +1335,7 @@ if (platform.store && useSaveStore(platform.store)) {
   progress.run = loaded.progress.run
   progress.daily = loaded.progress.daily
   progress.firstVisit = loaded.progress.firstVisit
+  progress.doubling = loaded.progress.doubling
   progress.language = loaded.progress.language
   storageAvailable = loaded.available && canWriteProgress()
   language = progress.language ?? language

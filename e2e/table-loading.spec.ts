@@ -9,16 +9,20 @@ declare global {
   }
 }
 
-const progressKey = 'parcel-pull.profile'
+const progressKey = 'parcel-pull.save'
 const levelOneTable = /\/levels\/distances\/1\.json(\?|$)/
 const saved = {
-  version: 4,
+  version: 5,
   sound: true,
   hints: 0,
   results: { 1: { moves: 2, stars: 3 } },
-  run: { level: 2, positions: { A: 0, B: -1, C: -1 }, history: [{ A: 1, B: -1, C: -1 }], won: false, bonus: false, bonusRequested: false },
+  run: { level: 2, positions: { A: 0, B: -1, C: -1 }, history: [{ A: 1, B: -1, C: -1 }], won: false },
   streak: 0,
   coins: 0,
+  chestsOpened: 0,
+  paidStars: { 1: 3 },
+  owned: [],
+  equipped: { parcel: 'parcel-1', board: 'board-1' },
 }
 
 async function prepare(page: Page) {
@@ -98,7 +102,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect.poll(() => signals(page)).toEqual(['gameplayStart'])
       expect(await page.evaluate(() => window.__tableSignals)).toEqual(['loadingStart', 'loadingStop', 'gameplayStart'])
       expect((await stored(page)).run).toEqual({
-        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false, bonus: false, bonusRequested: false,
+        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false,
       })
       await page.locator('button[data-magnet="W1A"]').click()
       await expect(page.locator('.moves')).toHaveText(copy.moves.replace('{count}', '1'))
@@ -148,7 +152,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(page.getByText(copy.level.replace('{count}', '1'), { exact: true })).toBeVisible()
       await expect.poll(() => signals(page)).toEqual(['gameplayStart'])
       expect((await stored(page)).run).toEqual({
-        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false, bonus: false, bonusRequested: false,
+        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false,
       })
     })
 
@@ -204,7 +208,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(page.getByText(copy.level.replace('{count}', '1'), { exact: true })).toBeVisible()
       await expect.poll(() => signals(page)).toEqual(['gameplayStart'])
       expect((await stored(page)).run).toEqual({
-        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false, bonus: false, bonusRequested: false,
+        level: 1, positions: { A: 1, B: -1, C: -1 }, history: [], won: false,
       })
     })
   })

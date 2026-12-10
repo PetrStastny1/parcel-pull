@@ -1,7 +1,8 @@
-import { isWon, moveLimit, parcels } from './logic/game.ts'
+import { isWon, parcels } from './logic/game.ts'
 import type { Level, State } from './logic/game.ts'
-import { bonusMoves } from './run.ts'
 import type { SavedRun } from './run.ts'
+import { buyItem, defaultWardrobe, equipItem, sanitizeWardrobe, starCoins } from './rewards.ts'
+import type { Slot } from './rewards.ts'
 import type { Language } from '../i18n/index.ts'
 import type { SaveStore } from '../platform/contract.ts'
 import { dailyOffer, dailyRewards, isLocalDate } from './daily.ts'
@@ -13,14 +14,18 @@ export type ProgressChange = {
   result?: { level: number; moves: number; stars: number }
   spendHint?: boolean
   breakStreak?: boolean
-  // A new game clears levels, stars, the streak and the run; coins, hints, the daily row, opened chests and settings stay.
+  // A new game clears levels, stars, the streak and the run; coins, paid stars, looks, hints, the daily row, opened chests and settings stay.
   reset?: boolean
   claimDaily?: { date: string; doubled: boolean }
   buyHint?: boolean
+  // The id of the win's doubling claim, taken before the video; a video that ends after another win pays nothing.
+  doubleCoins?: number
+  buyItem?: string
+  equipItem?: string
   firstVisit?: string
 }
 export type Progress = {
-  version: 4
+  version: 5
   sound: boolean
   music: boolean
   vibration: boolean
@@ -35,17 +40,27 @@ export type Progress = {
   daily?: DailyClaim
   // The local day a clean profile first opened the game; the daily reward waits until a later day.
   firstVisit?: string
+  // The most stars already paid in coins per level. Kept apart from results so a new game never pays them again.
+  paidStars: Record<number, number>
+  owned: string[]
+  equipped: Record<Slot, string>
+  // Doubling claims handed out so far; it only grows, so every claim's id is unique.
+  claimsIssued: number
+  // The star coins of the won run in progress that a video can still double; it dies with that run.
+  doubling?: { id: number; level: number; coins: number }
 }
 
 export const chestInterval = 10
 export const chestCoins = 100
 export const hintPrice = 20
 
-export const progressKey = 'parcel-pull.profile'
+export const progressKey = 'parcel-pull.save'
 const key = progressKey
 // Older builds only know these keys and discard what they cannot read, so this build imports the newest of them once
-// and never writes either: the 100-level build keeps version 3 in the campaign key, the 40-level build versions 1 and 2.
+// and never writes either: the build with the move limit keeps version 4 in the profile key,
+// the first 100-level build version 3 in the campaign key, the 40-level build versions 1 and 2.
 const sources = [
+  { key: 'parcel-pull.profile', versions: [4] },
   { key: 'parcel-pull.campaign', versions: [3] },
   { key: 'parcel-pull.progress', versions: [1, 2] },
 ]
@@ -64,9 +79,11 @@ function readLocal(name: string) {
 
 // Returns false and keeps localStorage when the portal store fails while taking over the local save.
 export function useSaveStore(next: SaveStore) {
-  const profiles = [...sources.map((source) => source.key), key]
-  // The profile goes last, so a store holding it has taken over everything, and a transfer cut short repeats.
-  const names = [...preferenceNames.map((name) => `${preferenceKey}.${name}`), ...profiles]
+  const profiles = [key, ...sources.map((source) => source.key)]
+  // Only the newest save moves, after the preferences: a transfer cut short leaves no save behind, so it repeats
+  // instead of starting from an older one.
+  const newest = profiles.filter((name) => readLocal(name) !== null).slice(0, 1)
+  const names = [...preferenceNames.map((name) => `${preferenceKey}.${name}`), ...newest]
   try {
     // Players from builds before the portal store keep their progress: it moves over once, while the store holds none.
     if (profiles.every((name) => next.getItem(name) === null)) {
@@ -111,12 +128,19 @@ export function unlockedLevel(progress: Progress, lastLevel: number) {
   return level
 }
 
+// A level completed beyond the unbroken row, such as a remapped one, stays open too.
+export function isOpenLevel(progress: Progress, id: number, lastLevel: number) {
+  return id <= unlockedLevel(progress, lastLevel) || progress.results[id] !== undefined
+}
+
 export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<Record<number, number>>) {
   const empty: Progress = {
-    version: 4, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
+    version: 5, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
+    paidStars: {}, owned: [], equipped: { ...defaultWardrobe.equipped }, claimsIssued: 0,
   }
   let raw: string | null
-  let versions = [4]
+  let versions = [5]
+  let imported = false
   let soundPreference: boolean | undefined
   let vibrationPreference: boolean | undefined
   let musicPreference: boolean | undefined
@@ -128,6 +152,7 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
       if (raw !== null) break
       raw = saves.getItem(source.key)
       versions = source.versions
+      imported = true
     }
     const sound = saves.getItem(`${preferenceKey}.sound`)
     const language = saves.getItem(`${preferenceKey}.language`)
@@ -153,7 +178,6 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
     return { progress: empty, available: true, converted: false, fresh: false }
   }
 
-  const converted = !versions.includes(4)
   if (!record(saved) || typeof saved.version !== 'number' || !versions.includes(saved.version) ||
       typeof saved.sound !== 'boolean' || !record(saved.results)) {
     return { progress: empty, available: true, converted: false, fresh: false }
@@ -171,26 +195,43 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
   for (const [storedId, result] of Object.entries(saved.results)) {
     const id = Number(storedId)
     const level = String(id) === storedId ? levels[currentId(id) - 1] : undefined
-    if (level && record(result) && typeof result.moves === 'number' && Number.isSafeInteger(result.moves) &&
-        result.moves >= level.minimum && typeof result.stars === 'number' && Number.isInteger(result.stars) &&
-        result.stars >= 1 && result.stars <= 3) {
-      progress.results[level.id] = { moves: result.moves, stars: result.stars }
+    if (level && record(result) && typeof result.moves === 'number' && Number.isSafeInteger(result.moves) && result.moves > 0 &&
+        typeof result.stars === 'number' && Number.isInteger(result.stars) && result.stars >= 1 && result.stars <= 3) {
+      // A level can have a higher minimum than when the result was saved; the result stays and its moves rise to it.
+      progress.results[level.id] = { moves: Math.max(result.moves, level.minimum), stars: result.stars }
+      progress.paidStars[level.id] = result.stars
     }
   }
 
+  if (saved.version === 5) {
+    if (record(saved.paidStars)) {
+      for (const [storedId, paid] of Object.entries(saved.paidStars)) {
+        const id = Number(storedId)
+        if (String(id) === storedId && levels[id - 1]?.id === id && typeof paid === 'number' && Number.isInteger(paid) &&
+            paid >= 1 && paid <= 3) {
+          progress.paidStars[id] = Math.max(paid, progress.paidStars[id] ?? 0)
+        }
+      }
+    }
+    const wardrobe = sanitizeWardrobe(saved.owned, saved.equipped)
+    progress.owned = [...wardrobe.owned]
+    progress.equipped = { ...wardrobe.equipped }
+  }
+
   const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+  const beforeChests = saved.version < 4
   // Profiles from before the chest get the coins of every chest they already passed, once, and start a fresh streak.
-  progress.coins = (converted ? undefined : count(saved.coins)) ??
+  progress.coins = (beforeChests ? undefined : count(saved.coins)) ??
     Math.floor(Object.keys(progress.results).length / chestInterval) * chestCoins
-  progress.streak = (converted ? undefined : count(saved.streak)) ?? 0
+  progress.streak = (beforeChests ? undefined : count(saved.streak)) ?? 0
   const chestsPassed = Math.floor(Object.keys(progress.results).length / chestInterval)
-  progress.chestsOpened = Math.max(chestsPassed, (converted ? undefined : count(saved.chestsOpened)) ?? 0)
+  progress.chestsOpened = Math.max(chestsPassed, (beforeChests ? undefined : count(saved.chestsOpened)) ?? 0)
   const daily = saved.daily
-  if (!converted && record(daily) && isLocalDate(daily.date) && typeof daily.day === 'number' && Number.isInteger(daily.day) &&
+  if (!beforeChests && record(daily) && isLocalDate(daily.date) && typeof daily.day === 'number' && Number.isInteger(daily.day) &&
       daily.day >= 1 && daily.day <= dailyRewards.length) {
     progress.daily = { date: daily.date, day: daily.day }
   }
-  if (!converted && isLocalDate(saved.firstVisit)) progress.firstVisit = saved.firstVisit
+  if (!beforeChests && isLocalDate(saved.firstVisit)) progress.firstVisit = saved.firstVisit
 
   if (remapped) {
     progress.hints = Math.min(3, Math.floor(Object.keys(progress.results).length / 3))
@@ -198,23 +239,25 @@ export function readProgress(levels: readonly Level[], legacyLevelIds: Readonly<
     progress.hints = saved.hints
   }
 
-  if (record(saved.run)) {
+  // A run saved by an older version is dropped once: its limits and bonus no longer exist.
+  if (saved.version === 5 && record(saved.run)) {
     const run = saved.run
     const level = typeof run.level === 'number' ? levels[currentId(run.level) - 1] : undefined
-    if (level && (level.id <= unlockedLevel(progress, levels.length) || Object.values(legacyLevelIds).includes(level.id)) &&
+    if (level && isOpenLevel(progress, level.id, levels.length) &&
       validPositions(run.positions, level) && run.won === isWon(run.positions) &&
-      (run.bonus === undefined || typeof run.bonus === 'boolean') &&
-      (run.bonusRequested === undefined || typeof run.bonusRequested === 'boolean') &&
-      (run.bonus !== true || run.bonusRequested === true) &&
-      Array.isArray(run.history) && run.history.length <= moveLimit(level) + (run.bonus === true ? bonusMoves : 0) &&
-      run.history.every((state: unknown) => validPositions(state, level))) {
-      progress.run = {
-        level: level.id, positions: run.positions, history: run.history, won: run.won,
-        bonus: run.bonus === true, bonusRequested: run.bonusRequested === true,
-      }
+      Array.isArray(run.history) && run.history.every((state: unknown) => validPositions(state, level))) {
+      progress.run = { level: level.id, positions: run.positions, history: run.history, won: run.won }
     }
   }
-  return { progress, available: true, converted, fresh: false }
+  if (saved.version === 5) progress.claimsIssued = count(saved.claimsIssued) ?? 0
+  const claim = saved.doubling
+  if (saved.version === 5 && record(claim) && progress.run?.won && claim.level === progress.run.level &&
+      typeof claim.coins === 'number' && Number.isInteger(claim.coins) && claim.coins > 0 && claim.coins <= 15 &&
+      typeof claim.id === 'number' && Number.isSafeInteger(claim.id) && claim.id > 0) {
+    progress.doubling = { id: claim.id, level: claim.level, coins: claim.coins }
+    progress.claimsIssued = Math.max(progress.claimsIssued, claim.id)
+  }
+  return { progress, available: true, converted: imported, fresh: false }
 }
 
 export function canWriteProgress() {
@@ -241,9 +284,12 @@ export function writePreference<Name extends 'sound' | 'music' | 'vibration' | '
 
 export function applyProgressChange(
   previous: Progress,
-  { result, spendHint, breakStreak, reset, claimDaily, buyHint, ...change }: ProgressChange,
+  { result, spendHint, breakStreak, reset, claimDaily, buyHint, doubleCoins, buyItem: itemToBuy, equipItem: itemToEquip, ...change }: ProgressChange,
 ) {
-  const progress: Progress = { ...(reset ? { ...previous, results: {}, streak: 0, run: undefined } : previous), ...change }
+  const progress: Progress = {
+    ...(reset ? { ...previous, results: {}, streak: 0, run: undefined, doubling: undefined } : previous), ...change,
+  }
+  if (change.run && !change.run.won) progress.doubling = undefined
   if (breakStreak) progress.streak = 0
   const spent = Boolean(spendHint && progress.hints > 0)
   if (spent) progress.hints--
@@ -256,6 +302,20 @@ export function applyProgressChange(
     progress.coins += dailyCoins
     progress.daily = { date: claimDaily.date, day: offer.day }
   }
+  let doubled = 0
+  if (progress.doubling && progress.doubling.id === doubleCoins) {
+    doubled = progress.doubling.coins
+    progress.coins += doubled
+    progress.doubling = undefined
+  }
+  const purchase = itemToBuy === undefined ? undefined : buyItem(progress.coins, progress.owned, itemToBuy)
+  if (purchase) {
+    progress.coins = purchase.coins
+    progress.owned = purchase.owned
+  }
+  const wardrobe = itemToEquip === undefined ? undefined : equipItem(progress, itemToEquip)
+  if (wardrobe) progress.equipped = { ...wardrobe.equipped }
+  let starPay = 0
   const firstCompletion = result !== undefined && !progress.results[result.level]
   if (result) {
     const best = progress.results[result.level]
@@ -268,6 +328,15 @@ export function applyProgressChange(
     }
     if (firstCompletion && Object.keys(progress.results).length % 3 === 0) progress.hints = Math.min(3, progress.hints + 1)
     progress.streak++
+    const paid = progress.paidStars[result.level] ?? 0
+    starPay = starCoins(paid, result.stars)
+    progress.coins += starPay
+    progress.paidStars = { ...progress.paidStars, [result.level]: Math.max(paid, result.stars) }
+    progress.doubling = undefined
+    if (starPay > 0) {
+      progress.claimsIssued++
+      progress.doubling = { id: progress.claimsIssued, level: result.level, coins: starPay }
+    }
   }
   const completed = Object.keys(progress.results).length
   const chest = firstCompletion && completed % chestInterval === 0 && completed / chestInterval > progress.chestsOpened
@@ -275,7 +344,7 @@ export function applyProgressChange(
     progress.coins += chestCoins
     progress.chestsOpened = completed / chestInterval
   }
-  return { progress, spent, bought, dailyCoins, firstCompletion, chest }
+  return { progress, spent, bought, dailyCoins, firstCompletion, chest, starCoins: starPay, doubled, purchased: purchase !== undefined }
 }
 
 export async function writeProgress(

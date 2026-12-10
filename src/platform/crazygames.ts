@@ -46,7 +46,7 @@ function adFailure(cause: unknown): AdOutcome {
 // The module throws dataModuleDisabled until a submission selects Progress Save; the game then keeps localStorage.
 function dataModule(sdk: CrazyGamesSdk) {
   try {
-    sdk.data.getItem('parcel-pull.profile')
+    sdk.data.getItem('parcel-pull.save')
     return sdk.data
   } catch (cause) {
     if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'dataModuleDisabled') return undefined

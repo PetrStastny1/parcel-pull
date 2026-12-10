@@ -158,7 +158,7 @@ for (const { locale, labels, viewport, method } of cases) {
       if (!route) throw new Error('Expected a solution for the final level')
       const results = Object.fromEntries(levels.slice(0, -1).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
       await page.evaluate((results) => {
-        localStorage.setItem('parcel-pull.profile', JSON.stringify({ version: 4, sound: true, hints: 0, results, streak: 0, coins: 0 }))
+        localStorage.setItem('parcel-pull.save', JSON.stringify({ version: 5, sound: true, hints: 0, results, streak: 0, coins: 0 }))
       }, results)
       await page.reload()
       await button(page, labels.continue).click()
