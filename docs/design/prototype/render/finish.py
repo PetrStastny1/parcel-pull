@@ -28,8 +28,8 @@ through = np.clip(((one - two) / (PAGES[0] - PAGES[1])).mean(-1), 0, 1)
 smooth = np.asarray(Image.fromarray((through * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32) / 255
 through = np.where(np.abs(smooth - through) < 0.05, smooth, through)[..., None]      # grain out, edges kept
 ink = np.clip(one - through * PAGES[0], 0, 1)
-if sys.argv[2] != 'gold':                               # highlights that ran out of blue would look yellow
-    ink[..., 2] = np.maximum(ink[..., 2], ink[..., :2].max(-1) if sys.argv[2] != 'rose' else (ink[..., 0] + ink[..., 1]) / 2)
+red, green = ink[..., 0], ink[..., 1]
+ink[..., 2] = np.maximum(ink[..., 2], (red + green) / 2 if sys.argv[2] == 'rose' else np.maximum(red, green))      # no yellow highlights
 tint, power = MILK.get(sys.argv[2], ((1, 1, 1), 0))
 ink, through = ink * (1 - power) + np.array(tint) * power, through * (1 - power)
 alpha = np.clip(np.maximum(1 - through, ink.max(-1, keepdims=True)), 0, 1)
