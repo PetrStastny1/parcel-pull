@@ -132,6 +132,7 @@ export function starRating(count: number, maximum: number, label: string) {
 export type Pane = {
   copy: Copy
   details: HTMLElement
+  actions: HTMLElement
   add: (key: MessageKey, handler: () => void, primary?: boolean) => HTMLButtonElement
 }
 
@@ -148,9 +149,22 @@ export function alertText(text: string) {
   return element
 }
 
+// The price or reward in a button: the coin and the figure after the words.
+export function addCost(target: HTMLButtonElement, amount: number) {
+  const cost = document.createElement('span')
+  cost.className = 'cost'
+  const coin = document.createElement('span')
+  coin.className = 'coin'
+  coin.setAttribute('aria-hidden', 'true')
+  cost.append(coin, String(amount))
+  target.append(cost)
+}
+
 export function addVideoIcon(target: HTMLButtonElement) {
+  const symbol = icon('video')
+  symbol.classList.add('video-icon')
   target.classList.add('btn-video')
-  target.prepend(icon('video'))
+  target.prepend(symbol)
 }
 
 export function dialogContent(

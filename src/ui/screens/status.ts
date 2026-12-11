@@ -1,9 +1,16 @@
-import { alertText } from '../dialog.ts'
+import { paragraph } from '../dialog.ts'
 import type { Pane } from '../dialog.ts'
 
-// The loading and the ad windows show only their heading.
-export function renderLoadFailed({ copy, details, add }: Pane, actions: { retry: () => void; levels: () => void }) {
-  details.append(alertText(copy('levelLoadFailedDetail')))
+export function renderLoadFailed({ copy, details, add }: Pane, actions: { retry: () => void; home: () => void }) {
+  details.append(paragraph(copy('levelLoadFailedDetail')))
   add('retry', actions.retry, true)
-  add('levels', actions.levels)
+  add('home', actions.home)
+}
+
+// The waiting for an ad or a level: a turning wheel under the sentence that is the window's heading.
+export function renderWaiting({ details }: Pane) {
+  const spinner = document.createElement('div')
+  spinner.className = 'spinner'
+  spinner.setAttribute('aria-hidden', 'true')
+  details.append(spinner)
 }
