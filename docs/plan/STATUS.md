@@ -9,15 +9,11 @@ Oprávnění: push, PR a `gh pr merge` po zeleném CI a kontrole celku bez block
 - WP-R (pravidla jízdy, 100 úrovní, 0 z 92 triviálních) a WP-S (uložení v5, odměny v logice) zkontrolované a sloučené. WP-F (průběh hry, rozdělení obrazovek) zkontrolovaný a sloučený; placená nápověda v návodu (major) a měření výkonu se opravuje ve V1. CI na Linuxu zelené (3 min).
 - Design Skla: STYLE, FEEL, approved/, deska a dílky. Schválil manažer.
 
-## Běží (11. 12., 9:40)
-Nové zadání Petra (LOG 11. 12.): herní HUD místo bočního panelu a prostředí skladu v pozadí, vzor `pruzkum/parcel-pull-napady/kuba-game-ui-ux.png`.
-Integrační větev vzhledu je `wp/look` (`.worktrees/look`): V0–V3, návrh D3 a nová deska jsou v ní sloučené. Agenti (pokračovat přes SendMessage, nespouštět nové):
-- V1 `a1be41c047f22f136` (sonnet) ve `wp/look`: e2e po předělávce, krátké telefony. CI celé sady běží pushem do `backup/look`.
-- Opravy z review `a6e3547b846fadf3e` (opus) ve `wp/look-fix`: 2 majory + 3 související (zadání `.handoff/TASK.md`).
-- Dotažení na konečný návrh `a73c221ab1ee24bd3` (sonnet) ve `wp/look-d3`.
-- D2 obrázky `a7258e1e32b49f2e3` (opus) ve `wp/design`: zbývá board-3, zásilky 2–5, náhledy obchodu, pak komprese.
-- D3 návrh `ae4e6568c40e0097b` (opus) hotový, `wp/design-hud` 355e224 (sloučeno ve `wp/look-d3`).
-- Review vzhledu c2e082a (sonnet): 2 majory (opravují se), minory níže.
+## Běží (11. 12., 10:10)
+Vzhled Skla s herním HUD je celý sloučený v `release/redesign` (7ad64a4): hra, výsledek, obchod, úvod, úrovně, opravy z review a dotažení na konečný návrh. Běží kontrola celku nad 7ad64a4 (pokračovat přes SendMessage, nespouštět nové):
+- reviewer celku `a50f42371e5c53c30` (opus), QA `af2b8ba0796633be8` (sonnet), designér buildu `a9eae701888b349fa` (opus), Codex (`.handoff/codex-review.md`; spouštět přes `bash -f`, jinak shell rozbalí CODEX_EXCLUDE).
+- Opravy `a6e3547b846fadf3e` (opus) ve `wp/look-fix`: e2e dvou karet a desky ve slepé cestě (CI na `backup/look`: 248 prošlo, 2 padly).
+- D2 obrázky `a7258e1e32b49f2e3` (opus) ve `wp/design`: zásilky 2–5, náhledy obchodu, komprese; pak `cp docs/design/assets/game/*.webp public/img/`.
 
 - Varianty podle `kuba-vzor-parcel-pull.jpg` (souběžně, stavbu nemění): `design/variants-v3`, `.worktrees/variants3/docs/design/variants4/{usvit,pristav}`, zadání `.handoff/TASK2.md` tamtéž. První pokus (terminal, potrubi) Petr odmítl. Po kontrole proti předloze poslat řediteli na „main“.
 - Agenti variant: usvit `a7aa5c9b2374a7318`, pristav `a0f77c6c59b5c599a` (opus). Hra na desktopu u obou schválená proti předloze.
@@ -28,8 +24,8 @@ Integrační větev vzhledu je `wp/look` (`.worktrees/look`): V0–V3, návrh D3
 - Kde najít varianty: `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
 
 ## Potom
-1. Do `wp/look` sloučit `wp/look-fix`, `wp/look-d3` a `wp/design`; zelené CI na `backup/look`; vizuální kontrola (sonnet).
-2. `wp/look` do `release/redesign`, odstranit worktree.
+1. Opravy z kontroly celku a obrázky D2 do `release/redesign`, zelené CI na `backup/release-redesign`.
+2. Odstranit hotové worktree.
 3. Kontrola celku (reviewer opus, QA, Codex, designér, výkon), PR s tabulkou `docs/game/DIFFICULTY.md`, CI, merge, Pages.
 4. Balíček pro CrazyGames do `../parcel-pull-balicky/`, `REPORT.md`.
 
