@@ -203,7 +203,7 @@ h1, h2, h3 {
  --lane-from:#ffffff40; --lane-to:#ffffffd9; --lane-edge:0 0 calc(var(--s)*.2) #fffc,inset 0 0 0 2px #fff; --lane-neutral:#3f5c92;
  --flash:#ffffff; --arrow-light:#fffc; --path-edge:#fff;
  --rocker:#c9cede; --rocker-off:#16173a8c; --rocker-on:linear-gradient(160deg,#4c5088,#16173a);
- --focus:#16173a;
+ --focus:#16173a; --focus-rim:#fff;
 }
 
 /* Not part of a look: motion curves and the layout unit the board sets on :root. */

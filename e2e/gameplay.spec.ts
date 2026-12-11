@@ -181,17 +181,22 @@ test('earns and uses a local hint without allowing a second claim on replay', as
   await expect(action(page, en.hintForVideo)).toHaveCount(0)
 })
 
-test('hides a free recommendation after three active seconds', async ({ page }) => {
-  await seedProgress(page, { version: 3, sound: true, hints: 1, results: progressAfter(4) })
+test('keeps a free recommendation through a move that does nothing until one that does', async ({ page }) => {
+  const level = levels[5]
+  const idle = level.magnets.find((magnet) => pullMagnet(level, level.initial, magnet) === level.initial)!
+  await seedProgress(page, { version: 3, sound: true, hints: 1, results: progressAfter(5) })
   await page.clock.install()
   await page.goto('/')
   await action(page, en.continue).click()
   await page.locator('.act-hint').click()
   await action(page, useHint(en)).click()
   await expect(page.locator(recommendation)).toHaveCount(1)
-  await page.clock.runFor(2500)
+  await page.clock.runFor(60_000)
+  await pull(page, idle.id)
+  await page.clock.runFor(500)
   await expect(page.locator(recommendation)).toHaveCount(1)
-  await page.clock.runFor(600)
+  await pull(page, hintedMagnet(level).id)
+  await expect(page.locator('.moves-count')).toHaveText('1')
   await expect(page.locator(recommendation)).toHaveCount(0)
 })
 

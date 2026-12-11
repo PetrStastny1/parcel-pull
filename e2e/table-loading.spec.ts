@@ -203,23 +203,69 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 test.describe('pictures', () => {
   test.use({ locale: 'en-US' })
 
-  test('starts the level without a picture that stalls for 10 s', async ({ page }) => {
-    await prepare(page)
-    await page.addInitScript(() => {
-      const decode = HTMLImageElement.prototype.decode
-      HTMLImageElement.prototype.decode = function () {
-        return this.src.includes('/wall.webp') ? new Promise(() => {}) : decode.call(this)
-      }
-    })
-    await page.clock.install()
-    await page.goto('/')
+  const openLevelOne = async (page: Page) => {
+    await page.goto('/', { waitUntil: 'commit' })
     await page.getByRole('button', { name: en.levels, exact: true }).click()
     await page.locator('[data-level="1"]').click()
-    const loading = page.getByRole('dialog', { name: en.levelLoading })
-    await expect(loading).toBeVisible()
-    await page.clock.fastForward(10_000)
+  }
+  const failure = (page: Page) => page.getByRole('dialog', { name: en.levelLoadFailed })
+  // The dock of level 1; no board behind the title shows it.
+  const piece = '**/img/dock-a-w.webp*'
+
+  test('asks to try again when a piece of the level fails to load, and opens the level once it does', async ({ page }) => {
+    await prepare(page)
+    await page.route(piece, (route) => route.abort())
+    await openLevelOne(page)
+    await expect(failure(page)).toBeVisible()
+    expect(await stored(page)).toEqual(saved)
+    expect(await signals(page)).toEqual([])
+    await page.unroute(piece)
+    await failure(page).getByRole('button', { name: en.retry, exact: true }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     await page.locator('.game button[data-magnet="W1A"]').click()
     await expect(page.locator('.moves-count')).toHaveText('1')
+  })
+
+  test('asks to try again when a piece of the level stalls for 10 s', async ({ page }) => {
+    await prepare(page)
+    await page.clock.install()
+    await page.route(piece, () => {})
+    await openLevelOne(page)
+    await expect(page.getByRole('dialog', { name: en.levelLoading })).toBeVisible()
+    await page.clock.fastForward(10_000)
+    await expect(failure(page)).toBeVisible()
+    expect(await signals(page)).toEqual([])
+  })
+
+  test('starts without a background or a piece the level does not have', async ({ page }) => {
+    await prepare(page)
+    await page.route(/\/img\/(bg-1|wall|crate|gate-open|holder-n)\.webp/, (route) => route.abort())
+    await openLevelOne(page)
+    await page.locator('.game button[data-magnet="W1A"]').click()
+    await expect(page.locator('.moves-count')).toHaveText('1')
+  })
+
+  test('a new player waits only for what level 1 shows, and the rest comes by itself', async ({ page }) => {
+    const pictures = () => page.evaluate(() => performance.getEntriesByType('resource').map(({ name }) => new URL(name).pathname)
+      .filter((path) => path.includes('/img/')).map((path) => path.split('/').pop()).sort())
+    await page.addInitScript(() => {
+      window.__parcelTestPlatform = {
+        supportsAd: () => false,
+        requestAd: async () => 'unavailable',
+        loadingStart() {},
+        // The first board is playable here.
+        loadingStop: () => {
+          Object.assign(window, { __first: performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('/img/')) })
+        },
+        gameplayStart() {},
+        gameplayStop() {},
+        record() {},
+      }
+    })
+    await page.goto('/')
+    await expect(page.locator('.game .board')).toBeVisible()
+    const first = await page.evaluate(() => (window as unknown as { __first: string[] }).__first.map((name) => name.split('/').pop()).sort())
+    expect([...new Set(first)]).toEqual(['bg-1.webp', 'board-1.webp', 'dock-a-w.webp', 'parcel-1-a.webp'])
+    await expect.poll(pictures).toEqual(expect.arrayContaining(['star.webp', 'star-empty.webp', 'chest.webp', 'holder-w.webp', 'dock-c-n.webp', 'gate-open.webp']))
   })
 })

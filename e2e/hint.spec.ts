@@ -27,6 +27,7 @@ test('coins pay for a hint', async ({ page }) => {
   await coinHint(page).click()
   await expect(marked(page)).toHaveAttribute('data-magnet', hintedMagnet(level).id)
   expect(await stored(page)).toMatchObject({ coins: 5 })
+  await expect(page.locator('.purse-count')).toHaveText('5')
   expect(await adRequests(page)).toEqual([])
 })
 
@@ -106,6 +107,6 @@ test('turning the screen keeps the paid hint and the focused magnet and reads no
   await expect(page.locator(`.game [data-magnet="${focused}"]`)).toBeFocused()
   await expect(marked(page)).toHaveAttribute('data-magnet', id)
 
-  await page.clock.runFor(3_100)
-  await expect(marked(page)).toHaveCount(0)
+  await page.clock.runFor(60_000)
+  await expect(marked(page)).toHaveAttribute('data-magnet', id)
 })
