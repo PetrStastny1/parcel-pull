@@ -49,5 +49,5 @@ Zásilky, doky, magnety, zdi a odměny se negenerují, renderují se z `render/b
 ## Původ a licence
 
 - Vlastní modely a rendery: `render/` (Blender `bpy` 5.2).
-- Poly Haven, CC0 (polyhaven.com/license): nebe kloofendal_48d_partly_cloudy_puresky (přebarvené), textura raw_plank_wall, modely lifebuoy, wine_barrel_01, Lantern_01, ship_pinnace, treasure_chest. Stažené soubory nejsou v repozitáři; `render/kit.py` je čeká ve složce `SRC`, nebe připravuje `render/sky.py`.
+- Poly Haven, CC0 (polyhaven.com/license): nebe kloofendal_48d_partly_cloudy_puresky (přebarvené), textura raw_plank_wall, modely lifebuoy, wine_barrel_01, Lantern_01, ship_pinnace. Stažené soubory nejsou v repozitáři; `render/kit.py` je čeká ve složce `SRC`, nebe připravuje `render/sky.py`.
 - Písma Paytone One a Nunito, SIL OFL 1.1. Ikony Lucide, ISC.

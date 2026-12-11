@@ -38,7 +38,7 @@ Object.assign(screens,{
   button(195,450,300,60,'Zdvojit mince za video',`<span class="row" style="font-size:19px">${svg('film',23)}Zdvojit mince +15</span>`)
   line(195,500,300,2)
   text(141,534,17,'p l','Vzhled Opál');text(318,534,16,'p','<b class="f">45</b> / 50')
-  text(118,632,17,'p l','Truhla<br><span class="s small">za 7 úrovní</span>');text(236,632,17,'p l','Série 6<br><span class="s small">výher v řadě</span>')
+  text(128,632,17,'p l','Truhla<br><span class="s small">za 7 úrovní</span>');text(246,632,17,'p l','Série 6<br><span class="s small">výher v řadě</span>')
   tools([[107,773,29,'Domů','home'],[195,773,29,'Hrát znovu','again'],[283,773,29,'Úrovně','grid']],30)
  },
  'shop-desktop'(){shop({xs:[176,337,498,659,820],y1:486,xb:[204,400,596,792],y2:775,size:20})
