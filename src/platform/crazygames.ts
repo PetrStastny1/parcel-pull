@@ -58,13 +58,13 @@ export function createCrazyGamesPlatform(sdk: CrazyGamesSdk, basicLaunch: boolea
   return {
     store: dataModule(sdk),
     supportsAd: () => !basicLaunch,
-    requestAd: async (kind) => {
+    requestAd: async (kind, onStarted) => {
       if (basicLaunch) return 'unavailable'
 
       return new Promise<AdOutcome>((resolve) => {
         try {
           void sdk.ad.requestAd(kind === 'interstitial' ? 'midgame' : 'rewarded', {
-            adStarted: () => undefined,
+            adStarted: onStarted,
             adFinished: () => resolve('completed'),
             adError: (cause) => resolve(adFailure(cause)),
           }).catch((cause: unknown) => resolve(adFailure(cause)))

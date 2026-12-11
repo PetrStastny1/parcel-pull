@@ -88,6 +88,10 @@ let animationTimer: number | undefined
 let pendingScreen: 'won' | undefined
 let platform: Platform
 let platformMuted = false
+let adPlaying = false
+// Portals count the first play from the player's first touch or key, not from the board that opens by itself.
+let playerActed = false
+let firstStartWaits = false
 let updatingRun = false
 let skipMoveAnimation = false
 let levelEntered = false
@@ -237,7 +241,7 @@ function layoutGame() {
 
 // Portals ask for silence during ads and in hidden tabs; their own mute switch silences the game as well.
 function updateAudio() {
-  audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && screen !== 'ad')
+  audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && !adPlaying)
 }
 
 function setSound(enabled: boolean) {
@@ -296,6 +300,7 @@ function eventContext() {
 }
 
 function stopGameplay() {
+  firstStartWaits = false
   if (activeSince === undefined) return
   activeDuration += performance.now() - activeSince
   activeSince = undefined
@@ -304,6 +309,8 @@ function stopGameplay() {
 
 function startGameplay() {
   if (activeSince !== undefined || document.hidden || screen !== 'game') return
+  firstStartWaits = !playerActed
+  if (firstStartWaits) return
   activeSince = performance.now()
   levelEntered = true
   platform.gameplayStart()
@@ -561,15 +568,23 @@ async function watchVideo() {
 
 async function playAd(placement: AdKind) {
   screen = 'ad'
-  updateAudio()
   renderDialog()
   platform.record({ type: 'ad_request', placement, ...eventContext() })
   let outcome: AdOutcome
+  let pending = true
   try {
-    outcome = await platform.requestAd(placement)
+    outcome = await platform.requestAd(placement, () => {
+      // A portal that reports the start after the end must not leave the game silent.
+      if (!pending) return
+      adPlaying = true
+      updateAudio()
+    })
   } catch {
     outcome = 'error'
   }
+  pending = false
+  adPlaying = false
+  updateAudio()
   platform.record({ type: 'ad_outcome', placement, outcome, ...eventContext() })
   return outcome
 }
@@ -788,7 +803,7 @@ function renderScreen(pane: Pane) {
       canUseStock: canUseFreeHint(),
       canBuy: canBuyHint(),
       canWatch: canWatchVideo() && !videoUnavailable,
-    }, { useStock: () => void useFreeHint(), buy: () => void buyHint(), watch: () => void watchVideo() })
+    }, { useStock: () => void useFreeHint(), buy: () => void buyHint(), watch: () => void watchVideo(), resume })
     case 'daily': return renderDaily(pane, {
       today: dailyOffer(progress.daily, dailyShownFor).day,
       rewards: dailyRewards,
@@ -935,6 +950,8 @@ function renderDialog(focus = true) {
       dialog.querySelector<HTMLElement>('.dialog-actions button, .switch-row')
     const target = action ?? dialog.querySelector('h1')
     if (target && !action) target.tabIndex = -1
+    // showModal focuses the first button as a keyboard focus would; a pointer or touch player gets no ring.
+    if (!keyboardInput && document.activeElement === target) target?.blur()
     target?.focus({ focusVisible: keyboardInput })
   }
 }
@@ -1198,7 +1215,30 @@ function retryEntry() {
   if (screen === 'loadFailed' && failedEntry) void enter(failedEntry.id, failedEntry.reset)
 }
 
+// Takes over what another tab has saved.
+function readSaved() {
+  if (!storageAvailable) return
+  const latest = readProgress(levels)
+  if (!latest.available) return
+  // A tab on the title has no board of its own in play, so it goes on with the one saved last.
+  if (latest.progress.campaign !== progress.campaign || (onTitle && !updatingRun)) progress.run = latest.progress.run
+  progress.campaign = latest.progress.campaign
+  progress.hints = latest.progress.hints
+  progress.results = latest.progress.results
+  progress.streak = latest.progress.streak
+  progress.coins = latest.progress.coins
+  progress.chestsOpened = latest.progress.chestsOpened
+  progress.daily = latest.progress.daily
+  progress.firstVisit = latest.progress.firstVisit
+  progress.paidStars = latest.progress.paidStars
+  progress.owned = latest.progress.owned
+  progress.equipped = latest.progress.equipped
+  progress.claimsIssued = latest.progress.claimsIssued
+  progress.doubling = latest.progress.doubling
+}
+
 function continueGame() {
+  readSaved()
   const target = continueTarget()
   if (target !== undefined) void enter(target)
   else openLevels('menu', 'continue')
@@ -1390,12 +1430,14 @@ game.addEventListener('keydown', (event) => {
   if (screen !== 'game' || event.ctrlKey || event.metaKey || event.altKey) return
   const key = event.key.toLowerCase()
   if (event.repeat) {
-    if (key === 'enter' || key === ' ' || key === 'escape' || key === 'z' || key === 'r') event.preventDefault()
+    if (key === 'enter' || key === ' ' || key === 'escape' || key === 'p' || key === 'z' || key === 'r') event.preventDefault()
     return
   }
-  if (key === 'escape' || key === 'z' || key === 'r') {
+  if (key === 'escape' || key === 'p' || key === 'z' || key === 'r') {
     event.preventDefault()
     if (key === 'escape') escape()
+    // In full screen the browser takes Escape for itself.
+    if (key === 'p') pause()
     if (key === 'z') undo()
     if (key === 'r') restart()
   }
@@ -1421,6 +1463,19 @@ document.addEventListener('click', (event) => {
 })
 document.addEventListener('pointerdown', () => { keyboardInput = false }, true)
 
+// An input that only opens the pause, the hint or the title is not the start of playing.
+function opensMenu(event: Event) {
+  if (event instanceof KeyboardEvent && ['escape', 'p'].includes(event.key.toLowerCase())) return true
+  const { target } = event
+  return target instanceof Node && [hud.pauseButton, hud.homeButton, hud.hintButton].some((button) => button.contains(target))
+}
+for (const type of ['pointerdown', 'keydown'] as const) {
+  document.addEventListener(type, (event) => {
+    playerActed = true
+    if (firstStartWaits && !opensMenu(event)) startGameplay()
+  }, true)
+}
+
 document.addEventListener('visibilitychange', () => {
   updateAudio()
   if (document.hidden) board.cancelDockAfterglows()
@@ -1442,26 +1497,13 @@ window.addEventListener('pagehide', () => {
 })
 
 window.addEventListener('storage', (event) => {
-  if (event.key !== progressKey || !storageAvailable) return
-  const latest = readProgress(levels)
-  if (!latest.available) return
-  if (latest.progress.campaign !== progress.campaign) progress.run = latest.progress.run
-  progress.campaign = latest.progress.campaign
-  progress.hints = latest.progress.hints
-  progress.results = latest.progress.results
-  progress.streak = latest.progress.streak
-  progress.coins = latest.progress.coins
-  progress.chestsOpened = latest.progress.chestsOpened
-  progress.daily = latest.progress.daily
-  progress.firstVisit = latest.progress.firstVisit
-  progress.paidStars = latest.progress.paidStars
-  progress.owned = latest.progress.owned
-  progress.equipped = latest.progress.equipped
-  progress.claimsIssued = latest.progress.claimsIssued
-  progress.doubling = latest.progress.doubling
+  if (event.key !== progressKey) return
+  const target = continueTarget()
+  readSaved()
   updateHintButton()
   showLooks()
   if (claimingHint || updatingRun) return
+  if (screen === 'menu' && continueTarget() !== target) renderDialog()
   if (screen === 'hint' || screen === 'shop' || screen === 'won') refreshDialog()
 })
 

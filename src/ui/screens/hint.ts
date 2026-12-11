@@ -10,7 +10,7 @@ export type HintOffer = {
   canWatch: boolean
 }
 
-export type HintActions = { useStock: () => void; buy: () => void; watch: () => void }
+export type HintActions = { useStock: () => void; buy: () => void; watch: () => void; resume: () => void }
 
 export function renderHint({ copy, details, add }: Pane, offer: HintOffer, handlers: HintActions) {
   details.append(paragraph(copy('hintDetail')))
@@ -24,6 +24,8 @@ export function renderHint({ copy, details, add }: Pane, offer: HintOffer, handl
     addCost(purchase, offer.price)
   } else {
     details.append(paragraph(copy('hintShort', { count: offer.coins, price: offer.price })))
+    // The way on without an ad is never smaller than the offer of one.
+    add('resume', handlers.resume, true)
   }
   if (offer.canWatch) {
     addVideoIcon(add('hintForVideo', handlers.watch))

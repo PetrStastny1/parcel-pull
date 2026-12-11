@@ -175,10 +175,13 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   const magnets = new Map<Magnet, HTMLButtonElement>()
   const glows = new Map<Magnet, HTMLElement>()
   const pressedPictures = new Map<HTMLImageElement, string>()
-  // The magnet under the pointer or with the keyboard focus.
-  let pointed: Magnet | undefined
-  const drawPointedRoute = () => {
-    if (pointed) drawRoute(pointed)
+  // The magnets under the pointer or with the keyboard focus, the latest last, and the one whose pull is riding now.
+  const pointed = new Set<Magnet>()
+  let riding: Magnet | undefined
+  const drawLit = (state: State) => {
+    for (const [magnet, lane] of lanes) lane.classList.toggle('on', magnet === riding || pointed.has(magnet))
+    const shownMagnet = riding ?? [...pointed].at(-1)
+    if (shownMagnet) drawRoute(shownMagnet, state)
     else route.replaceChildren()
   }
   const clockwise = [...level.magnets].sort((first, second) => {
@@ -238,11 +241,10 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     }
     button.append(arrow)
     const light = (on: boolean) => () => {
-      lane.classList.toggle('on', on)
-      // The focus leaving another magnet keeps the dots of the one under the pointer.
-      if (!on && pointed !== magnet) return
-      pointed = on ? magnet : undefined
-      drawPointedRoute()
+      pointed.delete(magnet)
+      if (on) pointed.add(magnet)
+      // The lane and the dots of a pull stay lit until its pieces stand.
+      if (!riding) drawLit(current)
     }
     button.addEventListener('pointerenter', light(true))
     // Focus given by the game or a click does not light the lane; only keyboard focus does.
@@ -290,12 +292,12 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     return [column + 0.5, row + 0.5]
   }
   // The dotted ride: where each piece in the lane would stop, or that it leaves through the dock.
-  const drawRoute = (magnet: Magnet) => {
-    const next = pull(level, current, magnet)
-    const [dx, dy] = directions[isRepelling(current, magnet) ? opposite[shown(magnet.side)] : shown(magnet.side)]
+  const drawRoute = (magnet: Magnet, state: State) => {
+    const next = pull(level, state, magnet)
+    const [dx, dy] = directions[isRepelling(state, magnet) ? opposite[shown(magnet.side)] : shown(magnet.side)]
     const marks: SVGElement[] = []
     for (const [piece] of pieces) {
-      const from = current[piece]
+      const from = state[piece]
       const to = next[piece]
       if (from === undefined || from < 0 || to === undefined || to === from) continue
       const color = piece === 'crate' ? 'var(--x)' : `var(--${piece.toLowerCase()})`
@@ -471,12 +473,16 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     if (busy === 0) showSwitches()
     else switchTimer = window.setTimeout(showSwitches, busy)
     window.clearTimeout(routeTimer)
-    // The dots of a ride stay under it; once the pieces stand, they show where the next pull leads.
-    if (busy === 0) {
-      drawPointedRoute()
-    } else {
-      if (!magnet) route.replaceChildren()
-      routeTimer = window.setTimeout(drawPointedRoute, busy)
+    // The dots of a pull stay under its ride, an undo shows none; once the pieces stand, they lead where the next pull does.
+    riding = busy > 0 ? magnet : undefined
+    if (riding && previous) drawLit(previous)
+    else if (busy > 0) route.replaceChildren()
+    else drawLit(state)
+    if (busy > 0) {
+      routeTimer = window.setTimeout(() => {
+        riding = undefined
+        drawLit(state)
+      }, busy)
     }
     return { busy, docked }
   }
@@ -498,8 +504,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       button?.classList.add('blocked')
       setTimeout(() => button?.classList.remove('blocked'), duration)
     }
-    // The lit strip flashes and fades; with reduced motion it steps off.
-    lanes.get(magnet)?.animate([{ opacity: blocked ? 0.5 : 1 }, { opacity: 0 }], { duration, easing: staticPulse ? 'steps(1, end)' : 'ease-out' })
+    // The strip of a ride stays lit by itself; any other flashes and fades, with reduced motion it steps off.
+    if (riding !== magnet) lanes.get(magnet)?.animate([{ opacity: blocked ? 0.5 : 1 }, { opacity: 0 }], { duration, easing: staticPulse ? 'steps(1, end)' : 'ease-out' })
     if (mismatch) {
       boxes[mismatch].classList.add('mismatch')
       setTimeout(() => boxes[mismatch].classList.remove('mismatch'), 100)

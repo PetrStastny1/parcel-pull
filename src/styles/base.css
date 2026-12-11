@@ -63,7 +63,7 @@ button:focus-visible, select:focus-visible { z-index: 4; }
 }
 
 /* Buttons. Motion is transform only; the lighter hover is a plain switch of brightness. */
-.action, .btn, .tool, .icon-button {
+.action, .tool, .icon-button {
   border: 0;
   background: var(--glass);
   box-shadow: var(--glass-edge);
@@ -83,20 +83,20 @@ button:focus-visible, select:focus-visible { z-index: 4; }
   font-size: 17px;
 }
 @media (hover: hover) {
-  .action:hover:enabled, .btn:hover:enabled, .tool:hover:enabled, .icon-button:hover:enabled {
+  .action:hover:enabled, .tool:hover:enabled, .icon-button:hover:enabled {
     filter: brightness(1.05);
     transform: translateY(-1px);
   }
 }
-.action:active:enabled, .btn:active:enabled, .tool:active:enabled, .icon-button:active:enabled {
+.action:active:enabled, .tool:active:enabled, .icon-button:active:enabled {
   transform: scale(.95);
   filter: brightness(.96);
   transition-duration: .09s;
 }
-.action:disabled, .btn:disabled, .tool:disabled, .icon-button:disabled { color: var(--ink-off); }
+.action:disabled, .tool:disabled, .icon-button:disabled { color: var(--ink-off); }
 
 /* The main button: the one green thing on a screen. */
-.action.primary, .btn-go {
+.action.primary {
   min-height: 66px;
   border-radius: 33px;
   background: var(--go);
@@ -105,12 +105,11 @@ button:focus-visible, select:focus-visible { z-index: 4; }
   font-size: 22px;
   font-weight: 700;
 }
-.btn-go .icon { --icon-size: 20px; fill: currentColor; }
+.action.primary .icon[data-icon='play'] { fill: currentColor; }
 @media (hover: hover) {
-  .action.primary:hover:enabled, .btn-go:hover:enabled { filter: brightness(1.07); }
+  .action.primary:hover:enabled { filter: brightness(1.07); }
 }
-.action.primary:active:enabled, .btn-go:active:enabled { transform: scale(.97); filter: none; }
-.btn-go small { font-size: 19px; font-weight: 700; }
+.action.primary:active:enabled { transform: scale(.97); filter: none; }
 
 /* The price or the reward inside a button. */
 .cost { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
@@ -164,7 +163,6 @@ button:focus-visible, select:focus-visible { z-index: 4; }
   white-space: nowrap;
 }
 .pill .icon { --icon-size: 21px; }
-.pill .streak-icon { color: var(--flame); }
 
 .coin {
   flex: none;
@@ -182,7 +180,7 @@ button:focus-visible, select:focus-visible { z-index: 4; }
   position: absolute;
   inset: 22%;
   border-radius: 50%;
-  background: #ffffff2e;
+  background: var(--coin-ring);
   box-shadow: inset 0 0 0 1.3px color-mix(in srgb, var(--coin-edge) 70%, transparent);
 }
 
@@ -277,16 +275,16 @@ button:focus-visible, select:focus-visible { z-index: 4; }
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
 
-.result-chest::before, .title-coins dd::before, .daily-coin, .coin-flight {
-  content: '';
-  flex: none;
-  width: 1em;
-  height: 1em;
+.coin-flight {
+  position: fixed;
+  z-index: 20;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 32%, var(--coin-1), var(--coin-2) 55%, var(--coin-3));
   box-shadow: inset 0 0 0 2px var(--coin-edge);
 }
-.coin-flight { position: fixed; z-index: 20; width: 18px; height: 18px; pointer-events: none; }
 
 /* Reduced motion: main.ts sets data-calm from the saved choice, or from the system when none is saved. */
 html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after, html[data-calm] *::backdrop { animation: none !important; transition: none !important; }

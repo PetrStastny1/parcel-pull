@@ -10,7 +10,7 @@ import { glassLook } from '../images.ts'
 import { lookName, shopPicture } from '../looks.ts'
 
 // The small board of the title: one parcel rides into its dock, again and again.
-const previewLevel: Level = { ...parseBoard(0, ['B..', '..C', '.A#'], ['N2A', 'E1B', 'W2C', 'S3']), minimum: 1 }
+const previewLevel: Level = { ...parseBoard(0, ['..B..', '...C.', '.A.X#'], ['N2A', 'E1B', 'W2C', 'N5', 'S4']), minimum: 1 }
 const previewLoop = 4800
 const previewSpan = { columns: 1.64, rows: 1.98, largest: 190 }
 
@@ -176,13 +176,18 @@ export function createTitleScreen() {
     stage.replaceChildren()
   }
 
+  // The board of the title is 5 × 3, and a portrait screen turns it to 3 × 5.
+  let shownSize = { columns: previewLevel.width, rows: previewLevel.height }
+
   function showPreview(look: BoardLook, flipped: boolean, still: boolean) {
     stopPreview()
+    shownSize = flipped ? { columns: previewLevel.height, rows: previewLevel.width } : { columns: previewLevel.width, rows: previewLevel.height }
     const board = createBoard(previewLevel, () => undefined, { look, flipped })
     // The title is a picture: the game's own board description stays with the game.
     board.element.querySelector('#board-layout')?.remove()
     board.element.removeAttribute('aria-describedby')
     stage.replaceChildren(board.element)
+    fitPreview()
     board.show(previewLevel.initial)
     if (still) return
     const magnet = previewLevel.magnets.find((candidate) => candidate.side === 'N' && candidate.parcel === 'A')!
@@ -197,11 +202,12 @@ export function createTitleScreen() {
   }
 
   // The cell is a whole number of pixels, as large as the board and its frame fit.
-  new ResizeObserver(([entry]) => {
-    const { width, height } = entry.contentRect
-    const cell = Math.floor(Math.min(width / (3 + previewSpan.columns), height / (3 + previewSpan.rows), previewSpan.largest))
+  function fitPreview() {
+    const { clientWidth: width, clientHeight: height } = stage
+    const cell = Math.floor(Math.min(width / (shownSize.columns + previewSpan.columns), height / (shownSize.rows + previewSpan.rows), previewSpan.largest))
     stage.style.setProperty('--cell', `${Math.max(cell, 1)}px`)
-  }).observe(stage)
+  }
+  new ResizeObserver(fitPreview).observe(stage)
 
   function focus(focusVisible: boolean) {
     play.querySelector<HTMLElement>('.primary')?.focus({ focusVisible })

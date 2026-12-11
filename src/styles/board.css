@@ -185,7 +185,7 @@
   transition: opacity 0.15s;
   color: var(--on-color);
   background: var(--rocker-on);
-  box-shadow: inset 0 1px 1px #aab0e8b3, 0 2px 5px var(--shade);
+  box-shadow: var(--rocker-edge), 0 2px 5px var(--shade);
 }
 .magnet.toggle:not([data-polarity='push']) b[data-way='pull'] .lit, .magnet.toggle[data-polarity='push'] b[data-way='push'] .lit { opacity: 1; }
 

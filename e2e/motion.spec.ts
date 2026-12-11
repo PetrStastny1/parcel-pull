@@ -126,15 +126,23 @@ test.describe('the board in motion', () => {
   test('stands still under the white flash of the win, and only the light behind the dock grows', async ({ page }) => {
     await logMotion(page)
     await page.goto('/')
+    const goal = page.locator('.goal-mark')
+    const lit = goal.evaluate((mark) => new Promise<number>((resolve) => {
+      new MutationObserver(() => resolve(performance.now())).observe(mark, { attributeFilter: ['class'] })
+    }))
+    // Runs after the observer above is in place.
+    await goal.evaluate(() => undefined)
     await page.locator('.game [data-magnet="W1A"]').click()
-    await expect(page.locator('.goal-mark')).not.toHaveClass(/delivered/)
     await expect(result(page)).toBeVisible()
     expect(await motionsOf(page, 'board-glass')).toEqual([])
     expect((await motionsOf(page, 'board-flash')).map(({ keyframes }) => keyframes.map(({ opacity }) => opacity))).toEqual([[0, 0.55, 0]])
     expect(await motionsOf(page, 'magnet')).toEqual([])
     expect(await motionsOf(page, 'spark')).toEqual([])
     expect((await motionsOf(page, 'dock-glow')).map(({ keyframes }) => keyframes.map(({ transform }) => transform))).toEqual([['scale(1.5)', 'scale(1)']])
-    await expect(page.locator('.goal-mark')).toHaveClass(/delivered/)
+    await expect(goal).toHaveClass(/delivered/)
+    // The goal lights up as the parcel enters the dock, not at the start of its ride.
+    const [glow] = await motionsOf(page, 'dock-glow')
+    expect(await lit).toBeGreaterThanOrEqual(glow.start - 5)
   })
 
   const switching = {
