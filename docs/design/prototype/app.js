@@ -190,6 +190,7 @@ async function press(m){
   if(out)setTimeout(()=>{b.classList.add('got');setTimeout(()=>b.classList.remove('got'),600)},dur*.7)
  }
  await Promise.all(jobs)
+ if(!calm())game.querySelector('#board').animate([{},{transform:`translate(${dx*2}px,${dy*2}px)`,offset:.3},{}],{duration:200,easing:'ease-out'})
  state=next;paint();hud();busy=false;unroute();teach()
  if(b.matches(':hover'))route(m);else lane.classList.remove('on')
  if(won(state)){busy=true;game.querySelector('#board').classList.add('lit');setTimeout(()=>{result();busy=false},calm()?0:750)}
