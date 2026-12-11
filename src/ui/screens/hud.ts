@@ -2,7 +2,6 @@ import type { Copy } from '../../game/render/board.ts'
 import type { Parcel } from '../../game/logic/game.ts'
 import { icon } from '../icons.ts'
 import type { IconName } from '../icons.ts'
-import { glassLook } from '../images.ts'
 
 export type HudActions = {
   undo: () => void
@@ -83,9 +82,8 @@ export function createHud(actions: HudActions, calm: () => boolean) {
 
   let shownStars = 3
   const starImages = [1, 2, 3].map(() => {
-    const image = element('img', 'star-image')
-    image.alt = ''
-    image.draggable = false
+    const image = icon('star')
+    image.classList.add('hud-star')
     return image
   })
   part('.stars').append(...starImages)
@@ -112,7 +110,7 @@ export function createHud(actions: HudActions, calm: () => boolean) {
     part('.purse').setAttribute('aria-label', `${copy('coins')}: ${state.coins}`)
     part('.score').setAttribute('aria-label', copy('starsNow', { count: state.stars }))
     starImages.forEach((image, index) => {
-      image.src = glassLook.star(index < state.stars)
+      image.classList.toggle('off', index >= state.stars)
     })
     // The star lost with this move shrinks to 0.9 and back.
     if (state.stars < shownStars && !calm()) {

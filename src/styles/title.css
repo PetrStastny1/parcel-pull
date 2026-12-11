@@ -49,21 +49,11 @@
   line-height: 1;
   text-shadow: var(--halo);
 }
-.title-tool .key {
-  display: grid;
-  place-items: center;
-  width: var(--key);
-  height: var(--key);
-  border-radius: 50%;
-  background: var(--glass);
-  box-shadow: var(--glass-edge);
-  transition: transform .28s var(--spring);
-}
-.title-tool .icon { --icon-size: calc(var(--key) * .4); }
+.title-tool .key { --d: var(--key); }
 @media (hover: hover) {
-  .title-tool:hover .key { filter: brightness(1.05); transform: translateY(-1px); }
+  .title-tool:hover .cap { transform: translateY(-7%); }
 }
-.title-tool:active .key { transform: scale(.95); filter: brightness(.96); transition-duration: .09s; }
+.title-tool:active .cap { transform: translateY(2%) scale(.95); transition-duration: .09s; }
 
 .title-stage {
   --cell: 60px;

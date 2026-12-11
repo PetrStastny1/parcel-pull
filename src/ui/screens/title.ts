@@ -101,7 +101,10 @@ function toolKey(name: IconName, label: string, action: string, handler: () => v
   button.dataset.action = action
   const key = document.createElement('span')
   key.className = 'key'
-  key.append(icon(name))
+  const cap = document.createElement('span')
+  cap.className = 'cap'
+  cap.append(icon(name))
+  key.append(cap)
   const text = document.createElement('span')
   text.textContent = label
   button.append(key, text)

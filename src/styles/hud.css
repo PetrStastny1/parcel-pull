@@ -23,7 +23,8 @@
 .moves-count.long { font-size: calc(var(--big) * .74); }
 .score { display: grid; justify-items: center; gap: 7px; }
 .stars { display: flex; gap: 3px; }
-.star-image { display: block; width: var(--star-size); height: var(--star-size); object-fit: contain; }
+.hud-star { --icon-size: var(--star-size); fill: var(--star); stroke: var(--star-edge); stroke-width: 1; stroke-linejoin: round; filter: drop-shadow(0 1px 2px var(--star-glow)); }
+.hud-star.off { fill: var(--star-off); stroke: var(--star-off-edge); filter: none; }
 .goal { font-size: var(--cap); font-weight: 650; line-height: 1; white-space: nowrap; text-shadow: var(--halo); }
 .gauge { display: flex; gap: 3px; padding: 4px; border-radius: 9px; background: var(--rail); box-shadow: var(--rail-edge); }
 .gauge i { flex: 1; height: 8px; border-radius: 4px; background: var(--gold-fill); box-shadow: var(--gold-edge); }
@@ -281,14 +282,14 @@ html[data-layout='low'] .lesson { padding: 0 6px; font-size: 15px; }
   html[data-orient='land'] .game .level-label { left: calc(var(--axis) + min(var(--wing), 400px) / 2); }
   html[data-orient='land'] .game .purse { left: calc(100% - var(--axis) - min(var(--wing), 400px) / 2); }
   html[data-orient='land'] .game :is(.nav, .acts) {
-    --d: clamp(50px, calc((var(--wing) - 29px) / 3.22), max(64px, 7.4vh));
+    --d: clamp(50px, calc((var(--wing) - var(--edge) - 29px) / 3.22), max(64px, 7.4vh));
     width: min(var(--wing), 400px);
     justify-content: center;
     gap: 8px;
   }
   html[data-orient='land'] .game .nav { left: var(--axis); gap: 14px; }
   html[data-orient='land'] .game .acts { right: var(--axis); }
-  html[data-orient='land'] .game .act-hint { --d: clamp(61px, calc((var(--wing) - 29px) / 2.64), max(78px, 9vh)); }
+  html[data-orient='land'] .game .act-hint { --d: clamp(61px, calc((var(--wing) - var(--edge) - 29px) / 2.64), max(78px, 9vh)); }
   html[data-snug] .game .acts { --d: 64px; justify-content: center; gap: 14px 10px; }
   html[data-snug] .game .act-hint { --d: 78px; }
   html[data-snug] .game .nav { --d: 64px; }
