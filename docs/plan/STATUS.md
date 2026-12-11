@@ -19,13 +19,13 @@ Společné zadání vzhledu: `.worktrees/look/.handoff/TASK.md`. Agenti (pokrač
 - D2 obrázky: `wp/design`, agent `a7258e1e32b49f2e3` (opus): prostředí skladu, výraznější deska a kostky, hvězda, truhla, vzhledy obchodu. Obaly hotové (`docs/design/covers/`).
 - D3 HUD bez panelu: `wp/design-hud` (opus), nový designér.
 
-- Varianty (souběžně, stavbu nemění, výběr Petra dnes nebo v pondělí): `design/variants-v3` (`.worktrees/variants3/docs/design/variants3/`), `potrubi` agent `a06e18705c84f245c`, `terminal` agent `ae59cfdf835b3335b` (opus). Po dokončení: kontrola, snímky hra/výsledek/obchod řediteli přes SendMessage na „main“.
+- Varianty podle `kuba-vzor-parcel-pull.jpg` (souběžně, stavbu nemění): `design/variants-v3`, `.worktrees/variants3/docs/design/variants4/{usvit,pristav}`, zadání `.handoff/TASK2.md` tamtéž. První pokus (terminal, potrubi) Petr odmítl. Po kontrole proti předloze poslat řediteli na „main“.
 - D3 agent `ae4e6568c40e0097b`.
 
 ## Pro Petrův souhrn
 - Zastavení limitem: 1 (11. 12. asi 0:03–0:40, navázáno 7:52).
 - Co změnily herní skilly (game-ui-ux, game-feel, create-game-assets, puzzle): doplnit podle hlášení agentů.
-- Kde najít varianty: `.worktrees/variants3/docs/design/variants3/` (větev `design/variants-v3`).
+- Kde najít varianty: `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
 
 ## Potom
 1. Sloučit V0–V3 (pořadí V0, V1, V2, V3), smazat staré tokeny a texty, celá e2e, reviewer a vizuální kontrola.
