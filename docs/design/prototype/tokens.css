@@ -13,6 +13,16 @@
  --card:linear-gradient(155deg,#fffffffa,#f4f4fff2 45%,#effbfff5);
  --raised:linear-gradient(#fff,#f3f5ff); --raised-edge:inset 0 1px 1px #fff,0 0 0 1px #ffffffb3,0 6px 14px -6px #3a46a85c;
  --well:#ffffffb3; --line:#16173a1a; --track:#16173a1f; --track-edge:inset 0 1px 2px #16173a26; --shade:#16173a54;
+ /* HUD on the hall: steel like the magnets, white caps, a light halo under free text */
+ --halo:0 0 2px #fff,0 0 8px #fffffff2,0 0 22px #ffffffcc,0 0 44px #ffffff99;
+ --metal:conic-gradient(from 215deg,#e9ebf2,#b4bac9 14%,#dfe2ea 27%,#979eb0 44%,#ccd1dd 58%,#a1a8ba 72%,#f4f5f9 88%,#e9ebf2);
+ --metal-edge:inset 0 1px 1px #fff,inset 0 -2px 3px #5a628466,0 0 0 1px #7d86a659;
+ --key-drop:0 3px 0 #98a0b6,0 4px 0 #7f88a2,0 16px 22px -8px #2f3da873,0 5px 8px #2f3da833;
+ --cap-face:radial-gradient(120% 90% at 35% 8%,#fff 30%,#eef2ff 68%,#d9e1fb); --cap-off:linear-gradient(#e9edf8,#dde3f4);
+ --cap-edge:inset 0 2px 1px #fff,inset 0 -5px 9px -3px #8b9be066,0 2px 4px #2c35704d,0 0 0 1px #6a739426;
+ --socket:linear-gradient(#fff,#eef2ff); --socket-edge:inset 0 2px 4px #2c35704d; --lamp-edge:inset 0 2px 2px #ffffff8c,inset 0 -3px 5px #16173a3d;
+ --rail:#ffffff8c; --rail-edge:0 0 0 1px #ffffffb3,0 4px 10px -4px #3a46a84d;
+ --lift:#8fa6f238; --lift-edge:0 calc(var(--s)*.5) calc(var(--s)*.8) calc(var(--s)*-.12) #22318f9e,0 0 calc(var(--s)*.5) #22318f40;
  /* main action */
  --go:linear-gradient(#0f9e5e,#067a45); --on-go:#fff; --go-solid:#067a45;
  --go-edge:inset 0 1.5px 1px #a5f3cfcc,inset 0 -8px 14px -8px #04502dcc,0 14px 26px -10px #067a4599;
@@ -25,7 +35,7 @@
  /* pieces: the CSS side of the images, used for goals, dotted paths and glows */
  --a:#1e3bff; --b:#ff8a00; --c:#16c784; --x:#5f667c; --on-color:#fff;
  /* board */
- --board-sheen:linear-gradient(150deg,#ffffff6b,#ffffff2e 45%,#ffffff57);
+ --board-sheen:linear-gradient(150deg,#ffffff8c,#e9f1ff42 45%,#ffffff73);
  /* only the drafts draw the rim and the wells in CSS; in the game they are in the picture */
  --rim:linear-gradient(150deg,#ffffff6b,#ffffff2e 45%,#ffffff57);
  --rim-edge:inset 0 0 0 2px #fff,inset 0 0 0 4px #ffffff4d,inset 0 calc(var(--s)*-.05) calc(var(--s)*.12) #5a6fe02e,inset 0 0 calc(var(--s)*.24) #ffffffb3,0 0 0 1px #5468d94d,0 calc(var(--s)*.26) calc(var(--s)*.5) calc(var(--s)*-.1) #2f3da880;

@@ -10,6 +10,6 @@ const look={
  dock:(k,side)=>`${dir}dock-${k}-${side}.webp`.toLowerCase(),
  holder:(side)=>`${dir}holder-${side.toLowerCase()}.webp`,
  star:dir+'star.webp',starEmpty:final?dir+'star-empty.webp':undefined,chest:(open)=>final&&open?dir+'chest-open.webp':dir+'chest.webp',
- background:(world)=>final?`${dir}bg-${world+1}.webp`:'assets/pearl.webp',
+ background:()=>`assets/hall-${innerHeight>innerWidth*1.05?'tall':'wide'}.webp`,
  skin:(id)=>final?`${dir}shop-${id}.webp`:'assets/skin-opal.webp',
 }
