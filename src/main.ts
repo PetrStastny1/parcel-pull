@@ -472,6 +472,7 @@ function offerDaily() {
 
 async function claimDaily(doubled: boolean) {
   if (screen !== 'daily' || updatingRun) return
+  const source = dialog.querySelector('.daily-day[aria-current]')?.getBoundingClientRect()
   updatingRun = true
   const { dailyCoins } = await save({ claimDaily: { date: dailyShownFor, doubled } })
   updatingRun = false
@@ -480,6 +481,7 @@ async function claimDaily(doubled: boolean) {
   renderDialog()
   if (dailyCoins === 0) return
   audio.play('daily', 0.7)
+  flyCoins(source)
 }
 
 async function doubleDaily() {
@@ -501,6 +503,35 @@ async function doubleDaily() {
   updateAudio()
   renderDialog()
   showToast(copy('videoUnavailable'))
+}
+
+function flyCoins(source: DOMRect | undefined) {
+  const counter = title.coinsPill()
+  if (!counter) return
+  const pulse = () => counter.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' })
+  if (isCalm()) return
+  const target = counter.getBoundingClientRect()
+  const from = source ?? new DOMRect(innerWidth / 2, innerHeight / 2, 0, 0)
+  const dx = target.left + target.width / 2 - (from.left + from.width / 2)
+  const dy = target.top + target.height / 2 - (from.top + from.height / 2)
+  for (let index = 0; index < 8; index++) {
+    const coin = document.createElement('span')
+    coin.className = 'coin-flight'
+    coin.setAttribute('aria-hidden', 'true')
+    coin.style.left = `${from.left + from.width / 2}px`
+    coin.style.top = `${from.top + from.height / 2}px`
+    document.body.append(coin)
+    const spread = (index - 3.5) * 10
+    const flight = coin.animate([
+      { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${spread}px), calc(-50% - 36px)) scale(1)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.7)`, opacity: 1 },
+    ], { duration: 760, delay: index * 55, easing: 'cubic-bezier(.5, 0, .75, 1)', fill: 'backwards' })
+    flight.finished.then(() => {
+      coin.remove()
+      pulse()
+    }, () => coin.remove())
+  }
 }
 
 function startHintVideoPause() {

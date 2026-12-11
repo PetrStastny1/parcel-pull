@@ -213,5 +213,8 @@ export function createTitleScreen() {
     play.querySelector<HTMLElement>('.primary')?.focus({ focusVisible })
   }
 
-  return { element, render, focus, showPreview, hidePreview }
+  // The coins pill is where the coins of the daily reward fly to.
+  const coinsPill = () => pillRow.querySelector<HTMLElement>('.coins-pill')
+
+  return { element, render, focus, coinsPill, showPreview, hidePreview }
 }
