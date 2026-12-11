@@ -156,7 +156,7 @@ dialog.game-dialog[data-screen='shop'] .dialog-details {
 @media (min-aspect-ratio: 20 / 21) and (max-height: 559px) {
   dialog.game-dialog[data-screen='shop'] { padding: 8px 8px 6px; }
   .shop-side > .dialog-header { height: 44px; }
-  .shop-side .icon-button { width: 44px; height: 44px; }
+  .shop-side .icon-button { --d: 44px; width: 44px; height: 44px; }
   .shop-wallet { height: 44px; padding: 0 12px; font-size: 16px; }
   .shop-heading { margin-bottom: 3px; font-size: 14px; }
   .shop-tiles { gap: 5px; }

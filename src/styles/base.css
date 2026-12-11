@@ -105,6 +105,7 @@ button:focus-visible, select:focus-visible { z-index: 4; }
   font-size: 22px;
   font-weight: 700;
 }
+.action.primary .icon[data-icon='play'] { fill: currentColor; }
 @media (hover: hover) {
   .action.primary:hover:enabled { filter: brightness(1.07); }
 }

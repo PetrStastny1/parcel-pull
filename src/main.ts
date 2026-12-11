@@ -955,6 +955,8 @@ function renderDialog(focus = true) {
       dialog.querySelector<HTMLElement>('.dialog-actions button, .switch-row')
     const target = action ?? dialog.querySelector('h1')
     if (target && !action) target.tabIndex = -1
+    // showModal focuses the first button as a keyboard focus would; a pointer or touch player gets no ring.
+    if (!keyboardInput && document.activeElement === target) target?.blur()
     target?.focus({ focusVisible: keyboardInput })
   }
 }

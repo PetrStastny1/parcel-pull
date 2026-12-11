@@ -83,6 +83,10 @@
 .key:disabled .cap { background: var(--cap-off); color: var(--ink-off); transform: none; }
 .key:disabled .icon { opacity: .75; }
 .key:focus-visible { border-radius: 50%; }
+/* The back key of the screens is a steel key like the ones of the game. */
+.icon-button.key { --d: 48px; background: var(--metal); box-shadow: var(--metal-edge), var(--key-drop); color: var(--ink); }
+@media (hover: hover) { .icon-button.key:hover:enabled { filter: none; transform: none; } }
+.icon-button.key:active:enabled { filter: none; transform: none; }
 .act-hint .cap { padding-bottom: calc(var(--d) * .24); font-size: calc(var(--d) * .37); }
 .price {
   --h: clamp(24px, calc(var(--d) * .34), 34px);
