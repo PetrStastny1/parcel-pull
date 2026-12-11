@@ -16,7 +16,7 @@ function action(page: Page, name: string) {
 }
 
 function moves(page: Page, count: number) {
-  return page.getByText(`Moves: ${count}`, { exact: true }).first()
+  return page.locator('.moves-count').filter({ hasText: new RegExp(`^${count}$`) })
 }
 
 async function pull(page: Page, route: string) {

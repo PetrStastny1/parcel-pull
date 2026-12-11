@@ -444,6 +444,12 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         { translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' },
       ], { duration: 240, easing: 'ease-out' })
     }
+    // With reduced motion a blocked magnet shows a plain outline instead of the shake.
+    if (blocked && staticPulse) {
+      const button = magnets.get(magnet)
+      button?.classList.add('blocked')
+      setTimeout(() => button?.classList.remove('blocked'), duration)
+    }
     // The lit strip flashes and fades; with reduced motion it steps off.
     lanes.get(magnet)?.animate([{ opacity: blocked ? 0.5 : 1 }, { opacity: 0 }], { duration, easing: staticPulse ? 'steps(1, end)' : 'ease-out' })
     if (mismatch) {

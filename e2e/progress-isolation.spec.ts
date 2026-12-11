@@ -40,7 +40,7 @@ test('an older tab writing the legacy key never touches levels 41+ or the curren
   await expect(page.locator('.level-label')).toHaveText('Level 42')
   const route = routeOf(42)
   await pull(page, route.slice(0, 1))
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves-count')).toHaveText('1')
 
   const converted = JSON.parse((await stored(page, saveKey)) ?? 'null')
   expect(await stored(page, campaignKey)).toBeNull()
@@ -59,9 +59,9 @@ test('an older tab writing the legacy key never touches levels 41+ or the curren
   await page.reload()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.locator('.level-label')).toHaveText('Level 42')
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves-count')).toHaveText('1')
   await pull(page, route.slice(1, 2))
-  await expect(page.locator('.moves')).toHaveText('Moves: 2')
+  await expect(page.locator('.moves-count')).toHaveText('2')
 
   const latest = JSON.parse((await stored(page, saveKey)) ?? 'null')
   expect(Object.keys(latest.results)).toHaveLength(41)
@@ -111,7 +111,7 @@ test('a tab of the previous build writing version 4 never touches the imported s
   await expect(page.locator('.level-label')).toHaveText('Level 13')
   const route = routeOf(13)
   await pull(page, route.slice(0, 1))
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves-count')).toHaveText('1')
   const played = JSON.parse((await stored(page, saveKey)) ?? 'null')
 
   // What an open tab of the previous build writes: its own state, here an empty one after a new game.
@@ -126,9 +126,9 @@ test('a tab of the previous build writing version 4 never touches the imported s
   expect(JSON.parse((await stored(page, saveKey)) ?? 'null')).toEqual(played)
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.locator('.level-label')).toHaveText('Level 13')
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves-count')).toHaveText('1')
   await pull(page, route.slice(1, 2))
-  await expect(page.locator('.moves')).toHaveText('Moves: 2')
+  await expect(page.locator('.moves-count')).toHaveText('2')
   expect(JSON.parse((await stored(page, saveKey)) ?? 'null')).toMatchObject({ version: 5, ...kept })
   expect(await stored(page, profileKey)).toBe(oldCard)
 })

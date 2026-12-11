@@ -16,7 +16,7 @@ function dialogButton(page: Page, name: string) {
 }
 
 function moves(page: Page) {
-  return page.locator('.moves')
+  return page.locator('.moves-count')
 }
 
 async function seed(page: Page, profile: Record<string, unknown>) {
@@ -68,14 +68,14 @@ test('goes home at once from an untouched board and asks first once a move is ma
   await seed(page, { streak: 4, results: results(3) })
   await page.goto('/')
   await button(page, en.continue).click()
-  await expect(moves(page)).toHaveText('Moves: 0')
+  await expect(moves(page)).toHaveText('0')
   await button(page, en.home).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(button(page, en.continue)).toBeFocused()
 
   await button(page, en.continue).click()
   await page.locator('.magnet').first().click()
-  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(moves(page)).toHaveText('1')
   await button(page, en.home).click()
   const confirm = page.getByRole('dialog', { name: en.leaveLevel })
   await expect(confirm).toContainText(en.leaveDetail)
@@ -83,7 +83,7 @@ test('goes home at once from an untouched board and asks first once a move is ma
   await expect(confirm.locator('.dialog-close')).toBeVisible()
   await dialogButton(page, en.stay).click()
   await expect(confirm).toBeHidden()
-  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(moves(page)).toHaveText('1')
   await expect(button(page, en.home)).toBeFocused()
 
   await button(page, en.home).click()
@@ -91,14 +91,14 @@ test('goes home at once from an untouched board and asks first once a move is ma
   await expect(page.locator('.title-screen')).toBeVisible()
   await expect(page.locator('.title-streak dd')).toHaveText('0')
   await button(page, en.continue).click()
-  await expect(moves(page)).toHaveText('Moves: 0')
+  await expect(moves(page)).toHaveText('0')
 })
 
 test('leaves through the keyboard: Tab to Home, Enter, Escape stays and Enter on Leave goes home', async ({ page }) => {
   await play(page)
   await page.locator(moving).focus()
   await page.keyboard.press('Enter')
-  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(moves(page)).toHaveText('1')
   const home = button(page, en.home)
   for (let step = 0; step < 12 && !(await home.evaluate((element) => element === document.activeElement)); step++) {
     await page.keyboard.press('Tab')
@@ -122,7 +122,7 @@ test.describe('touch', () => {
   test('leaves the board by tapping Home and Leave', async ({ page }) => {
     await play(page)
     await page.locator(moving).tap()
-    await expect(moves(page)).toHaveText('Moves: 1')
+    await expect(moves(page)).toHaveText('1')
     await button(page, en.home).tap()
     await dialogButton(page, en.leave).tap()
     await expect(button(page, en.continue)).toBeVisible()
@@ -132,7 +132,7 @@ test.describe('touch', () => {
 test('pauses for settings, turns the sound off and returns to the same board', async ({ page }) => {
   await play(page)
   await page.locator(moving).click()
-  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(moves(page)).toHaveText('1')
   await button(page, en.settings).click()
   const settings = page.getByRole('dialog', { name: en.settings })
   await expect(settings).toBeVisible()
@@ -147,16 +147,16 @@ test('pauses for settings, turns the sound off and returns to the same board', a
   await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'true')
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.sound'))).toBe('false')
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.music'))).toBeNull()
-  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(moves(page)).toHaveText('1')
   await button(page, en.undo).click()
-  await expect(moves(page)).toHaveText('Moves: 0')
+  await expect(moves(page)).toHaveText('0')
 
   await button(page, en.settings).click()
   await page.keyboard.press('Escape')
   await expect(settings).toBeHidden()
   await expect(button(page, en.settings)).toBeFocused()
   await page.locator(moving).click()
-  await expect(moves(page)).toHaveText('Moves: 1')
+  await expect(moves(page)).toHaveText('1')
 })
 
 test('switches the sound from the bar and changes its icon', async ({ page }) => {
@@ -217,7 +217,7 @@ test.describe('vibration', () => {
     await recordBuzzes(page)
     await play(page)
     await page.locator(moving).tap()
-    await expect(moves(page)).toHaveText('Moves: 1')
+    await expect(moves(page)).toHaveText('1')
     // The magnet takes input again once the move animation ends.
     await expect(async () => {
       await page.locator(delivering).tap()
@@ -230,7 +230,7 @@ test.describe('vibration', () => {
     await recordBuzzes(page)
     await play(page)
     await page.locator(moving).tap()
-    await expect(moves(page)).toHaveText('Moves: 1')
+    await expect(moves(page)).toHaveText('1')
     // Settings wait for the move animation to end, like Pause.
     await expect(async () => {
       await button(page, en.settings).tap()

@@ -106,7 +106,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
         level: 1, positions: levels[0].initial, history: [], won: false,
       })
       await page.locator('button[data-magnet="W1A"]').click()
-      await expect(page.locator('.moves')).toHaveText(copy.moves.replace('{count}', '1'))
+      await expect(page.locator('.moves-count')).toHaveText('1')
 
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: copy.levels, exact: true }).click()

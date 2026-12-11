@@ -46,7 +46,7 @@ export function createHud(copy: Copy, actions: HudActions, calm: () => boolean) 
   root.hidden = true
   root.innerHTML = `<div class="side">
     <div class="logo"></div>
-    <div class="chips"><span class="pill level"></span><span class="pill purse"><span class="coin"></span><span class="purse-count"></span></span></div>
+    <div class="chips"><span class="pill level level-label"></span><span class="pill purse"><span class="coin"></span><span class="purse-count"></span></span></div>
     <div class="info glass">
       <div class="moves"><span class="moves-count"></span><small class="moves-unit"></small></div>
       <div class="cargo" role="img"></div>

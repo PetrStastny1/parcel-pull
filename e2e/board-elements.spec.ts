@@ -50,7 +50,7 @@ async function play(page: Page, route: readonly Magnet[]) {
 }
 
 function moves(page: Page, count: number) {
-  return expect(page.locator('.moves')).toHaveText(`Moves: ${count}`)
+  return expect(page.locator('.moves-count')).toHaveText(String(count))
 }
 
 // Saved wins before `level` make it the first unfinished board, so Continue opens it.
