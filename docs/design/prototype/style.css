@@ -52,8 +52,8 @@ button.glass:active,.twice:active{transform:scale(.95);filter:brightness(.96);tr
 .key[disabled]{cursor:default}.key[disabled]>span{color:var(--ink-off);background:var(--cap-off);transform:none}
 .key[disabled] .i{opacity:.75}
 .key:focus-visible{border-radius:50%}
-#hint>span{padding-bottom:calc(var(--d)*.14)}
-.price{--h:clamp(24px,calc(var(--d)*.34),34px);position:absolute;left:50%;bottom:-13%;transform:translateX(-50%);min-width:60%;height:var(--h);padding:0 8px 0 6px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:calc(var(--h)*.58);font-weight:700;white-space:nowrap;background:var(--raised);box-shadow:var(--raised-edge),0 0 0 1px var(--line)}
+#hint>span{padding-bottom:calc(var(--d)*.24);font-size:calc(var(--d)*.37)}
+.price{--h:clamp(24px,calc(var(--d)*.34),34px);position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);min-width:60%;height:var(--h);padding:0 8px 0 6px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:calc(var(--h)*.58);font-weight:700;white-space:nowrap;background:var(--raised);box-shadow:var(--raised-edge),0 0 0 1px var(--line)}
 .price .coin{width:calc(var(--h)*.68);height:calc(var(--h)*.68)}.price .i{font-size:calc(var(--h)*.72)}
 
 /* phone: number, stars and goals in one row above the board, keys at the thumb */
@@ -74,9 +74,9 @@ button.glass:active,.twice:active{transform:scale(.95);filter:brightness(.96);tr
 
 /* wide: the four corners and the two wings beside the board */
 .land{--edge:clamp(16px,2.2vh,28px);--chip:clamp(46px,5.8vh,70px);--chip-text:clamp(18px,2.3vh,28px);--cap:clamp(17px,2.2vh,27px);--goal:clamp(48px,7.8vh,92px)}
-.land #tally{left:max(0px,calc(var(--wing) - 380px));width:min(var(--wing),380px);top:calc(var(--edge) + var(--chip));bottom:calc(var(--edge) + clamp(52px,7.4vh,78px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2.6vh,26px);padding:0 12px}
-.land #gauge{width:min(86%,240px)}
-.land #cargo{position:fixed;right:calc(max(0px,var(--wing) - 380px) + (min(var(--wing),380px) - var(--goal))/2);top:50%;transform:translateY(-50%);flex-direction:column;z-index:4}
+.land #tally{left:max(0px,calc(var(--wing) - 400px));width:min(var(--wing),400px);top:calc(var(--edge) + var(--chip));bottom:calc(var(--edge) + 7vh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2.6vh,26px);padding:0 12px}
+.land #gauge{width:min(86%,260px)}
+.land #cargo{position:fixed;right:calc(max(0px,var(--wing) - 400px) + (min(var(--wing),400px) - var(--goal))/2);top:50%;transform:translateY(-50%);flex-direction:column;z-index:4}
 .land :is(#nav,#acts){position:absolute;z-index:5;bottom:var(--edge);display:flex;align-items:center;gap:10px;--d:clamp(48px,min(7.4vh,(var(--wing) - 52px)/3.2),96px)}
 .land #nav{left:var(--edge)}.land #acts{right:var(--edge)}
 .land #hint{--d:clamp(56px,min(8.6vh,(var(--wing) - 52px)/2.72),112px)}
@@ -89,6 +89,17 @@ button.glass:active,.twice:active{transform:scale(.95);filter:brightness(.96);tr
 .low .st{width:26px;height:26px}.low .stars{gap:2px}
 .low #cargo{flex-direction:row;top:calc(var(--edge) + var(--chip) + 14px);transform:none;right:0;width:var(--wing);justify-content:center}
 .low #gauge{gap:2px;padding:3px}.low #gauge i{height:6px}.low #gauge i.t{margin-left:3px}
+/* a real screen: the HUD grows and stands on the axis of its wing, not in the corners */
+@media(min-width:1000px) and (min-height:560px){
+ .land{--edge:clamp(18px,2.8vh,34px);--chip:clamp(56px,6.6vh,78px);--chip-text:clamp(23px,2.8vh,33px);--cap:clamp(20px,2.4vh,29px);--goal:clamp(66px,9.4vh,108px);--axis:max(0px,calc(var(--wing) - 400px))}
+ .land #game :is(#lvl,#purse){left:auto;right:auto;transform:translateX(-50%)}
+ .land #game #lvl{left:calc(var(--axis) + min(var(--wing),400px)/2)}
+ .land #game #purse{left:calc(100% - var(--axis) - min(var(--wing),400px)/2)}
+ .land #game :is(#nav,#acts){--d:clamp(50px,calc((var(--wing) - 29px)/3.22),max(64px,7.4vh));width:min(var(--wing),400px);justify-content:center;gap:8px}
+ .land #game #nav{left:var(--axis);gap:14px}.land #game #acts{right:var(--axis)}
+ .land #game #hint{--d:clamp(61px,calc((var(--wing) - 29px)/2.64),max(78px,9vh))}
+ .snug #game #acts{--d:64px;justify-content:center;gap:14px 10px}.snug #game #hint{--d:78px}.snug #game #nav{--d:64px}
+}
 @media(max-height:380px){.low{--edge:6px;--chip:36px;--chip-text:15px;--cap:14px}.low :is(#nav,#acts){--d:46px;gap:6px}.low #hint{--d:50px}}
 
 /* board */
@@ -326,6 +337,7 @@ body:not([data-screen=game]) #game{display:none}
 .low .sw{gap:5px}.low .sw button{border-radius:16px;padding-bottom:4px;font-size:13px;gap:0}
 .low .sw .row .coin{width:15px;height:15px}
 .low .deal .go{height:48px;font-size:19px;padding:0 14px}
+.land:not(.low) .screen h2{font-size:clamp(24px,3.2vh,38px)}.land:not(.low) .group h3{font-size:clamp(16px,2vh,24px)}.land:not(.low) .sw button{font-size:clamp(15px,2vh,23px);padding-bottom:1.1vh}.land:not(.low) .deal .go{height:clamp(60px,7.6vh,84px);font-size:clamp(20px,2.6vh,30px);border-radius:99px}
 .meter{height:9px;border-radius:5px;background:var(--track);box-shadow:var(--track-edge);overflow:hidden;margin-top:9px}
 .meter i{display:block;height:100%;background:var(--gold-fill);border-radius:5px}
 
