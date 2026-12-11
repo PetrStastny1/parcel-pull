@@ -24,11 +24,12 @@ def render_one(name, make, **kw):
     objs = make()
     tone, frame_, ppc = kw.get('tone'), kw.get('frame', 1.8), kw.get('ppc', PPC)
     aim(0, kw.get('dy', 0), frame_, frame_, ppc)
-    save(name, kw.get('post', lambda rgba: rgba)(cutout(objs, kw.get('samples', 320), tone)))
+    picture = cutout(objs, kw.get('samples', 320), tone)
+    save(name, contact(picture, ppc) if name.startswith('parcel') else picture)
 
 
 def body(mat, **kw):
-    return slab(mat, BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, 0.44, BLOCK['bevel'], **{'segments': 24, 'puff': 0.02, **kw})
+    return slab(mat, BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, TALL, BLOCK['bevel'], **{'segments': 24, 'puff': 0.02, **kw})
 
 
 def base(mat, size=0.8, z=0.018):
@@ -61,13 +62,13 @@ def band(mat, w, h, r, wide, z0, z1):
 def opal_block(k):
     """Milky and iridescent: the colour runs into a second one, the glass shimmers."""
     tint, inner, _ = COLORS[k]
-    m = clear_glass(mix(tint, WHITE, 0.35), 1.1, 0.14, name='opal')
+    m = clear_glass(mix(tint, WHITE, 0.35), 0.85, 0.14, name='opal')
     p = m.node_tree.nodes['Principled BSDF']
     p.inputs['Thin Film Thickness'].default_value = 460
     p.inputs['Thin Film IOR'].default_value = 1.9
     p.inputs['Coat Weight'].default_value = 1
     p.inputs['Coat Roughness'].default_value = 0.03
-    return [body(m), base(gradient(mix(inner, WHITE, 0.14), mix(SECOND[k], WHITE, 0.14), 0.98))] + symbol(k, 0.2, 0.452)
+    return [body(m), base(gradient(mix(inner, WHITE, 0.14), mix(SECOND[k], WHITE, 0.14), 0.98)), lip(mix(inner, WHITE, 0.6))] + symbol(k, 0.2, TALL + 0.012)
 
 
 def cracked(color, power):
@@ -94,7 +95,7 @@ def cracked(color, power):
 def ice_block(k):
     """A frosted white shell around a cracked coloured core."""
     tint, inner, _ = COLORS[k]
-    shell = clear_glass((0.72, 0.9, 1.0), 0.55, 0.1, name='ice')
+    shell = clear_glass((0.72, 0.9, 1.0), 0.42, 0.1, name='ice')
     t = shell.node_tree
     grain = t.nodes.new('ShaderNodeTexNoise')
     grain.inputs['Scale'].default_value = 9
@@ -103,8 +104,8 @@ def ice_block(k):
     bump.inputs['Distance'].default_value = 0.03
     t.links.new(grain.outputs[0], bump.inputs['Height'])
     t.links.new(bump.outputs[0], t.nodes['Principled BSDF'].inputs['Normal'])
-    core = slab(cracked(mix(inner, WHITE, 0.04), 1.0), 0.66, 0.66, 0.15, 0.05, 0.34, 0.07, segments=8)
-    return [body(shell), base(emissive((0.75, 0.9, 1.0), 0.75, 1.0), 0.81), core] + symbol(k, 0.2, 0.452)
+    core = slab(cracked(mix(inner, WHITE, 0.04), 1.0), 0.66, 0.66, 0.15, 0.05, TALL - 0.1, 0.07, segments=8)
+    return [body(shell), base(emissive((0.75, 0.9, 1.0), 0.75, 1.0), 0.81), core] + symbol(k, 0.2, TALL + 0.012)
 
 
 def ball(mat, x, y, z, r):
@@ -123,13 +124,13 @@ def ball(mat, x, y, z, r):
 def amber_block(k):
     """A jewel set in honey: an amber rim with air bubbles, the colour in the middle."""
     tint, inner, _ = COLORS[k]
-    honey = slab(clear_glass((1.0, 0.62, 0.12), 3.0, name='honey'), 0.88, 0.88, 0.22, 0.012, 0.26, 0.08, segments=20)
+    honey = slab(clear_glass((1.0, 0.62, 0.12), 3.0, name='honey'), 0.88, 0.88, 0.22, 0.012, TALL - 0.22, 0.08, segments=20)
     glow = base(emissive((1.0, 0.45, 0.03), 0.85, 1.35), 0.84)
-    jewel = slab(clear_glass(tint, 2.6), 0.7, 0.7, 0.16, 0.262, 0.45, 0.07, segments=20, puff=0.02)
-    light = slab(emissive(inner, 0.75, 1.2), 0.67, 0.67, 0.14, 0.266, 0.276, 0.003, segments=2)
+    jewel = slab(clear_glass(tint, 2.6), 0.7, 0.7, 0.16, TALL - 0.218, TALL, 0.07, segments=20, puff=0.02)
+    light = slab(emissive(inner, 0.75, 1.2), 0.67, 0.67, 0.14, TALL - 0.214, TALL - 0.204, 0.003, segments=2)
     air = principled('air', Base_Color=WHITE, Transmission_Weight=1.0, IOR=0.69, Roughness=0)
-    bubbles = [ball(air, x, y, 0.37, r) for x, y, r in BUBBLES]
-    return [honey, glow, jewel, light] + bubbles + symbol(k, 0.18, 0.462)
+    bubbles = [ball(air, x, y, TALL - 0.08, r) for x, y, r in BUBBLES]
+    return [honey, glow, jewel, light] + bubbles + symbol(k, 0.18, TALL + 0.012)
 
 
 def obsidian_block(k):
@@ -137,11 +138,11 @@ def obsidian_block(k):
     _, inner, _ = COLORS[k]
     bright = mix(inner, WHITE, 0.06)
     black = principled('obsidian', Base_Color=(0.012, 0.013, 0.03), Roughness=0.12, Coat_Weight=1.0, Coat_Roughness=0.02)
-    edge = band(emissive(bright, 1.15, 1.35), 0.76, 0.76, 0.15, 0.06, 0.4, 0.447)
+    edge = band(emissive(bright, 1.15, 1.35), 0.76, 0.76, 0.15, 0.06, TALL - 0.04, TALL + 0.007)
     foot = band(emissive(bright, 1.1, 1.3), 0.87, 0.87, 0.21, 0.06, 0.02, 0.07)
     white = principled('white', Base_Color=(0.95, 0.96, 1.0), Roughness=0.3, Emission_Color=WHITE, Emission_Strength=0.42)
-    return [body(black, puff=0.0), edge, foot, plate(emissive(bright, 1.15, 1.15), shape(k, 0.27), 0.42, 0.452),
-            plate(emissive(COLORS[k][2], 1, 1), shape(k, 0.215), 0.452, 0.462), plate(white, shape(k, 0.185), 0.462, 0.485)]
+    return [body(black, puff=0.0), edge, foot, plate(emissive(bright, 1.15, 1.15), shape(k, 0.27), TALL - 0.02, TALL + 0.012),
+            plate(emissive(COLORS[k][2], 1, 1), shape(k, 0.215), TALL + 0.012, TALL + 0.022), plate(white, shape(k, 0.185), TALL + 0.022, TALL + 0.045)]
 
 
 LOOKS = {2: opal_block, 3: ice_block, 4: amber_block, 5: obsidian_block}
