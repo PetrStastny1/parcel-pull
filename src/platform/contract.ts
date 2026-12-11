@@ -20,7 +20,8 @@ export interface SaveStore {
 
 export interface Platform {
   supportsAd(kind: AdKind): boolean
-  requestAd(kind: AdKind): Promise<AdOutcome>
+  // `onStarted` is called when an ad really begins to play; a request without one never calls it.
+  requestAd(kind: AdKind, onStarted: () => void): Promise<AdOutcome>
   loadingStart(): void
   loadingStop(): void
   gameplayStart(): void

@@ -520,3 +520,40 @@ for (const { locale, copy, dock, parcel } of [
     })
   })
 }
+
+test.describe('the lane of a pull', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('stays lit with its dots to the end of the ride after the pointer leaves', async ({ page }) => {
+    await openLevel(page, crateLevel)
+    const [first] = shortestRouteTo(crateLevel, (state) => state !== crateLevel.initial)
+    const box = (await magnet(page, first.id).boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const dots = await page.locator('.game .route').evaluate((route) => route.innerHTML)
+    expect(dots).not.toBe('')
+    // Records every frame from the press until the pieces stand and the pointer, already gone, lights nothing.
+    const frames = await magnet(page, first.id).evaluate((button: HTMLElement) => new Promise<{ time: number; lit: number; dots: string; moving: boolean }[]>((done) => {
+      const seen: { time: number; lit: number; dots: string; moving: boolean }[] = []
+      button.click()
+      button.dispatchEvent(new PointerEvent('pointerleave'))
+      const started = performance.now()
+      const look = () => {
+        const moving = Array.from(document.querySelectorAll('.game .parcel, .game .crate')).some((piece) => piece.getAnimations().length > 0)
+        seen.push({
+          time: performance.now(), moving, dots: document.querySelector('.game .route')!.innerHTML,
+          lit: Math.max(...Array.from(document.querySelectorAll('.game .lane'), (lane) => Number(getComputedStyle(lane).opacity))),
+        })
+        if (performance.now() - started < 1500) requestAnimationFrame(look)
+        else done(seen)
+      }
+      requestAnimationFrame(look)
+    }))
+    const ride = frames.filter(({ moving }) => moving)
+    expect(ride.length).toBeGreaterThan(3)
+    // An animation starts and ends a frame or two after the timer that counts the ride.
+    const end = ride.at(-1)!.time - 60
+    expect(end - ride[0].time).toBeGreaterThan(100)
+    for (const frame of ride.filter(({ time }) => time < end)) expect(frame).toMatchObject({ lit: 1, dots })
+    expect(frames.at(-1)).toMatchObject({ lit: 0, dots: '' })
+  })
+})

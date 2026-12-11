@@ -59,6 +59,7 @@ dialog.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: 
 .dialog-actions { display: grid; gap: 10px; }
 .dialog-actions .action { width: 100%; min-height: 52px; font-size: 17px; }
 .dialog-actions .action.primary { min-height: 62px; font-size: 22px; }
+.dialog-actions .action[data-action='resume'] ~ .action { min-height: 62px; }
 .dialog-actions .danger { color: var(--danger); }
 .dialog-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dialog-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -146,6 +147,7 @@ dialog.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: 
   .dialog-details p { font-size: 15px; }
   .dialog-actions .action { min-height: 46px; font-size: 16px; }
   .dialog-actions .action.primary { min-height: 50px; font-size: 20px; }
+  .dialog-actions .action[data-action='resume'] ~ .action { min-height: 50px; }
   .dialog-tools .tool { min-height: 54px; flex-direction: row; gap: 4px; font-size: 13px; }
   .dialog-tools .tool .icon { --icon-size: 20px; }
   .icon-button { width: 44px; height: 44px; }

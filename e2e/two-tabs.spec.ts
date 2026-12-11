@@ -159,3 +159,28 @@ test('levels listed before a new game in another tab do not open when the new ca
   await expect(page.locator('.title-screen')).toBeVisible()
   expect((await stored(page)).run.level).toBe(1)
 })
+
+test('Continue in a tab left on the title goes on with the board saved by the other tab', async ({ page, context }) => {
+  const results = Object.fromEntries(levels.slice(0, 12).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  await page.goto('/')
+  await expect.poll(async () => (await stored(page))?.run?.level).toBe(1)
+  await seed(page, { version: 5, sound: false, hints: 0, results, streak: 3, coins: 25 })
+  await page.goto('/')
+  const other = await context.newPage()
+  await other.goto('/')
+  const onTitle = other.getByRole('button', { name: 'Continue', exact: true })
+  await expect(onTitle).toHaveAccessibleDescription('Level 13')
+
+  await page.getByRole('button', { name: 'Levels', exact: true }).click()
+  await page.locator('[data-level="12"]').click()
+  await expect(page.locator('.level-label')).toHaveText('Level 12')
+  await page.locator(`[data-magnet="${shortestRoute(levels[11])!.moves[0].magnet.id}"]`).click()
+  await expect(page.locator('.moves-count')).toHaveText('1')
+  const { run } = await stored(page)
+
+  await expect(onTitle).toHaveAccessibleDescription('Level 12')
+  await onTitle.click()
+  await expect(other.locator('.level-label')).toHaveText('Level 12')
+  await expect(other.locator('.moves-count')).toHaveText('1')
+  expect((await stored(other)).run).toEqual(run)
+})

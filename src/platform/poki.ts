@@ -13,9 +13,12 @@ export interface PokiSdk {
 export function createPokiPlatform(sdk: PokiSdk): Platform {
   return {
     supportsAd: () => true,
-    requestAd: async (kind) => {
+    requestAd: async (kind, onStarted) => {
       let started = false
-      const markStarted = () => { started = true }
+      const markStarted = () => {
+        started = true
+        onStarted()
+      }
 
       try {
         if (kind === 'interstitial') {

@@ -18,6 +18,7 @@ type Trace = {
 type Controls = {
   trace: Trace
   setHidden(hidden: boolean): void
+  startAd(): void
   finishAd(outcome: AdOutcome): void
   setMuted(muted: boolean): void
   masterGain(): number | undefined
@@ -51,6 +52,7 @@ async function installPlatform(page: Page, supportedAds: AdKind[] = [], initiall
     let mutedListener: ((muted: boolean) => void) | undefined
     let hidden = false
     let resolveAd: ((outcome: AdOutcome) => void) | undefined
+    let beginAd: (() => void) | undefined
     // The game creates its master, effects and music gains in this order.
     const gains: GainNode[] = []
     const createGain = AudioContext.prototype.createGain
@@ -73,6 +75,10 @@ async function installPlatform(page: Page, supportedAds: AdKind[] = [], initiall
         muted = value
         mutedListener?.(muted)
       },
+      startAd: () => {
+        if (!beginAd) throw new Error('No ad is pending')
+        beginAd()
+      },
       finishAd: (outcome) => {
         if (!resolveAd) throw new Error('No ad is pending')
         const finish = resolveAd
@@ -82,8 +88,9 @@ async function installPlatform(page: Page, supportedAds: AdKind[] = [], initiall
     }
     window.__parcelTestPlatform = {
       supportsAd: (kind) => supportedAds.includes(kind),
-      requestAd: (kind) => {
+      requestAd: (kind, onStarted) => {
         trace.requests.push(kind)
+        beginAd = onStarted
         return new Promise<AdOutcome>((resolve) => { resolveAd = resolve })
       },
       loadingStart: () => { trace.signals.push('loadingStart') },
@@ -200,9 +207,10 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await page.clock.install()
   await page.goto('/')
   expect((await collected(page)).completion).toEqual([0])
-  await expect.poll(async () => (await collected(page)).signals).toEqual([
-    'loadingStart', 'loadingStop', 'gameplayStart',
-  ])
+  await expect.poll(async () => (await collected(page)).signals).toEqual(['loadingStart', 'loadingStop'])
+  // The first touch anywhere starts the play.
+  await page.mouse.click(5, 5)
+  expect((await collected(page)).signals).toEqual(['loadingStart', 'loadingStop', 'gameplayStart'])
   await page.evaluate(() => {
     window.dispatchEvent(new Event('blur'))
     window.dispatchEvent(new Event('focus'))
@@ -269,6 +277,10 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   const beforeAd = (await collected(page)).signals
   await action(page, en.next).click()
   await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
+  // The request alone keeps the sound; only an ad that begins mutes the game.
+  await page.waitForTimeout(200)
+  expect(await page.evaluate(() => window.__parcelScenario.masterGain())).toBeCloseTo(0.8)
+  await page.evaluate(() => window.__parcelScenario.startAd())
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press('z')
@@ -350,9 +362,15 @@ for (const { locale, copy, outcome, viewport } of [
       await page.locator('.act-hint').click()
       await expect(page.getByRole('dialog', { name: copy.hint })).toBeVisible()
       const video = action(page, copy.hintForVideo)
+      const resume = action(page, copy.resume)
+      await expect(resume).toBeFocused()
+      await expect(resume).toHaveClass(/primary/)
       const videoSize = await video.boundingBox()
+      const resumeSize = await resume.boundingBox()
       expect(videoSize?.width).toBeGreaterThanOrEqual(44)
       expect(videoSize?.height).toBeGreaterThanOrEqual(44)
+      expect(videoSize?.width).toBe(resumeSize?.width)
+      expect(videoSize?.height).toBe(resumeSize?.height)
       expect(await page.evaluate(() => ({
         horizontal: document.documentElement.scrollWidth > innerWidth,
         vertical: document.documentElement.scrollHeight > innerHeight,
@@ -365,11 +383,137 @@ for (const { locale, copy, outcome, viewport } of [
       await expect(video).toHaveCount(0)
       await expect(closeDialog(page)).toBeVisible()
       expect((await collected(page)).events.filter(({ type }) => type === 'hint_use')).toEqual([])
-      await closeDialog(page).click()
+      await resume.click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect((await collected(page)).signals.at(-1)).toBe('gameplayStart')
       expect((await collected(page)).requests).toEqual(['rewarded'])
     })
   })
 }
+
+const masterGain = (page: Page) => page.evaluate(() => window.__parcelScenario.masterGain())
+
+test('brings the sound back after every ad and never mutes for one that does not begin', async ({ page }) => {
+  await installPlatform(page, ['interstitial'])
+  await page.goto('/')
+  const mutes = () => page.evaluate(() => document.documentElement.dataset.mutes ?? '0')
+  for (const [index, { begins, outcome }] of ([
+    { begins: false, outcome: 'unavailable' }, { begins: false, outcome: 'error' }, { begins: true, outcome: 'completed' },
+    { begins: true, outcome: 'error' }, { begins: true, outcome: 'cancelled' },
+  ] as const).entries()) {
+    await expect(page.locator('.level-label')).toHaveText(`Level ${index + 1}`)
+    await pull(page, firstSix[index])
+    await expect(action(page, en.next)).toBeVisible()
+    await expect.poll(() => masterGain(page)).toBeCloseTo(0.8)
+    // Notes every frame in which the game is silent.
+    await page.evaluate(() => {
+      document.documentElement.dataset.mutes = '0'
+      const watch = () => {
+        const gain = window.__parcelScenario.masterGain()
+        if (gain !== undefined && gain < 0.7) document.documentElement.dataset.mutes = '1'
+        else requestAnimationFrame(watch)
+      }
+      watch()
+    })
+    await action(page, en.next).click()
+    await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
+    if (begins) {
+      await page.evaluate(() => window.__parcelScenario.startAd())
+      await expect.poll(() => masterGain(page)).toBe(0)
+    }
+    // Long enough for the watch above to see a few frames of the request.
+    await page.waitForTimeout(200)
+    await finishAd(page, outcome)
+    await expect(page.locator('.level-label')).toHaveText(`Level ${index + 2}`)
+    await expect.poll(() => masterGain(page)).toBeCloseTo(0.8)
+    expect(await mutes()).toBe(begins ? '1' : '0')
+    // A start reported after the end changes nothing.
+    await page.evaluate(() => window.__parcelScenario.startAd())
+    await page.waitForTimeout(100)
+    expect(await masterGain(page)).toBeCloseTo(0.8)
+  }
+})
+
+test.describe('the first play of a new player', () => {
+  const loaded = ['loadingStart', 'loadingStop']
+  const signals = async (page: Page) => (await collected(page)).signals
+
+  async function openFirstLevel(page: Page) {
+    await installPlatform(page)
+    await page.goto('/')
+    await expect(page.locator('.game .board :focus')).toHaveCount(1)
+    await page.waitForTimeout(200)
+    expect(await signals(page)).toEqual(loaded)
+  }
+
+  test('starts with the first pull', async ({ page }) => {
+    await openFirstLevel(page)
+    await pull(page, firstSix[0])
+    await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
+    expect(await signals(page)).toEqual([...loaded, 'gameplayStart', 'gameplayStop'])
+  })
+
+  test('starts with the first key', async ({ page }) => {
+    await openFirstLevel(page)
+    await page.keyboard.press('Tab')
+    expect(await signals(page)).toEqual([...loaded, 'gameplayStart'])
+    await page.keyboard.press('Tab')
+    expect(await signals(page)).toEqual([...loaded, 'gameplayStart'])
+  })
+
+  for (const { name, open } of [
+    { name: 'the pause button', open: (page: Page) => action(page, en.pause).click() },
+    { name: 'the key P', open: (page: Page) => page.keyboard.press('p') },
+    { name: 'Escape', open: (page: Page) => page.keyboard.press('Escape') },
+    { name: 'a hidden tab', open: (page: Page) => setHidden(page, true) },
+  ]) {
+    test(`waits for Continue when the first input is ${name}`, async ({ page }) => {
+      await openFirstLevel(page)
+      await open(page)
+      await expect(page.getByRole('heading', { name: en.pause })).toBeVisible()
+      expect(await signals(page)).toEqual(loaded)
+      await setHidden(page, false)
+      await action(page, en.continue).click()
+      expect(await signals(page)).toEqual([...loaded, 'gameplayStart'])
+    })
+  }
+
+  test('does not start on the way to the title', async ({ page }) => {
+    await openFirstLevel(page)
+    await action(page, en.home).click()
+    await expect(page.locator('.title-screen')).toBeVisible()
+    expect(await signals(page)).toEqual(loaded)
+    await page.getByRole('button', { name: /^(Play|Continue)$/ }).click()
+    await expect.poll(() => signals(page)).toEqual([...loaded, 'gameplayStart'])
+  })
+
+  test('starts at once when the player touched the screen while it was loading', async ({ page }) => {
+    await installPlatform(page)
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.route(/\/levels\/distances\/1\.json(\?|$)/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/')
+    await expect.poll(() => signals(page)).toEqual(['loadingStart'])
+    await page.mouse.click(5, 5)
+    release()
+    await expect.poll(() => signals(page)).toEqual([...loaded, 'gameplayStart'])
+  })
+})
+
+test('P pauses the game and Space stays with the buttons', async ({ page }) => {
+  await installPlatform(page)
+  await page.goto('/')
+  await expect(page.locator('.game .board :focus')).toHaveCount(1)
+  await page.keyboard.press('p')
+  await expect(page.getByRole('heading', { name: en.pause })).toBeVisible()
+  await action(page, en.continue).click()
+  await page.locator('[data-magnet="W1A"]').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
+})
 
 test('combines real audio gain with portal mute, the music and sound settings and visibility', async ({ page }) => {
   await installPlatform(page, [], true)
@@ -463,6 +607,7 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   await pull(page, firstSix[0])
   await action(page, en.next).click()
   await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
+  await page.evaluate(() => window.__parcelScenario.startAd())
   await expect.poll(music).toBe('')
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
   await finishAd(page, 'cancelled')
