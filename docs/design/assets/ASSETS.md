@@ -12,7 +12,7 @@ Hotové soubory jsou v `docs/design/assets/game/`, vývojář je zkopíruje do `
 | `parcel-{1–5}-{a,b,c}` | 518 × 518 | `1,8 s` | obrázek začíná `0,40 s` vlevo a `0,34 s` nad levým horním rohem pole |
 | `crate`, `wall`, `switch`, `gate-open`, `gate-closed` | 518 × 518 | `1,8 s` | stejně |
 | `dock-{a,b,c}-{n,e,s,w}` | 396 × 396 | `1,5 s` | střed obrázku ve středu lůžka posunutém o `0,04 s` k desce |
-| `holder-{n,e,s,w}` | 396 × 396 | `1,5 s` | střed obrázku ve středu lůžka |
+| `holder-{n,e,s,w}`, `holder-{n,e,s,w}-down` | 396 × 396 | `1,5 s` | střed obrázku ve středu lůžka, `-down` je stisknutý magnet |
 | `star` | 640 × 640 | podle obrazovky | střed |
 | `star-empty` | 320 × 320 | stejně jako `star` | střed |
 | `chest`, `chest-open` | 640 × 640 | podle obrazovky | střed, obě sedí na sebe |
@@ -41,7 +41,20 @@ Jeden obrázek pro všechny rozměry mřížky, obě orientace a všechny světy
 }
 ```
 
-`round` opakuje střední díl po celých polích, proto musí být `s` celé číslo. `1,52 s` je rám `0,72 s` a `0,8 s` místa na stín; stín smí přesáhnout okno. Ověřeno v Chromium a WebKitu při DPR 1, 1,25 a 3: spoje nejsou vidět.
+`round` opakuje střední díl po celých polích, proto musí být `s` celé číslo. `1,52 s` je rám `0,72 s` a `0,8 s` místa na stín; stín smí přesáhnout okno. Pod rámem je vidět přední hrana skla a patky, `0,38 s`; ty se do okna vejít musí. Ověřeno v Chromium a WebKitu při DPR 1, 1,25 a 3: spoje nejsou vidět.
+
+## Tlačítka na okraji
+
+Magnet je vystouplá bílá klávesa v kovovém rámu s azurovou lištou. Doky stisknutou podobu nemají, stačí jim `transform`.
+
+| Stav | Magnet | Dok |
+|---|---|---|
+| klid | `holder-*`, střed šipky nebo přepínače `0,10 s` nad středem lůžka | `dock-*` |
+| hover (jen myš) | `filter: brightness(1.06)` | totéž |
+| stisk | `holder-*-down`, šipka klesne o `0,05 s` (střed `0,05 s` nad středem lůžka) | `transform: translateY(0.03 s) scale(.97)` |
+| po puštění | zpět na klid do 120 ms | totéž |
+
+Oba obrázky magnetu musí být načtené předem, jinak stisk problikne.
 
 ## Vrstvy na desce, zdola nahoru
 
@@ -70,7 +83,7 @@ export const glassLook = {
   board: (skin: 1 | 2 | 3 | 4) => at(`board-${skin}`),
   parcel: (skin: 1 | 2 | 3 | 4 | 5, kind: 'a' | 'b' | 'c') => at(`parcel-${skin}-${kind}`),
   dock: (kind: 'a' | 'b' | 'c', side: 'n' | 'e' | 's' | 'w') => at(`dock-${kind}-${side}`),
-  magnet: (side: 'n' | 'e' | 's' | 'w') => at(`holder-${side}`),
+  magnet: (side: 'n' | 'e' | 's' | 'w', down: boolean) => at(`holder-${side}${down ? '-down' : ''}`),
   crate: at('crate'), wall: at('wall'), switch: at('switch'),
   gate: (open: boolean) => at(open ? 'gate-open' : 'gate-closed'),
   star: (won: boolean) => at(won ? 'star' : 'star-empty'),
@@ -83,7 +96,7 @@ Vzhledy: zásilky 1 Sklo, 2 Opál, 3 Led, 4 Jantar, 5 Obsidián; deska 1 Čiré 
 
 ## Kdy co načíst
 
-1. **Před první úrovní:** pozadí světa, nasazená deska, tři nasazené zásilky, `holder-*`, `wall`, a doky, které úroveň má.
+1. **Před první úrovní:** pozadí světa, nasazená deska, tři nasazené zásilky, `holder-*` i s `-down`, `wall`, a doky, které úroveň má.
 2. **Hned potom na pozadí:** zbylé doky, `crate`, `switch`, `gate-*`, `star`, `star-empty`.
 3. **Až při otevření:** `shop-*` v obchodě, `chest*` u truhly a denní odměny, jiný vzhled při nasazení, pozadí dalšího světa při jeho první úrovni.
 
