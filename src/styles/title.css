@@ -139,6 +139,7 @@
 }
 @media (min-aspect-ratio: 20/21) and (max-height: 350px) {
   .title-play small { display: none; }
+  .title-play { width: clamp(200px, 40vw, 290px); }
 }
 
 /* What comes next stands beside the board, from an aspect ratio of 1.5 and a height of 560. */

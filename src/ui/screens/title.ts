@@ -10,7 +10,9 @@ import { glassLook } from '../images.ts'
 import { lookName, shopPicture } from '../looks.ts'
 
 // The small board of the title: one parcel rides into its dock, again and again.
-const previewLevel: Level = { ...parseBoard(0, ['..B..', '...C.', '.A.X#'], ['N2A', 'E1B', 'W2C', 'N5', 'S4']), minimum: 1 }
+// The title shows a board of 5 × 3 on a wide screen and one of 3 × 3 on a portrait screen.
+const wideLevel: Level = { ...parseBoard(0, ['..B..', '...C.', '.A.X#'], ['N2A', 'E1B', 'W2C', 'N5', 'S4']), minimum: 1 }
+const squareLevel: Level = { ...parseBoard(0, ['B..', '..C', '.A#'], ['N2A', 'E1B', 'W2C', 'S3']), minimum: 1 }
 const previewLoop = 4800
 const previewSpan = { columns: 1.64, rows: 1.98, largest: 190 }
 
@@ -176,12 +178,12 @@ export function createTitleScreen() {
     stage.replaceChildren()
   }
 
-  // The board of the title is 5 × 3, and a portrait screen turns it to 3 × 5.
-  let shownSize = { columns: previewLevel.width, rows: previewLevel.height }
+  let shownSize = { columns: wideLevel.width, rows: wideLevel.height }
 
   function showPreview(look: BoardLook, flipped: boolean, still: boolean) {
     stopPreview()
-    shownSize = flipped ? { columns: previewLevel.height, rows: previewLevel.width } : { columns: previewLevel.width, rows: previewLevel.height }
+    const previewLevel = flipped ? squareLevel : wideLevel
+    shownSize = { columns: previewLevel.width, rows: previewLevel.height }
     const board = createBoard(previewLevel, () => undefined, { look, flipped })
     // The title is a picture: the game's own board description stays with the game.
     board.element.querySelector('#board-layout')?.remove()
