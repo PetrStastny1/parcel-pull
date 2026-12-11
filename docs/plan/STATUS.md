@@ -1,30 +1,41 @@
 # Stav projektu: předělávka vzhledu, pocitu a odměn
 
-Předchozí stav (100 úrovní) je v historii gitu a v [REPORT.md](REPORT.md).
+Předchozí stav (100 úrovní) je v historii gitu. Plán: [PLAN.md](PLAN.md), rozhodnutí: [LOG.md](../decisions/LOG.md).
 
-Větev návrhu: `design/redesign-variants` (varianty, do `main` se nemerguje celá). Stavba půjde z `main` do `release/redesign`, z variant se přenese jen vybraná do `docs/design/approved/`.
+Integrační větev `release/redesign` (`.worktrees/release`). Vzhled: **Sklo** (Petr, 10. 12.). Varianty zůstávají na `design/redesign-variants`, do `main` nejdou.
+Oprávnění: push, PR a `gh pr merge` po zeleném CI a kontrole celku bez blockeru a majoru; bez force.
 
-## Hotovo (10. 12. 2026)
-- Průzkum žánru `docs/design/RESEARCH.md`, bible `docs/design/STYLE.md` (návrh pro všechny varianty).
-- Varianty A (hračkové překladiště), B (městečko), C (dřevěná magnetická hra) v `docs/design/variants/`, zadání `SPEC.md`.
-- Kritik navrhl 3 úpravy hratelnosti: 1. jedno klepnutí = celá jízda, 2. víc zásilek od barvy (vyžaduje 1), 3. konec skryté prohry (tahy jen pro hvězdy). Manažer ověřil řešičem: při celé jízdě zůstane řešitelných 45 ze 100 desek, průměrné minimum 9,1 tahu (dnes 18,6 na všech 100).
+## Hotovo
+- WP-R (pravidla jízdy, 100 úrovní, 0 z 92 triviálních) a WP-S (uložení v5, odměny v logice) zkontrolované a sloučené. WP-F (průběh hry, rozdělení obrazovek) zkontrolovaný a sloučený; placená nápověda v návodu (major) a měření výkonu se opravuje ve V1. CI na Linuxu zelené (3 min).
+- Design Skla: STYLE, FEEL, approved/, deska a dílky. Schválil manažer.
 
-## Rozhodnuto a běží
-- První tři varianty odmítnuté (dětské). Nové tři (Sklo, Bonbon, Kraft) v `docs/design/variants2/`.
-- Hratelnost: 1 ano, 2 později, 3 ano. Plán schválil arbitr (PLAN.md).
-- Vlna 1: `wp/rules` (.worktrees/rules), `wp/save` (.worktrees/save). Zadání v `.handoff/TASK.md` worktree.
+## Běží (11. 12., 9:40)
+Nové zadání Petra (LOG 11. 12.): herní HUD místo bočního panelu a prostředí skladu v pozadí, vzor `pruzkum/parcel-pull-napady/kuba-game-ui-ux.png`.
+Integrační větev vzhledu je `wp/look` (`.worktrees/look`): V0–V3, návrh D3 a nová deska jsou v ní sloučené. Agenti (pokračovat přes SendMessage, nespouštět nové):
+- V1 `a1be41c047f22f136` (sonnet) ve `wp/look`: e2e po předělávce, krátké telefony. CI celé sady běží pushem do `backup/look`.
+- Opravy z review `a6e3547b846fadf3e` (opus) ve `wp/look-fix`: 2 majory + 3 související (zadání `.handoff/TASK.md`).
+- Dotažení na konečný návrh `a73c221ab1ee24bd3` (sonnet) ve `wp/look-d3`.
+- D2 obrázky `a7258e1e32b49f2e3` (opus) ve `wp/design`: zbývá board-3, zásilky 2–5, náhledy obchodu, pak komprese.
+- D3 návrh `ae4e6568c40e0097b` (opus) hotový, `wp/design-hud` 355e224 (sloučeno ve `wp/look-d3`).
+- Review vzhledu c2e082a (sonnet): 2 majory (opravují se), minory níže.
 
-## Vzhled
-- Vybrané **Sklo** (10. 12., 23:10). Předloha: `docs/design/prototype/` (z `variants2/sklo` na větvi `design/redesign-variants`).
-- Otevřený bod na první aktualizaci: vzhled „Noční sklad“ (tmavá varianta Bonbon z téže větve) jako nejdražší položka obchodu.
+- Varianty podle `kuba-vzor-parcel-pull.jpg` (souběžně, stavbu nemění): `design/variants-v3`, `.worktrees/variants3/docs/design/variants4/{usvit,pristav}`, zadání `.handoff/TASK2.md` tamtéž. První pokus (terminal, potrubi) Petr odmítl. Po kontrole proti předloze poslat řediteli na „main“.
+- Agenti variant: usvit `a7aa5c9b2374a7318`, pristav `a0f77c6c59b5c599a` (opus). Hra na desktopu u obou schválená proti předloze.
+
+## Pro Petrův souhrn
+- Zastavení limitem: 1 (11. 12. asi 0:03–0:40, navázáno 7:52).
+- Co změnily herní skilly (game-ui-ux, game-feel, create-game-assets, puzzle): doplnit podle hlášení agentů.
+- Kde najít varianty: `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
 
 ## Potom
-1. Designér: `approved/`, dočištěná bible, `FEEL.md`, zbylé obrazovky (schvaluje manažer).
-2. `PLAN.md` a arbitr. Známé body pro plán: načítání profilu dnes zahazuje výsledek s méně tahy, než je minimum desky, takže změna desek by zamkla úrovně (nutná migrace); reklama „+5 tahů“ závisí na limitu tahů; desku na výšku překlopit podle úhlopříčky.
-3. Vlny balíčků podle plánu, kontrola celku, PR, CI.
+1. Do `wp/look` sloučit `wp/look-fix`, `wp/look-d3` a `wp/design`; zelené CI na `backup/look`; vizuální kontrola (sonnet).
+2. `wp/look` do `release/redesign`, odstranit worktree.
+3. Kontrola celku (reviewer opus, QA, Codex, designér, výkon), PR s tabulkou `docs/game/DIFFICULTY.md`, CI, merge, Pages.
+4. Balíček pro CrazyGames do `../parcel-pull-balicky/`, `REPORT.md`.
 
-## Průběh (10. 12., 23:05)
-- WP-R hotový na `wp/rules` (a59d5b7): 100 úrovní, 0 z 92 triviálních. Běží review. 5 testů v `src/game/run.test.ts` čeká na sloučení s WP-S.
-- WP-S na `wp/save` (6af139d): review Opus + Codex našlo blocker (nový klíč uložení) a 4 majory, opravuje vývojář na Opusu (pojistka). Pak sloučit oba balíčky do `release/redesign` najednou (release se pushem nasazuje jen po sloučení obou).
-- Další: WP-F (README ř. 29 odkazuje na zrušený `--selection`, BRIEF §6 a §15 mluví o starých návodech 41/53/65, `moveLimit` smazat, e2e na nové úrovně).
-- Brána vzhledu 2. kolo odeslaná (Sklo doporučené). Čeká se na výběr.
+## Otevřené body
+- Vzhled „Noční sklad“ (tmavá varianta Bonbon) jako nejdražší položka obchodu v první aktualizaci; „vláček“ (víc zásilek od barvy) později.
+- Minor WP-S: pauza 60 s mezi videi běží od žádosti o video, ne od jeho konce.
+- Minor WP-R: test prvků světa 61–80 je méně přesný, než by mohl být.
+- Přiměřenost úrovní 6–10 pro lidi a plynulost na slabém Chromebooku nejsou ověřené.
+- Minor z review vzhledu: předčítání pozadí jiného světa a náhledu v obchodě, mrtvý kód (`returnTo` game, `loadFailed`, `data-parcel`/`data-board`, nepoužité prvky v `dialog.ts` a `base.css`), duplicitní `countedKey` v `chestCard`, ikona hlasitosti v pauze, pozadí kreslené vícekrát, jedna barva mimo tokeny.
