@@ -105,3 +105,4 @@
 | 11. 12. 2026 | Rozpočet prvního stažení | Limit 500 kB (BRIEF §14) zůstává. Arbitr doporučil 800 kB, ale po kompresi a odložení obrázků, které úroveň 1 nepotřebuje, vychází 296 kB a hratelné za 1,84 s. | Petr zakázal zvedat tolerance a nebylo to potřeba. | Ne. |
 | 11. 12. 2026 | Denní odměna: létající mince | Zůstávají podle BRIEF, i když je FEEL nepopisuje. Vývojáři systém oprávnění zamítl úpravu testu a karty závěru kampaně; neobchází se to. | Malá věc, nejde o chybu hry. | Ne. |
 | 11. 12. 2026 | Obaly | Zůstávají výrazné fialové obaly z návrhu, i když má hra světlý sklad. | Petr: obal „výraznější a barevnější než hra“. | Ano. |
+| 11. 12. 2026 | Merge předělávky | PR #29 sloučen do `main` po zeleném CI a čisté kontrole celku; test, který padal jen na pomalém stroji, odhalil chybu hry (pruh zhasl před koncem jízdy), opraveno ve hře a test zpřísněn. | Petrovo povolení z 10. 12. 2026. | Ne. |
