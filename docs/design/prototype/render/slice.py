@@ -29,4 +29,4 @@ keep = np.r_[0:RIM, RIM + CELL:RIM + NEXT, RIM + 3 * CELL:2 * RIM + 3 * CELL]
 a = a[keep][:, keep]
 alpha = np.clip(a[..., 3:], 0, 255)
 rgb = np.where(alpha > 0.5, a[..., :3] / np.maximum(alpha, 0.5) * 255, 0)
-Image.fromarray(np.clip(np.concatenate([rgb, alpha], -1) + 0.5, 0, 255).astype(np.uint8)).save(sys.argv[2], quality=90, method=6)
+Image.fromarray(np.clip(np.concatenate([rgb, alpha], -1) + 0.5, 0, 255).astype(np.uint8)).save(sys.argv[2], quality=88, alpha_quality=90, method=6)
