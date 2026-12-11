@@ -39,7 +39,7 @@ const screens={
  },
  result(){
   screens.hud(60);if(!P)screens.tally(8)
-  paper(`<h1>Úroveň 38${P?'<br>':' '}hotová</h1><p>Nejkratší možná cesta</p><hr><dl><div><dt>Tahy</dt><dd class="num">8</dd></div><div><dt>Mince</dt><dd class="num">${coin}+15</dd></div></dl><hr><div class="next"><div><span>Vzhled Opál</span><span class="num">35 / 50</span></div><i><b style="width:70%"></b></i></div>${mark(P?96:158)}`)
+  paper(`<h1>Úroveň 38${P?'<br>':' '}hotová</h1><p>Nejkratší možná cesta</p><hr><dl><div><dt>Tahy</dt><dd class="num">8</dd></div><div><dt>Mince</dt><dd class="num">${coin}+15</dd></div></dl><hr><div class="next"><div><span>Vzhled Opál</span><span class="num">35 / 50</span></div><i><b style="width:70%"></b></i></div>${mark(P?96:132)}`)
   key('again','restart','Hrát znovu',.48);key('levels','grid','Úrovně',.46)
   pill('next',`Další úroveň${svg('play')}`,P?27:36,'Další úroveň')
   pill('twice',`${svg('film')}<span class="num">+15</span>${coin}`,P?20:20,'Zdvojit mince za video, +15')

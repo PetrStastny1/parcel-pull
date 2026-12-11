@@ -2,7 +2,7 @@
 import json, sys
 kind, f = sys.argv[1:]
 desk = kind == 'desktop'
-W, H, P, cz, bz, cols, rows, RIM = (1440, 900, 107, 3.88, 4.72, 5, 4, 0.80) if desk else (390, 844, 63, 6.0, 5.82, 4, 5, 0.72)
+W, H, P, cz, bz, cols, rows, RIM = (1440, 900, 107, 3.88, 4.72, 5, 4, 0.80) if desk else (390, 844, 63, 6.0, 5.84, 4, 5, 0.80)
 D, SH, wz = 13.0, 0.26, 0.235
 mags = [('N', 1), ('W', 0), ('E', 1), ('S', 3)]
 if not desk:

@@ -13,9 +13,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PH = os.path.join(os.path.dirname(HERE), 'ph')
 SH = 0.26
 DESK = KIND == 'desktop'
-RIM = 0.80 if DESK else 0.72
+RIM = 0.80
 C = dict(W=1440, H=900, P=107, cz=3.88, bz=4.72, cols=5, rows=4, fb=0.33, yaw=-15, half=12, rise=4.6, top=11.5, end=62) if DESK else \
-    dict(W=390, H=844, P=63, cz=6.0, bz=5.82, cols=4, rows=5, fb=0.12, yaw=0, half=7.2, rise=7.5, top=16.5, end=22)
+    dict(W=390, H=844, P=63, cz=6.0, bz=5.84, cols=4, rows=5, fb=0.12, yaw=0, half=7.2, rise=7.5, top=16.5, end=22)
 D = 13.0
 if SCREEN == 'result' and not DESK:
     C['bz'] += 1.0
