@@ -5,7 +5,7 @@ import { completed, seed } from './saves.ts'
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
-const sizes = [[390, 844], [360, 740], [844, 390], [821, 462], [568, 320], [1366, 768], [1440, 900], [1920, 1080]]
+const sizes = [[390, 844], [360, 740], [844, 390], [821, 462], [568, 320], [1366, 768], [1440, 900], [1920, 1080], [320, 480], [320, 568], [375, 553]]
 
 async function inside(page: Page, selector: string, width: number, height: number) {
   const box = await page.locator(selector).first().boundingBox()
@@ -23,7 +23,8 @@ for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
       if (level > 1) await seed(page, { results: completed(level - 1) })
       await page.goto('/')
-      await page.getByRole('button', { name: level > 1 ? en.continue : en.play, exact: true }).click()
+      // A new player goes straight into level 1.
+      if (level > 1) await page.getByRole('button', { name: en.continue, exact: true }).click()
       await expect(page.locator('.level-label')).toHaveText(`Level ${level}`)
       const portrait = height > width * 1.05
       // The hall fills the window with a 12 px margin and shows the picture made for the orientation.
@@ -36,8 +37,16 @@ for (const [width, height] of sizes) {
       expect(picture.includes('-tall')).toBe(portrait)
       expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]))
         .toEqual([width, height])
-      for (const selector of ['.level-label', '.purse', '.moves', '.score', '.gauge', '.cargo', '.act-undo', '.act-restart', '.nav-home', '.nav-pause']) {
+      // A short phone has no room for the gauge under the stars.
+      const hud = ['.level-label', '.purse', '.moves', '.score', '.cargo', '.act-undo', '.act-restart', '.nav-home', '.nav-pause']
+      for (const selector of portrait && height < 640 ? hud : [...hud, '.gauge']) {
         await inside(page, selector, width, height)
+      }
+      // Every magnet is a 44 px target along its edge as well as across it.
+      for (const magnet of await page.locator('.board .magnet').all()) {
+        const box = await magnet.boundingBox()
+        expect(box!.width).toBeGreaterThanOrEqual(44)
+        expect(box!.height).toBeGreaterThanOrEqual(44)
       }
       // The board and its frame stay whole in the window.
       const cell = await page.locator('.stage').evaluate((stage) => parseFloat(getComputedStyle(stage).getPropertyValue('--cell')))

@@ -188,6 +188,23 @@ html[data-orient='portrait'] .lesson { left: 16px; right: 16px; }
   html[data-orient='portrait'] :is(.nav-home, .nav-pause) { --d: 46px; }
 }
 
+/* A short phone: the pills and the number share the top row, the stars and goals sit under it, the keys are lower. */
+html[data-orient='portrait'][data-short] { --edge: 8px; --chip: 40px; --chip-text: 17px; --cap: 13px; --goal: 28px; --star-size: 24px; }
+html[data-orient='portrait'][data-short] .tally {
+  top: max(8px, env(safe-area-inset-top));
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  grid-template-rows: var(--chip) auto;
+  gap: 6px 8px;
+}
+html[data-orient='portrait'][data-short] .moves-label,
+html[data-orient='portrait'][data-short] .gauge { display: none; }
+html[data-orient='portrait'][data-short] .score { grid-area: 2 / 1 / 3 / 3; grid-auto-flow: column; align-items: center; gap: 8px; }
+html[data-orient='portrait'][data-short] .cargo { grid-area: 2 / 3; }
+html[data-orient='portrait'][data-short] .keys { bottom: max(8px, env(safe-area-inset-bottom)); gap: 6px; --d: 46px; }
+html[data-orient='portrait'][data-short] .act-hint { --d: 54px; }
+html[data-orient='portrait'][data-short] :is(.nav-home, .nav-pause) { --d: 46px; }
+html[data-orient='portrait'][data-short] .lesson { font-size: 16px; }
+
 /* Wide: the four corners and the two wings beside the board. */
 html[data-orient='land'] {
   --edge: clamp(16px, 2.2vh, 28px);

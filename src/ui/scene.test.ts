@@ -4,7 +4,7 @@ import { boardFit } from './scene.ts'
 
 // Board sizes of the campaign as columns × rows on a landscape screen; a portrait screen mirrors them.
 const boardSizes = [[3, 2], [4, 3], [4, 4], [5, 3], [5, 4]]
-const windows = [[390, 844], [360, 740], [844, 390], [821, 462], [568, 320], [1366, 768], [1440, 900], [1920, 1080]]
+const windows = [[390, 844], [360, 740], [844, 390], [821, 462], [568, 320], [1366, 768], [1440, 900], [1920, 1080], [320, 480], [320, 568], [375, 553]]
 
 test('fits every board on every required window, whole, in the free space and clear of the panel', () => {
   for (const [width, height] of windows) {
@@ -20,7 +20,7 @@ test('fits every board on every required window, whole, in the free space and cl
         assert.ok(fit.x - reach >= -0.5 && fit.x + fit.width + reach <= width + 0.5, where)
         assert.ok(fit.y - reach >= -0.5 && fit.y + fit.height + reach <= height + 0.5, where)
         if (portrait) {
-          assert.ok(fit.y + fit.height + 0.72 * fit.cell <= height - (width < 600 ? 102 : 124) + 0.5, where)
+          assert.ok(fit.y + fit.height + 0.72 * fit.cell <= height - (fit.short ? 68 : width < 600 ? 102 : 124) + 0.5, where)
         } else {
           // The HUD stands in the wings, which stay at least 108 px (low window) or 196 px wide.
           assert.ok(fit.wing >= (fit.layout === 'low' ? 108 : 196) - 1, where)
@@ -30,10 +30,20 @@ test('fits every board on every required window, whole, in the free space and cl
   }
 })
 
-test('keeps every cell a 44 px touch target on a 360 × 740 phone', () => {
-  for (const [columns, rows] of boardSizes) {
-    const fit = boardFit(360, 740, rows, columns, true)
-    assert.ok(fit.cell >= 44, `${columns}×${rows}: ${fit.cell}`)
+// The teaching boards are the small ones, so only they carry a lesson line.
+const lessonSizes = [[3, 2], [4, 3]]
+
+test('keeps every cell a 44 px touch target on the phones, short ones included', () => {
+  for (const [width, height] of [[360, 740], [320, 480], [320, 568], [375, 553], [390, 844]]) {
+    for (const [columns, rows] of boardSizes) {
+      const fit = boardFit(width, height, rows, columns, false)
+      assert.ok(fit.cell >= 44, `${columns}×${rows} on ${width}×${height}: ${fit.cell}`)
+      assert.equal(fit.short, height < 640)
+    }
+    for (const [columns, rows] of lessonSizes) {
+      const fit = boardFit(width, height, rows, columns, true)
+      assert.ok(fit.cell >= 44, `${columns}×${rows} with a lesson on ${width}×${height}: ${fit.cell}`)
+    }
   }
 })
 

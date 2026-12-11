@@ -108,7 +108,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: copy.levels, exact: true }).click()
       await page.locator('[data-level="2"]').click()
-      await expect(page.getByText(copy.level.replace('{count}', '2'), { exact: true })).toBeVisible()
+      await expect(page.locator('.level-label')).toHaveText(copy.level.replace('{count}', '2'))
       expect(await loadingSignals(page)).toEqual(['loadingStart', 'loadingStop'])
     })
 

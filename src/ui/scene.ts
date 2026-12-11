@@ -4,6 +4,8 @@ export type BoardFit = {
   layout: Layout
   // The wings are narrow: the keys stack in a column of two.
   snug: boolean
+  // A portrait window under 640 px high: the pills and the number share one row and the keys get lower.
+  short: boolean
   cell: number
   x: number
   y: number
@@ -26,12 +28,13 @@ const between = (low: number, value: number, high: number) => Math.max(low, Math
 export function boardFit(width: number, height: number, columns: number, rows: number, lesson: boolean): BoardFit {
   const portrait = height > width * 1.05
   const low = !portrait && height < 560
+  const short = portrait && height < 640
   const layout: Layout = portrait ? 'portrait' : low ? 'low' : 'land'
-  const lessonHeight = lesson ? (portrait ? 60 : low ? 40 : 64) : 0
-  const big = portrait ? Math.round(between(66, height * 0.125, width < 600 ? 112 : 136)) : 0
+  const lessonHeight = lesson ? (short ? 40 : portrait ? 60 : low ? 40 : 64) : 0
+  const big = short ? 38 : portrait ? Math.round(between(66, height * 0.125, width < 600 ? 112 : 136)) : 0
   // What the HUD takes above and below the board.
-  const top = portrait ? 12 + (width < 600 ? 68 : 86) + big * 0.72 + (width < 600 ? 38 : 48) : low ? 6 : 14
-  const foot = portrait ? (width < 600 ? 102 : 124) : low ? 6 : 14
+  const top = short ? 90 : portrait ? 12 + (width < 600 ? 68 : 86) + big * 0.72 + (width < 600 ? 38 : 48) : low ? 6 : 14
+  const foot = short ? 68 : portrait ? (width < 600 ? 102 : 124) : low ? 6 : 14
   const minimumWing = portrait ? 0 : low ? 108 : 196
   const roomWidth = width - 2 * Math.max(minimumWing, 2)
   const roomHeight = height - top - lessonHeight - foot
@@ -44,6 +47,7 @@ export function boardFit(width: number, height: number, columns: number, rows: n
   const wing = Math.round(x - (frameShare + holderOverhang) * cell)
   return {
     layout,
+    short,
     snug: !portrait && wing < (low ? 190 : 210),
     cell,
     x,

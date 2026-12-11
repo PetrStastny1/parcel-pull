@@ -207,6 +207,7 @@ function layoutGame() {
   root.dataset.orient = fit.layout === 'portrait' ? 'portrait' : 'land'
   root.dataset.layout = fit.layout
   root.toggleAttribute('data-snug', fit.snug)
+  root.toggleAttribute('data-short', fit.short)
   root.style.setProperty('--wing', `${fit.wing}px`)
   root.style.setProperty('--big', `${fit.big}px`)
   stage.style.left = `${fit.x}px`
@@ -908,7 +909,7 @@ function renderDialog(focus = true) {
       dialog.querySelector<HTMLElement>('.level-grid button:enabled, .dialog-actions button, .switch-row')
     const target = action ?? dialog.querySelector('h1')
     if (target && !action) target.tabIndex = -1
-    target?.focus()
+    target?.focus({ focusVisible: keyboardInput })
   }
 }
 
@@ -1072,7 +1073,8 @@ async function enter(id: number, reset = false) {
   updatingRun = true
   // The gameplay loop is chosen before the tap unlocks audio, so the menu loop never starts on the way out of the title.
   audio.setTrack('gameplay')
-  audio.unlock()
+  // The first board of a new player opens without a tap, and sound waits for one.
+  if (navigator.userActivation.isActive) audio.unlock()
   const afterAd = screen === 'ad'
   const entered = levels[id - 1]
   // A fast table load keeps the previous screen; only a slow one shows the loading dialog.

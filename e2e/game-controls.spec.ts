@@ -248,6 +248,7 @@ test.describe('vibration', () => {
       Object.defineProperty(Navigator.prototype, 'vibrate', { value: undefined })
     })
     await page.goto('/')
+    await button(page, en.pause).tap()
     await button(page, en.settings).tap()
     await expect(page.getByRole('switch', { name: en.vibration })).toHaveCount(0)
   })

@@ -37,11 +37,8 @@ async function checkFit(page: Page) {
 
   for (const button of await page.getByRole('button').all()) {
     const bounds = await button.boundingBox()
-    const target = (await button.evaluate((element) => element.classList.contains('magnet')))
-      // A magnet is as long as one cell along its edge, so only its width across the edge is held to 44 px.
-      ? Math.max(bounds?.width ?? 0, bounds?.height ?? 0)
-      : Math.min(bounds?.width ?? 0, bounds?.height ?? 0)
-    expect(target).toBeGreaterThanOrEqual(44)
+    expect(bounds?.width).toBeGreaterThanOrEqual(44)
+    expect(bounds?.height).toBeGreaterThanOrEqual(44)
   }
 }
 
@@ -138,8 +135,8 @@ test('restores the fifth board, marks the dead end, and accepts Undo and Restart
   }
 
   await pull(page, 'E3')
-  const parcelA = page.locator('.parcel[data-parcel="A"]')
-  const parcelB = page.locator('.parcel[data-parcel="B"]')
+  const parcelA = page.locator('.game .parcel[data-parcel="A"]')
+  const parcelB = page.locator('.game .parcel[data-parcel="B"]')
   await expect(parcelA).toHaveCSS('--column', '2')
   await expect(parcelB).toHaveCSS('--column', '3')
   await expect(moves(page, 1)).toBeVisible()
@@ -184,7 +181,6 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }
 test('completes levels one and two with the keyboard and visible focus', async ({ page }) => {
   await seed(page, {})
   await page.goto('/')
-  await action(page, 'Play').press('Enter')
 
   await expect(magnet(page, 'W1A')).toBeFocused()
   await expect(magnet(page, 'W1A')).toHaveCSS('outline-style', 'solid')
@@ -280,7 +276,6 @@ test.describe('Czech compact layout', () => {
     const viewports = [{ width: 320, height: 480 }, { width: 568, height: 320 }]
     await page.setViewportSize(viewports[0])
     await page.goto('/')
-    await action(page, 'Hrát').click()
     for (const viewport of viewports) {
       await page.setViewportSize(viewport)
       await checkFit(page)
