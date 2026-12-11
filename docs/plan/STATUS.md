@@ -16,7 +16,7 @@ Vzhled Skla i opravy první části kontroly celku jsou v `release/redesign` (CI
 - Designér buildu `a9eae701888b349fa` (opus): zbývající obrazovky. Reviewer `a50f42371e5c53c30` (opus): zbývá ověřit opravy.
 - D2 `a7258e1e32b49f2e3` (opus), `wp/design`: komprese obrázků; pak `cp docs/design/assets/game/*.webp public/img/`.
 
-- Varianty podle `kuba-vzor-parcel-pull.jpg` (souběžně, stavbu nemění): `design/variants-v3`, `.worktrees/variants3/docs/design/variants4/{usvit,pristav}`, zadání `.handoff/TASK2.md` tamtéž. První pokus (terminal, potrubi) Petr odmítl. Po kontrole proti předloze poslat řediteli na „main“.
+- Varianty podle nové předlohy (souběžně, stavbu nemění): `design/variants-v3`, `.worktrees/variants3/docs/design/variants4/{usvit,pristav}`, zadání `.handoff/TASK2.md` tamtéž. První pokus (terminal, potrubi) Petr odmítl. Po kontrole proti předloze poslat řediteli na „main“.
 - Agenti variant: usvit `a7aa5c9b2374a7318`, pristav `a0f77c6c59b5c599a` (opus). Hra na desktopu u obou schválená proti předloze.
 
 ## Pro Petrův souhrn
