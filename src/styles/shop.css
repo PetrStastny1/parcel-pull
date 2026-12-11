@@ -127,6 +127,7 @@ dialog.game-dialog[data-screen='shop'] .dialog-details {
 @media (min-aspect-ratio: 20 / 21) and (max-height: 559px) {
   .shop-side { gap: 6px; }
   .shop-side > .dialog-header { height: 44px; }
+  .shop-side .icon-button { width: 44px; height: 44px; }
   .shop-wallet { height: 44px; padding: 0 12px; font-size: 16px; }
   .shop-heading { margin-bottom: 2px; font-size: 14px; }
   .shop-tiles { gap: 6px; }
@@ -139,6 +140,7 @@ dialog.game-dialog[data-screen='shop'] .dialog-details {
   .shop-deal .primary { min-height: 46px; padding: 0 18px; font-size: 19px; }
 }
 @media (min-aspect-ratio: 20 / 21) and (max-height: 350px) {
+  .shop-side { gap: 4px; }
   .shop-tile { height: 56px; padding-bottom: 2px; }
   .shop-thumb { height: 30px; }
   .shop-thumb img { width: 34px; height: 34px; }

@@ -8,13 +8,13 @@ test.use({ locale: 'en-US', reducedMotion: 'reduce', hasTouch: true })
 const english = {
   close: 'Close', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
   levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
-  won: 'Level 2 complete', summary: 'All levels complete', moves: 'Moves',
+  won: 'Level 2 done', summary: 'All 100 levels', moves: 'Moves', openChest: 'Open the chest',
   completed: 'Completed levels', stars: 'Earned stars',
 }
 const czech: typeof english = {
   close: 'Zavřít', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
   levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
-  won: 'Úroveň 2 dokončena', summary: 'Všechny úrovně dokončeny', moves: 'Tahů',
+  won: 'Úroveň 2 hotová', summary: 'Všech 100 úrovní', moves: 'Tahů', openChest: 'Otevřít truhlu',
   completed: 'Dokončené úrovně', stars: 'Získané hvězdy',
 }
 
@@ -32,12 +32,13 @@ function magnet(page: Page, id: string) {
   return page.locator(`[data-magnet="${id}"]`)
 }
 
-async function checkDialog(page: Page, labels: typeof english, name: string) {
+// Results, the chest and the finale have no Menu button: the cross leads home.
+async function checkDialog(page: Page, labels: typeof english, name: string, menu = true) {
   const dialog = page.getByRole('dialog', { name })
   const close = dialog.locator('.dialog-close')
   await expect(close).toHaveAccessibleName(labels.close)
   await expect(close).toBeInViewport({ ratio: 1 })
-  await expect(dialog.getByRole('button', { name: labels.menu, exact: true })).toBeInViewport({ ratio: 1 })
+  if (menu) await expect(dialog.getByRole('button', { name: labels.menu, exact: true })).toBeInViewport({ ratio: 1 })
   const bounds = await dialog.boundingBox()
   const target = await close.boundingBox()
   if (!bounds || !target) throw new Error('Dialog and close button must be visible')
@@ -149,8 +150,8 @@ for (const { locale, labels, viewport, method } of cases) {
       await button(page, labels.continue).click()
       await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 0`)
       for (const id of ['W1', 'S1A']) await magnet(page, id).click()
-      await checkDialog(page, labels, labels.won)
-      await dismiss(page, labels, method)
+      await checkDialog(page, labels, labels.won, false)
+      await dismiss(page, labels, method === 'menu' ? 'close' : method)
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
@@ -166,8 +167,11 @@ for (const { locale, labels, viewport, method } of cases) {
       await page.reload()
       await button(page, labels.continue).click()
       for (const move of route.moves) await magnet(page, move.magnet.id).click()
-      await checkDialog(page, labels, labels.summary)
-      await dismiss(page, labels, method)
+      // The last level is a tenth one: its chest comes before the end of the campaign.
+      await dialogButton(page, labels.openChest).click()
+      await dialogButton(page, labels.continue).click()
+      await checkDialog(page, labels, labels.summary, false)
+      await dismiss(page, labels, method === 'menu' ? 'close' : method)
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 

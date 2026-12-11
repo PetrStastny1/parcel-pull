@@ -23,7 +23,7 @@ export type WonResult = {
   // Coins this win paid for its new stars and those a video doubled them with; zero when no star was new.
   earnedCoins: number
   doubledCoins: number
-  // The wallet without the chest of this win, which is paid only on its own card.
+  // The wallet as this card shows it: a chest of this win that is still closed is not in it yet.
   balance: number
   // What a video would add now; missing when there is nothing to double or no video to offer.
   doubling?: number
@@ -129,7 +129,7 @@ function trophy(result: WonResult, { copy }: Pane) {
 
 // The coins this card has just paid and what the wallet holds after them.
 function wallet(result: WonResult) {
-  if (result.view === 'chest') return { gained: result.chestCoins, balance: result.balance + result.chestCoins }
+  if (result.view === 'chest') return { gained: result.chestCoins, balance: result.balance }
   return { gained: result.earnedCoins + result.doubledCoins, balance: result.balance }
 }
 

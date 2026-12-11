@@ -141,6 +141,21 @@ dialog.game-dialog[data-screen='won'] .btn-video { min-height: 52px; font-size: 
 .won-more { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .won-more .action { min-height: 48px; border-radius: 24px; padding: 0 8px; font-size: 16px; white-space: nowrap; }
 
+/* A short phone: the title shares the row with the cross and the buttons give up some height. */
+@media (max-aspect-ratio: 20 / 21) and (max-height: 640px) {
+  dialog.game-dialog[data-screen='won'] { padding: 14px 12px 12px; }
+  dialog.game-dialog[data-screen='won'][open] { gap: 8px; }
+  dialog.game-dialog[data-screen='won'] .dialog-header { padding: 0 52px; min-height: 48px; align-items: center; }
+  dialog.game-dialog[data-screen='won'] h1 { font-size: 24px; }
+  dialog.game-dialog[data-screen='won'] .dialog-close { top: 10px; right: 10px; }
+  .dialog-details .won-subtitle { margin-top: 0; font-size: 14px; }
+  .won-pill { height: 46px; }
+  dialog.game-dialog[data-screen='won'] .primary { min-height: 54px; font-size: 20px; }
+  dialog.game-dialog[data-screen='won'] .btn-video, .won-more .action { min-height: 44px; font-size: 15px; }
+  .won-aside { gap: 8px; padding-top: 8px; }
+  .won-mini small { font-size: 12.5px; }
+}
+
 @media (min-aspect-ratio: 20 / 21) {
   dialog.game-dialog[data-screen='won'] {
     inset: 0;
