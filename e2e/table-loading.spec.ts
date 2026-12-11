@@ -199,3 +199,27 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
     })
   })
 }
+
+test.describe('pictures', () => {
+  test.use({ locale: 'en-US' })
+
+  test('starts the level without a picture that stalls for 10 s', async ({ page }) => {
+    await prepare(page)
+    await page.addInitScript(() => {
+      const decode = HTMLImageElement.prototype.decode
+      HTMLImageElement.prototype.decode = function () {
+        return this.src.includes('/wall.webp') ? new Promise(() => {}) : decode.call(this)
+      }
+    })
+    await page.clock.install()
+    await page.goto('/')
+    await page.getByRole('button', { name: en.levels, exact: true }).click()
+    await page.locator('[data-level="1"]').click()
+    const loading = page.getByRole('dialog', { name: en.levelLoading })
+    await expect(loading).toBeVisible()
+    await page.clock.fastForward(10_000)
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await page.locator('button[data-magnet="W1A"]').click()
+    await expect(page.locator('.moves-count')).toHaveText('1')
+  })
+})

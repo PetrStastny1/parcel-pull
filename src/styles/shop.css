@@ -1,5 +1,5 @@
 /* The shop (docs/design/STYLE.md, "Obchod"): the dialog is the whole screen, so it paints the world's background itself. */
-dialog.game-dialog[data-screen='shop']::backdrop { background: var(--bg-image) center / cover no-repeat, var(--bg); }
+dialog.game-dialog[data-screen='shop']::backdrop, .veil-ghost[data-screen='shop'] { background: var(--bg-image) center / cover no-repeat, var(--bg); }
 
 dialog.game-dialog[data-screen='shop'] {
   position: fixed;
@@ -162,9 +162,7 @@ dialog.game-dialog[data-screen='shop'] .dialog-details {
   .shop-deal .primary { min-height: 48px; padding: 0 14px; font-size: 19px; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  dialog.game-dialog[data-screen='shop'] { animation: shop-in .32s var(--ease); }
-  .shop-tile[data-bought] { animation: shop-bought .28s var(--spring); }
-}
+dialog.game-dialog[data-screen='shop'] { animation: shop-in .32s var(--ease); }
+.shop-tile[data-bought] { animation: shop-bought .28s var(--spring); }
 @keyframes shop-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes shop-bought { 40% { transform: scale(1.06); } }

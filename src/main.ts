@@ -191,16 +191,32 @@ function showHall(world = hallWorld) {
   setBackground(world, portraitScreen())
 }
 
+// Nothing happened in the game, so the turned board keeps the focus and the paid hint and announces nothing.
+function turnBoard() {
+  board.cancelDockAfterglows()
+  const turned = newBoard()
+  const sameMagnet = (element: Element | null | undefined) => element instanceof HTMLElement && board.element.contains(element)
+    ? turned.element.querySelector<HTMLElement>(`[data-magnet="${element.dataset.magnet}"]`)
+    : null
+  const focused = sameMagnet(document.activeElement)
+  const focusVisible = document.activeElement?.matches(':focus-visible')
+  dialogReturnFocus = sameMagnet(dialogReturnFocus) ?? dialogReturnFocus
+  board = turned
+  stage.replaceChildren(board.element)
+  board.show(run.positions)
+  board.describe(copy, run.positions)
+  showTutorial()
+  if (hintSince !== undefined) board.highlightHint(hintMagnet, copy('hintedMagnet'))
+  focused?.focus({ focusVisible })
+}
+
 function layoutGame() {
   const { innerWidth: width, innerHeight: height } = window
   showHall()
   if (game.hidden) return
   // The mirrored board turns with the screen; the state is the same.
   if (board.flipped !== portraitScreen()) {
-    board.cancelDockAfterglows()
-    board = newBoard()
-    stage.replaceChildren(board.element)
-    refreshBoard()
+    turnBoard()
   }
   const fit = boardFit(width, height, board.columns, board.rows, lessonKeys[level.id] !== undefined)
   const root = document.documentElement
@@ -250,6 +266,7 @@ function isCalm() {
 
 function applyMotion() {
   document.documentElement.toggleAttribute('data-calm', isCalm())
+  if (isCalm()) hall.style.transform = ''
 }
 
 function setReduceMotion(enabled: boolean) {
@@ -478,9 +495,9 @@ async function doubleDaily() {
     return
   }
   dailyAdFailed = true
-  showToast(copy('videoUnavailable'))
   updateAudio()
   renderDialog()
+  showToast(copy('videoUnavailable'))
 }
 
 function flyCoins(source: DOMRect | undefined) {
@@ -551,11 +568,11 @@ async function watchVideo() {
     rewardHint(magnet, 'rewarded')
   } else {
     videoUnavailable = true
-    showToast(copy('videoUnavailable'))
     screen = 'hint'
     updateAudio()
     updateHintButton()
     renderDialog()
+    showToast(copy('videoUnavailable'))
   }
 }
 
@@ -826,6 +843,7 @@ function fadeOutDialog() {
   for (const element of ghost.querySelectorAll('[id]')) element.removeAttribute('id')
   const veil = document.createElement('div')
   veil.className = 'veil-ghost'
+  veil.dataset.screen = dialog.dataset.screen
   veil.setAttribute('aria-hidden', 'true')
   document.body.append(veil, ghost)
   window.setTimeout(() => {
@@ -1056,12 +1074,12 @@ function pause(fromVisibility = false) {
 }
 
 // A stalled request would otherwise leave the input-blocking loading dialog open with no way out.
-const tableTimeoutMs = 10_000
+const loadTimeoutMs = 10_000
 
 function loadTable(entered: Level) {
   let timer: number | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = window.setTimeout(() => reject(new Error(`Level ${entered.id} table timed out`)), tableTimeoutMs)
+    timer = window.setTimeout(() => reject(new Error(`Level ${entered.id} table timed out`)), loadTimeoutMs)
   })
   // Once the race settles, a late table from this attempt resolves into nothing and cannot activate the board.
   return Promise.race([loadDistances(entered), timeout]).finally(() => window.clearTimeout(timer))
@@ -1085,7 +1103,7 @@ async function enter(id: number, reset = false) {
   let loaded: [DistanceTable, string[]]
   const pictures = boardPictures(entered, wornLook())
   try {
-    loaded = await Promise.all([loadTable(entered), loadPictures([glassLook.background(worldOf(entered.id), portraitScreen()), ...pictures.first])])
+    loaded = await Promise.all([loadTable(entered), loadPictures([glassLook.background(worldOf(entered.id), portraitScreen()), ...pictures.first], loadTimeoutMs)])
   } catch (error) {
     window.clearTimeout(slowLoad)
     failedEntry = { id, reset }
@@ -1101,7 +1119,7 @@ async function enter(id: number, reset = false) {
   const [table, missing] = loaded
   if (missing.length) reportError(new Error(`Pictures failed to load: ${missing.join(', ')}`))
   // The rest of the pictures come while the player looks at the first board.
-  void loadPictures([...pictures.later, glassLook.star(true), glassLook.star(false)])
+  void loadPictures([...pictures.later, glassLook.star(true), glassLook.star(false)], loadTimeoutMs)
   if (!afterAd) exitLevel()
   clearHint()
   dialogReturnFocus = undefined
@@ -1413,7 +1431,9 @@ if (platform.store && useSaveStore(platform.store)) {
   progress.daily = loaded.progress.daily
   progress.firstVisit = loaded.progress.firstVisit
   progress.doubling = loaded.progress.doubling
+  progress.reduceMotion = loaded.progress.reduceMotion
   progress.language = loaded.progress.language
+  applyMotion()
   storageAvailable = loaded.available && canWriteProgress()
   language = progress.language ?? language
   run = progress.run ?? freshRun(levels[0])

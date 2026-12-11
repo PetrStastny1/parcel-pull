@@ -240,6 +240,20 @@ test('an unfinished ad keeps the window with a notice and the plain reward', asy
   await expect(coins(page)).toHaveText('10')
 })
 
+test('an unfinished ad in a browser without popovers also returns to the window with the notice', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'popover')
+  })
+  await seed(page, profile())
+  await installPortal(page, 'cancelled')
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Double to/ }).click()
+  await expect(daily(page).getByText(en.videoUnavailable)).toBeVisible()
+  await page.getByRole('button', { name: /^Claim/ }).click()
+  await expect(coins(page)).toHaveText('10')
+})
+
 test('Double (ad) skips the ad when another tab already claimed the day', async ({ page }) => {
   await seed(page, profile())
   await installPortal(page, 'completed')

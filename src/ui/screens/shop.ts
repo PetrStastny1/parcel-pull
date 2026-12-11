@@ -31,7 +31,7 @@ function lookState({ coins, owned, equipped }: ShopState, item: Item): LookState
 
 // A small board for trying the looks on: three docks, a crate and three parcels, with nothing to play.
 const previewLevel = { ...parseBoard(0, ['.B.', 'AXC'], ['N1A', 'N2B', 'N3C', 'E1', 'W2']), minimum: 0 }
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-calm')
+const calm = () => document.documentElement.hasAttribute('data-calm')
 
 // The cell is the biggest whole pixel that fits the frame, docks and magnets into the stage.
 function fitPreview(stage: HTMLElement) {
