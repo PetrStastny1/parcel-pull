@@ -202,7 +202,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       else route.replaceChildren()
     }
     button.addEventListener('pointerenter', light(true))
-    button.addEventListener('focus', light(true))
+    // Focus given by the game or a click does not light the lane; only keyboard focus does.
+    button.addEventListener('focus', () => { if (button.matches(':focus-visible')) light(true)() })
     button.addEventListener('pointerleave', light(false))
     button.addEventListener('blur', light(false))
     let touchEndedOutside = false
