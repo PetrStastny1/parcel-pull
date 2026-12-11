@@ -88,8 +88,8 @@ function build(){
  const top=portrait?12+(W<600?68:86)+big*.72+(W<600?38:48):low?6:14,foot=portrait?W<600?102:124:low?6:14 // what the HUD takes above and below the board
  const wing=portrait?0:low?108:196                                           // free width each side of the board at least
  const room=[W-2*Math.max(wing,2),H-top-say-foot]
- s=Math.floor(Math.min(room[0]/(board.w+2*RIM+2*OUT),room[1]/(board.h+2*RIM+.5),190))
- const bw=s*board.w,bh=s*board.h,bx=Math.round((W-bw)/2),by=Math.round(top+say+(room[1]-s*(board.h+2*RIM+.46))/2+(RIM+.18)*s)
+ s=Math.floor(Math.min(room[0]/(board.w+2*RIM+2*OUT),room[1]/(board.h+1.98),190))
+ const bw=s*board.w,bh=s*board.h,bx=Math.round((W-bw)/2),by=Math.round(top+say+(room[1]-s*(board.h+1.98))/2+.84*s)
  const side=Math.round(bx-(RIM+OUT)*s)
  body.toggle('snug',!portrait&&side<(low?190:210))
  const root=document.documentElement.style
@@ -101,7 +101,7 @@ function build(){
  <div id="lvl" class="glass chip">Úroveň <span class="num">${id}</span></div><div id="purse" class="glass chip">${coin}<span class="num">${store.coins}</span></div>
  <div id="tally"></div>
  <div id="keys"><div id="nav">${key('home',I.home,'Domů')}${key('pause',I.pause,'Pauza')}</div><div id="acts">${key('undo',I.undo,'Krok zpět')}${key('hint',I.bulb,store.hints?`Nápověda, máš ${store.hints}`:video?'Nápověda za video':'Nápověda za 20 mincí',`<b class="price num">${store.hints?`${store.hints}×`:video?svg(I.film):`${coin}20`}</b>`)}${key('again',I.restart,'Od začátku')}</div></div>
- <div id="board" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px"><div class="lift"></div>${slab(board.w,board.h,s)}<svg id="path" aria-hidden="true"></svg></div>${say?`<p id="say" style="top:${portrait?top+2:low?4:12}px;height:${say}px">${lessons[id].text}</p>`:''}`
+ <div id="board" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px">${slab(board.w,board.h,s)}<svg id="path" aria-hidden="true"></svg></div>${say?`<p id="say" style="top:${portrait?top+2:low?4:12}px;height:${say}px">${lessons[id].text}</p>`:''}`
  game.inert=false
  const bd=game.querySelector('#board');nodes={mags:{}}
  const put=(src,c,z)=>{const e=el('p',`<img class="sp" src="${src}" alt="">`),[x,y]=px(c);e.style.transform=`translate(${x}px,${y}px)`;e.style.zIndex=z;bd.append(e);return e}
@@ -113,9 +113,9 @@ function build(){
   const[dx,dy]=step[m.side],v=dy!==0,deep=Math.max(44,(RIM+OUT)*s),w=v?s:deep,h=v?deep:s
   const x=v?m.index*s:(dx<0?-deep:bw),y=v?(dy<0?-deep:bh):m.index*s
   const cx=(v?(m.index+.5)*s:dx<0?-RIM/2*s:bw+RIM/2*s)-x,cy=(v?(dy<0?-RIM/2*s:bh+RIM/2*s):(m.index+.5)*s)-y
-  const sx=cx-(m.parcel?dx*.04*s:0),sy=cy-(m.parcel?dy*.04*s:0),reach=(m.parcel?.32:.035)*s,ax=cx+dx*reach,ay=cy+dy*reach-.05*s
+  const sx=cx-(m.parcel?dx*.04*s:0),sy=cy-(m.parcel?dy*.04*s:0),reach=(m.parcel?.32:.035)*s,ax=cx+dx*reach,ay=cy+dy*reach-(m.parcel?.05:.1)*s
   const glyph=m.toggle?`<span class="rock${v?'':' v'}" style="left:${ax}px;top:${ay}px"><b>${svg(I[m.side])}</b><b>${svg(I[opposite[m.side]])}</b></span>`:`<span class="ar" style="left:${ax}px;top:${ay}px">${svg(m.parcel?I['c'+m.side]:I[m.side])}</span>`
-  const b=el(`mag${m.parcel?' k':''}`,`<img src="${m.parcel?look.dock(m.parcel,m.side):look.holder(m.side)}" alt="" style="left:${sx}px;top:${sy}px">${glyph}`,'button')
+  const b=el(`mag${m.parcel?' k':''}`,`<img src="${m.parcel?look.dock(m.parcel,m.side):look.holder(m.side)}" alt="" style="left:${sx}px;top:${sy}px">${m.parcel?'':`<img class="dn" src="${look.holder(m.side,true)}" alt="" style="left:${sx}px;top:${sy}px">`}${glyph}`,'button')
   b.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;--dx:${dx};--dy:${dy};--cx:${cx}px;--cy:${cy}px;${m.parcel?`--k:var(--${m.parcel.toLowerCase()})`:''}`
   b.setAttribute('aria-label',`${m.parcel?dockName[m.parcel]:m.toggle?'Přepínací magnet':'Magnet'} ${sideName[m.side]} ${m.index+1}`)
   const lane=el('lane'+(m.parcel?' k':'')),cs=m.lane.map(px),lx=Math.min(...cs.map(c=>c[0])),ly=Math.min(...cs.map(c=>c[1]))

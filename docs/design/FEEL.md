@@ -24,7 +24,7 @@ Závazné spolu se [STYLE.md](STYLE.md). Platí místo BRIEF § 8.
 | Událost | Obraz | Délka a křivka | Zvuk | Vibrace | Omezený pohyb |
 |---|---|---|---|---|---|
 | Najetí, fokus magnetu | pruh se rozsvítí, tečkovaná dráha; šipka o 8 % ke směru | 120 ms prolnutí; tečky 500 ms na krok, smyčka | — | — | pruh a tečky bez pohybu, hned |
-| Stisk magnetu | držák 0,95, šipka 0,88 | 90 ms dolů, 280 ms zpět `--spring` | — | — | bez zmenšení, jen pruh |
+| Stisk magnetu | obrázek se vymění za `holder-*-down`, šipka klesne o 0,05 pole; dok klesne o 0,03 pole a 0,97 | hned dolů, 120 ms zpět | — | — | stejné |
 | **Jízda** | kusy jedou po pruhu, pruh a tečky svítí do konce | `140 + 70 × n` ms, rozjezd | `move` při rozjezdu | — | hned na místě, pruh 120 ms |
 | **Dosednutí** | odraz zpět o 6 % pole a dojezd | 90 ms po jízdě, ease-out a ease-in-out | — | — | — |
 | **Výjezd do doku** | kus nezpomalí, pokračuje 0,8 pole přes držák, 0,8 velikosti, zmizí | jízda + 220 ms `cubic-bezier(.5,0,.5,1)` | `move` při rozjezdu, `delivery` při vjezdu do doku (na 70 % jízdy) | 15 ms | zmizí hned |

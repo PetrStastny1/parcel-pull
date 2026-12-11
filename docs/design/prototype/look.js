@@ -8,8 +8,8 @@ const look={
  parcel:(k)=>final?`${dir}parcel-${worn('parcel')}-${k.toLowerCase()}.webp`:`assets/parcel-${k.toLowerCase()}.webp`,
  crate:dir+'crate.webp',wall:dir+'wall.webp',switch:dir+'switch.webp',gateClosed:dir+'gate-closed.webp',gateOpen:dir+'gate-open.webp',
  dock:(k,side)=>`${dir}dock-${k}-${side}.webp`.toLowerCase(),
- holder:(side)=>`${dir}holder-${side.toLowerCase()}.webp`,
+ holder:(side,down)=>`${dir}holder-${side.toLowerCase()}${down?'-down':''}.webp`,
  star:dir+'star.webp',starEmpty:final?dir+'star-empty.webp':undefined,chest:(open)=>final&&open?dir+'chest-open.webp':dir+'chest.webp',
- background:()=>`assets/hall-${innerHeight>innerWidth*1.05?'tall':'wide'}.webp`,
+ background:(world)=>`${dir}bg-${world+1}${innerHeight>innerWidth*1.05?'-tall':''}.webp`,
  skin:(id)=>final?`${dir}shop-${id}.webp`:'assets/skin-opal.webp',
 }

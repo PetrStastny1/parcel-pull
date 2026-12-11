@@ -40,13 +40,13 @@ function size(){
 }
 // A small board outside the level: same slab, same pieces, no buttons.
 function scene(stage,{w,h,docks,pieces,ride}){
- const box=stage.getBoundingClientRect(),s=Math.floor(Math.min(box.width/(w+2*RIM+.3),box.height/(h+2*RIM+.5),190))
+ const box=stage.getBoundingClientRect(),s=Math.floor(Math.min(box.width/(w+2*RIM+.3),box.height/(h+1.98),190))
  document.documentElement.style.setProperty('--s',s+'px')
- const e=el('scene',slab(w,h,s));e.style.cssText=`width:${w*s}px;height:${h*s}px;left:${Math.round((box.width-w*s)/2)}px;top:${Math.round((box.height-(h+2*RIM+.4)*s)/2+(RIM+.1)*s)}px`
+ const e=el('scene',slab(w,h,s));e.style.cssText=`width:${w*s}px;height:${h*s}px;left:${Math.round((box.width-w*s)/2)}px;top:${Math.round((box.height-(h+1.98)*s)/2+.84*s)}px`
  for(let c=0;c<w*h;c++){const n=el('cell');n.style.left=c%w*s+'px';n.style.top=(c/w|0)*s+'px';e.append(n)}
  for(const d of docks){
   const[dx,dy]=step[d[0]],i=d[1]-1,k=d[2],cx=dy?(i+.5)*s:dx<0?-RIM/2*s:(w+RIM/2)*s,cy=dx?(i+.5)*s:dy<0?-RIM/2*s:(h+RIM/2)*s,reach=k?.32:.035
-  const m=el('mag'+(k?' k':''),`<img alt="" src="${k?look.dock(k,d[0]):look.holder(d[0])}" style="left:${k?-dx*.04*s:0}px;top:${k?-dy*.04*s:0}px"><span class="ar" style="left:${dx*reach*s}px;top:${dy*reach*s-.05*s}px">${svg(k?I['c'+d[0]]:I[d[0]])}</span>`)
+  const m=el('mag'+(k?' k':''),`<img alt="" src="${k?look.dock(k,d[0]):look.holder(d[0])}" style="left:${k?-dx*.04*s:0}px;top:${k?-dy*.04*s:0}px"><span class="ar" style="left:${dx*reach*s}px;top:${dy*reach*s-(k?.05:.1)*s}px">${svg(k?I['c'+d[0]]:I[d[0]])}</span>`)
   m.style.cssText=`left:${cx}px;top:${cy}px;--cx:0px;--cy:0px;${k?`--k:var(--${k.toLowerCase()})`:''}`;e.append(m)
  }
  for(const[k,c]of pieces){
