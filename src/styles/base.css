@@ -284,4 +284,4 @@ button:focus-visible, select:focus-visible { z-index: 4; }
 .coin-flight { position: fixed; z-index: 20; width: 18px; height: 18px; pointer-events: none; }
 
 /* Reduced motion: main.ts sets data-calm from the saved choice, or from the system when none is saved. */
-html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after { animation: none !important; transition: none !important; }
+html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after, html[data-calm] *::backdrop { animation: none !important; transition: none !important; }

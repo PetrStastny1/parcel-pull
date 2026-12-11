@@ -106,9 +106,14 @@ export function showToast(text: string) {
   element.setAttribute('role', 'status')
   element.textContent = text
   // A popover joins the top layer, so the message shows over an open window as well.
-  element.popover = 'manual'
-  document.body.append(element)
-  element.showPopover()
+  // Browsers without popovers (Safari before 17, Chrome before 114) get it inside that window instead.
+  if (typeof element.showPopover === 'function') {
+    element.popover = 'manual'
+    document.body.append(element)
+    element.showPopover()
+  } else {
+    (document.querySelector('dialog[open]:not(.dialog-ghost)') ?? document.body).append(element)
+  }
   toastTimer = window.setTimeout(() => element.remove(), toastDuration)
 }
 

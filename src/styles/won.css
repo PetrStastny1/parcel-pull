@@ -1,6 +1,6 @@
 /* The result card, the chest and the end of the campaign (docs/design/STYLE.md, "Výsledek", "Truhla").
    The card is the dialog itself; it covers the board with the quiet light of the world behind it. */
-dialog.game-dialog[data-screen='won']::backdrop { background: var(--glow), var(--bg-image) center / cover no-repeat, var(--bg); }
+dialog.game-dialog[data-screen='won']::backdrop, .veil-ghost[data-screen='won'] { background: var(--glow), var(--bg-image) center / cover no-repeat, var(--bg); }
 
 dialog.game-dialog[data-screen='won'] {
   position: fixed;
@@ -229,18 +229,16 @@ dialog.game-dialog[data-screen='won'] .btn-video { min-height: 52px; font-size: 
   dialog.game-dialog[data-screen='won'] .dialog-actions { gap: 6px; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  dialog.game-dialog[data-screen='won'] { animation: won-in .4s var(--ease); }
-  .game-dialog[data-celebrate][data-view='stars'] .won-trophy-box::after { animation: won-rays 1.2s var(--ease) .15s both; }
-  .game-dialog[data-celebrate][data-view='stars'] .won-trophy-box img { animation: won-pop .7s var(--spring) .15s both; }
-  .game-dialog[data-celebrate][data-view='stars'] .won-trophy-box .star-2 { animation-delay: .31s; }
-  .game-dialog[data-celebrate][data-view='stars'] .won-trophy-box .star-3 { animation-delay: .47s; }
-  .game-dialog[data-celebrate][data-view='stars'] .won-look .meter > i { transition-delay: .5s; }
-  .game-dialog[data-celebrate][data-view='chest'] .dialog-details > * { animation: won-fade .2s var(--ease); }
-  .game-dialog[data-celebrate][data-view='chest'] .won-trophy-box::after { animation: won-rays .7s var(--ease) both; }
-  .game-dialog[data-celebrate][data-view='chest'] .won-trophy-box img { animation: won-pop .7s var(--spring) both; }
-  .won-doubled { animation: won-pop-small .28s var(--spring); }
-}
+dialog.game-dialog[data-screen='won'] { animation: won-in .4s var(--ease); }
+.game-dialog[data-celebrate][data-view='stars'] .won-trophy-box::after { animation: won-rays 1.2s var(--ease) .15s both; }
+.game-dialog[data-celebrate][data-view='stars'] .won-trophy-box img { animation: won-pop .7s var(--spring) .15s both; }
+.game-dialog[data-celebrate][data-view='stars'] .won-trophy-box .star-2 { animation-delay: .31s; }
+.game-dialog[data-celebrate][data-view='stars'] .won-trophy-box .star-3 { animation-delay: .47s; }
+.game-dialog[data-celebrate][data-view='stars'] .won-look .meter > i { transition-delay: .5s; }
+.game-dialog[data-celebrate][data-view='chest'] .dialog-details > * { animation: won-fade .2s var(--ease); }
+.game-dialog[data-celebrate][data-view='chest'] .won-trophy-box::after { animation: won-rays .7s var(--ease) both; }
+.game-dialog[data-celebrate][data-view='chest'] .won-trophy-box img { animation: won-pop .7s var(--spring) both; }
+.won-doubled { animation: won-pop-small .28s var(--spring); }
 @keyframes won-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes won-fade { from { opacity: 0; } }
 @keyframes won-rays { from { opacity: 0; transform: scale(.6); } }

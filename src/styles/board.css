@@ -200,9 +200,6 @@
   35%, 50% { transform: translate(6%, 8%) scale(0.92); }
 }
 @keyframes guide-ring { to { transform: scale(1.07); opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) {
-  .hint-magnet::after, .tutorial-magnet::after, .hand { animation: none; }
-}
 
 .magnet.blocked::before {
   content: '';

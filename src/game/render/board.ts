@@ -81,12 +81,16 @@ export function boardPictures(level: Level, look: BoardLook) {
   return { first, later: later.filter((picture) => !first.includes(picture)) }
 }
 
-// Loads and decodes pictures; resolves with the ones that failed, so the caller reports them and the game still starts.
-export async function loadPictures(sources: readonly string[]) {
+// Loads and decodes pictures; resolves with the ones that failed or took too long, so the caller reports them and the game still starts.
+export async function loadPictures(sources: readonly string[], timeoutMs: number) {
   const results = await Promise.allSettled(sources.map(async (source) => {
     const image = new Image()
     image.src = source
-    await image.decode()
+    let timer: number | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error(`${source} timed out`)), timeoutMs)
+    })
+    await Promise.race([image.decode(), timeout]).finally(() => window.clearTimeout(timer))
   }))
   return sources.filter((_, index) => results[index].status === 'rejected')
 }

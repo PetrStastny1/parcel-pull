@@ -52,7 +52,7 @@ export type WonActions = {
   shop: () => void
 }
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-calm')
+const calm = () => document.documentElement.hasAttribute('data-calm')
 
 // The three stars sit left, middle, right; a win earns them left, right, middle.
 const starSlots = [1, 3, 2] as const

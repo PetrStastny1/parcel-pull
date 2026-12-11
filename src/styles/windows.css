@@ -21,7 +21,9 @@
 .game-dialog[data-dismissible] .dialog-header, .game-dialog[data-dismissible] .dialog-actions { flex: none; }
 .game-dialog[data-dismissible] .dialog-details { min-height: 0; overflow: auto; }
 .game-dialog::backdrop { background: var(--veil); animation: veil-in .32s var(--ease); }
-.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: dialog-out .16s var(--ease) forwards; }
+/* The copy starts at rest, whatever arrival or celebration its window declares; `dialog` outweighs the per-screen arrivals. */
+.dialog-ghost *, .dialog-ghost *::before, .dialog-ghost *::after { animation: none !important; }
+dialog.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: dialog-out .16s var(--ease) forwards; }
 .veil-ghost { position: fixed; inset: 0; z-index: 39; background: var(--veil); pointer-events: none; animation: veil-out .16s var(--ease) forwards; }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes dialog-out { to { opacity: 0; } }
