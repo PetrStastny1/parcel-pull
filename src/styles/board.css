@@ -115,20 +115,21 @@
   top: calc(var(--ly) - var(--dy) * var(--cell) * var(--seat) - var(--cell) * 0.75);
   transition: transform 0.12s var(--ease);
 }
-/* The light behind a dock, lit only while it takes a parcel. */
+/* The light behind a dock, lit only while it takes a parcel; it lies under every magnet. */
 .dock-glow {
   position: absolute;
-  left: calc(var(--lx) - var(--dx) * var(--cell) * var(--seat) - var(--cell));
-  top: calc(var(--ly) - var(--dy) * var(--cell) * var(--seat) - var(--cell));
-  width: calc(var(--cell) * 2);
-  height: calc(var(--cell) * 2);
-  background: radial-gradient(closest-side, var(--lamp) 45%, transparent);
+  z-index: 5;
+  left: calc((var(--column) - 0.35) * var(--cell));
+  top: calc((var(--row) - 0.35) * var(--cell));
+  width: calc(var(--cell) * 1.7);
+  height: calc(var(--cell) * 1.7);
+  background: radial-gradient(closest-side, var(--lamp) 40%, transparent);
   opacity: 0;
   pointer-events: none;
 }
-.magnet[data-parcel='A'] { --lamp: var(--a); }
-.magnet[data-parcel='B'] { --lamp: var(--b); }
-.magnet[data-parcel='C'] { --lamp: var(--c); }
+.dock-glow[data-parcel='A'] { --lamp: var(--a); }
+.dock-glow[data-parcel='B'] { --lamp: var(--b); }
+.dock-glow[data-parcel='C'] { --lamp: var(--c); }
 /* The pressed picture of a holder lies on the resting one and shows while the key is down. */
 .magnet .sprite.down { opacity: 0; transition: opacity 0.12s; }
 .magnet-arrow {

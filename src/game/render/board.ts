@@ -207,11 +207,16 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     if (magnet.parcel) {
       button.classList.add('dock')
       button.dataset.parcel = magnet.parcel
-      const glow = document.createElement('span')
+      const glow = document.createElement('div')
       glow.className = 'dock-glow'
       glow.setAttribute('aria-hidden', 'true')
+      // The middle of the dock picture, 0.82 cells from the middle of the cell before it.
+      const [dx, dy] = directions[side]
+      spot(glow, mouthColumn + dx * 0.82, mouthRow + dy * 0.82)
+      glow.dataset.parcel = magnet.parcel
+      element.append(glow)
       glows.set(magnet, glow)
-      button.append(glow, sprite(look.dock(magnet.parcel, side), 'sprite'))
+      button.append(sprite(look.dock(magnet.parcel, side), 'sprite'))
     } else {
       const pressed = document.createElement('img')
       pressed.className = 'sprite down'
