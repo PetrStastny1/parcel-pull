@@ -9,7 +9,7 @@ const routes = boards.map(({ id }) => solution(id))
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
 function magnet(page: Page, id: string) {
-  return page.locator(`button[data-magnet="${id}"]`)
+  return page.locator(`.game button[data-magnet="${id}"]`)
 }
 
 function action(page: Page, name: string) {
@@ -29,7 +29,7 @@ async function start(page: Page) {
 }
 
 async function checkFit(page: Page) {
-  await expect(page.locator('.board')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.game .board')).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => ({
     horizontal: document.documentElement.scrollWidth > innerWidth,
     vertical: document.documentElement.scrollHeight > innerHeight,
@@ -304,7 +304,7 @@ test.describe('Czech compact layout', () => {
       await page.setViewportSize(viewport)
       await checkFit(page)
       const stage = await page.locator('.stage').boundingBox()
-      const board = await page.locator('.board').boundingBox()
+      const board = await page.locator('.game .board').boundingBox()
       expect(stage).not.toBeNull()
       expect(board).not.toBeNull()
       if (stage && board) expect(board.x + board.width).toBeLessThanOrEqual(stage.x + stage.width)
@@ -332,6 +332,8 @@ for (const { locale, resume, label } of [
 
     test('fits boards with the crate, toggle magnets, switch and gate at both minimum sizes', async ({ page }) => {
       await page.goto('/')
+      // The new player's first board is saved before the seeded profile replaces the save.
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('parcel-pull.save') ?? 'null')?.run?.level)).toBe(1)
       for (const id of elementBoards) {
         const results = Object.fromEntries(boards.slice(0, id - 1).map((board) => [board.id, { moves: 99, stars: 1 }]))
         await page.evaluate((results) => {

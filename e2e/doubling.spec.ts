@@ -12,7 +12,7 @@ const toast = (page: Page) => page.locator('.toast')
 
 async function winLevelOne(page: Page) {
   await page.goto('/')
-  await page.locator('[data-magnet="W1A"]').click()
+  await page.locator('.game [data-magnet="W1A"]').click()
   await expect(result(page)).toBeVisible()
 }
 
@@ -60,8 +60,8 @@ test('a video that ends after a newer win in another tab pays nothing and keeps 
   await installPortal(other)
   await other.goto('/')
   await other.getByRole('button', { name: en.continue, exact: true }).click()
-  await other.locator('[data-magnet="W1"]').click()
-  await other.locator('[data-magnet="S1A"]').click()
+  await other.locator('.game [data-magnet="W1"]').click()
+  await other.locator('.game [data-magnet="S1A"]').click()
   await expect(other.getByRole('dialog', { name: 'Level 2 done' })).toBeVisible()
   const newer = await stored(other)
   expect(newer).toMatchObject({ coins: 30, doubling: { level: 2 } })
@@ -86,7 +86,7 @@ test('a replay for the same stars has nothing to double', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: en.levels, exact: true }).click()
   await page.locator('[data-level="1"]').click()
-  await page.locator('[data-magnet="W1A"]').click()
+  await page.locator('.game [data-magnet="W1A"]').click()
   await expect(result(page)).toBeVisible()
   await expect(result(page).getByText(/\+\d/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Double/ })).toHaveCount(0)

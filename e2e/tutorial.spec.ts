@@ -79,7 +79,7 @@ for (const { id, elements } of [
 test('level 5 has no hand and its dead end lights Undo', async ({ page }) => {
   await openLevel(page, 5)
   await expect(hand(page)).toHaveCount(0)
-  for (const { id } of blockingRoute(levels[4])) await page.locator(`[data-magnet="${id}"]`).click()
+  for (const { id } of blockingRoute(levels[4])) await page.locator(`.game [data-magnet="${id}"]`).click()
   await expect(page.getByRole('status')).toContainText(en.deadEnd)
   await expect(page.locator('.act-undo')).toHaveAttribute('data-suggested', '')
   await page.getByRole('button', { name: en.undo, exact: true }).click()
@@ -94,7 +94,7 @@ test('a board that teaches nothing marks nothing', async ({ page }) => {
 test('the panel counts the moves and the stars a win would earn now', async ({ page }) => {
   await openLevel(page, 21)
   const now = (count: number) => page.getByRole('img', { name: `Stars for a win now: ${count}` })
-  const toggle = page.locator('[data-magnet="W1T"]')
+  const toggle = page.locator('.game [data-magnet="W1T"]')
   // Level 21 takes three moves.
   for (const [moves, stars] of [[0, 3], [1, 3], [2, 3], [3, 3], [4, 2], [5, 2], [6, 1]]) {
     if (moves > 0) await toggle.click()

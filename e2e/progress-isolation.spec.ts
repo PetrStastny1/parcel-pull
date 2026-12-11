@@ -17,7 +17,7 @@ function routeOf(levelId: number) {
 }
 
 function pull(page: Page, magnets: string[]) {
-  return magnets.reduce((previous, id) => previous.then(() => page.locator(`button[data-magnet="${id}"]`).click()), Promise.resolve())
+  return magnets.reduce((previous, id) => previous.then(() => page.locator(`.game button[data-magnet="${id}"]`).click()), Promise.resolve())
 }
 
 function stored(page: Page, key: string) {

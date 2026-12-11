@@ -12,7 +12,7 @@ async function winLevelOne(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: en.levels, exact: true }).click()
   await page.locator('[data-level="1"]').click()
-  await page.locator('[data-magnet="W1A"]').click()
+  await page.locator('.game [data-magnet="W1A"]').click()
   await expect(result(page)).toBeVisible()
 }
 

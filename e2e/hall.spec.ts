@@ -44,7 +44,7 @@ for (const [width, height] of sizes) {
         await inside(page, selector, width, height)
       }
       // Every magnet is a 44 px target along its edge as well as across it.
-      for (const magnet of await page.locator('.board .magnet').all()) {
+      for (const magnet of await page.locator('.game .board .magnet').all()) {
         const box = await magnet.boundingBox()
         expect(box!.width).toBeGreaterThanOrEqual(44)
         expect(box!.height).toBeGreaterThanOrEqual(44)
@@ -57,7 +57,7 @@ for (const [width, height] of sizes) {
       expect(stage.y - 0.72 * cell).toBeGreaterThanOrEqual(-1)
       expect(stage.y + stage.height + 0.72 * cell).toBeLessThanOrEqual(height + 1)
       // The first magnet has the keyboard focus on the board.
-      await expect(page.locator('.board :focus')).toHaveCount(1)
+      await expect(page.locator('.game .board :focus')).toHaveCount(1)
     })
   }
 }

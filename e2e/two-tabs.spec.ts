@@ -72,7 +72,11 @@ function write(page: Page, change: object) {
 test('two tabs doubling the same win or buying the same look at the same moment get it once', async ({ page, context }) => {
   const other = await context.newPage()
   await page.goto('/')
+  // A new player's first board saves itself once it loads. Landing after the win below, it would end that win's offer,
+  // so it is let in first; the other tab then finds a save and stops at the title.
+  await expect.poll(async () => (await stored(page))?.run?.level).toBe(1)
   await other.goto('/')
+  await expect(other.getByRole('button', { name: 'Continue', exact: true })).toBeVisible()
   await write(page, {
     run: { level: 1, positions: { A: -1, B: -1, C: -1 }, history: [levels[0].initial], won: true },
     result: { level: 1, moves: levels[0].minimum, stars: 3 },

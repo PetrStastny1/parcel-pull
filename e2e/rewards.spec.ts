@@ -22,9 +22,9 @@ function statistic(page: Page, label: string) {
 // Waits for each move, because a press during the slide of the previous one is ignored.
 async function solve(page: Page, id: number) {
   for (const [index, { magnet }] of shortestRoute(boards[id - 1])!.moves.entries()) {
-    await page.locator(`button[data-magnet="${magnet.id}"]`).click()
+    await page.locator(`.game button[data-magnet="${magnet.id}"]`).click()
     await expect(page.locator('.moves-count')).toHaveText(String(index + 1))
-    await expect.poll(() => page.locator('.board').evaluate((board) => board.getAnimations({ subtree: true })
+    await expect.poll(() => page.locator('.game .board').evaluate((board) => board.getAnimations({ subtree: true })
       .filter((animation) => !(animation instanceof CSSAnimation || animation instanceof CSSTransition)).length)).toBe(0)
   }
 }
@@ -93,12 +93,12 @@ test.describe('rewards', () => {
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await page.getByRole('button', { name: 'Restart', exact: true }).click()
     expect((await stored(page)).streak).toBe(4)
-    await page.locator('button[data-magnet="W1"]').click()
+    await page.locator('.game button[data-magnet="W1"]').click()
     await expect(page.locator('.moves-count')).toHaveText('1')
     await page.getByRole('button', { name: 'Restart', exact: true }).click()
     await expect(page.locator('.moves-count')).toHaveText('0')
     expect((await stored(page)).streak).toBe(4)
-    await page.locator('button[data-magnet="W1"]').click()
+    await page.locator('.game button[data-magnet="W1"]').click()
     await expect(page.locator('.moves-count')).toHaveText('1')
     await page.getByRole('button', { name: 'Home', exact: true }).click()
     await page.getByRole('button', { name: 'Leave', exact: true }).click()
@@ -111,7 +111,7 @@ test.describe('rewards', () => {
     await seed(page, { version: 5, sound: false, hints: 0, results: completed(1), streak: 6, coins: 0, run })
     await page.goto('/')
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
-    await page.locator('button[data-magnet="W1"]').click()
+    await page.locator('.game button[data-magnet="W1"]').click()
     await expect(page.locator('.moves-count')).toHaveText('13')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect((await stored(page)).streak).toBe(6)

@@ -128,7 +128,7 @@ test.describe('title navigation', () => {
     await button(page, cs.levels).click()
     await page.locator('[data-level="1"]').click()
     await expect(titleScreen(page)).toBeHidden()
-    await expect(page.locator('[data-magnet="W1A"]')).toBeVisible()
+    await expect(page.locator('.game [data-magnet="W1A"]')).toBeVisible()
 
     await button(page, cs.pause).click()
     await page.getByRole('dialog').getByRole('button', { name: cs.home, exact: true }).click()

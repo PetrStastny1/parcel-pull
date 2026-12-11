@@ -31,7 +31,7 @@ function dialogButton(page: Page, name: string) {
 }
 
 function magnet(page: Page, id: string) {
-  return page.locator(`[data-magnet="${id}"]`)
+  return page.locator(`.game [data-magnet="${id}"]`)
 }
 
 async function checkDialog(page: Page, labels: typeof english, name: string, exit?: string) {

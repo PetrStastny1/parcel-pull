@@ -33,8 +33,8 @@ async function seed(page: Page, profile: Record<string, unknown>) {
 }
 
 // Level 2: its first pull only moves the parcel, the second one delivers it and wins.
-const moving = '[data-magnet="W1"]'
-const delivering = '[data-magnet="S1A"]'
+const moving = '.game [data-magnet="W1"]'
+const delivering = '.game [data-magnet="S1A"]'
 
 async function play(page: Page) {
   await seed(page, { results: results(1) })
@@ -49,7 +49,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     await seed(page, { hints: 1, results: results(9) })
     await page.goto('/')
     await button(page, en.continue).click()
-    await expect(page.locator('.board .magnet').first()).toBeVisible()
+    await expect(page.locator('.game .board .magnet').first()).toBeVisible()
     // The keyboard goes through the board first, then Undo, Hint, Restart, Pause and Home.
     const names = await page.locator('.game button:not([data-magnet])').evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label')))
     expect(names.map((name) => name?.split(',')[0])).toEqual([en.undo, en.hint, en.restart, en.pause, en.home])
@@ -75,7 +75,7 @@ test('goes home at once from an untouched board and asks first once a move is ma
   await expect(button(page, en.continue)).toBeFocused()
 
   await button(page, en.continue).click()
-  await page.locator('.magnet').first().click()
+  await page.locator('.game .magnet').first().click()
   await expect(moves(page)).toHaveText('1')
   await button(page, en.home).click()
   const confirm = page.getByRole('dialog', { name: en.leaveLevel })
@@ -172,7 +172,7 @@ test('switches music and sounds from the pause window and remembers them', async
     .toEqual(['false', 'false'])
   await page.reload()
   await button(page, en.continue).click()
-  await expect(page.locator('.board :focus')).toHaveCount(1)
+  await expect(page.locator('.game .board :focus')).toHaveCount(1)
   await button(page, en.pause).click()
   await expect(dialogButton(page, en.sounds)).toHaveAttribute('aria-pressed', 'false')
   await expect(dialogButton(page, en.music)).toHaveAttribute('aria-pressed', 'false')
@@ -309,7 +309,7 @@ test('starts a new game after confirming, keeping coins and settings', async ({ 
   await newGame(page, en).click()
   await dialogButton(page, en.startOver).click()
   await expect(page.locator('.level-label')).toHaveText('Level 1')
-  await expect(page.locator('[data-magnet="W1A"]')).toBeVisible()
+  await expect(page.locator('.game [data-magnet="W1A"]')).toBeVisible()
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('parcel-pull.save') ?? '{}'))
   expect(saved).toMatchObject({ results: {}, streak: 0, coins: 100, hints: 1, run: { level: 1 } })
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.music'))).toBe('false')
