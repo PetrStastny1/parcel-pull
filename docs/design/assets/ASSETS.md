@@ -6,7 +6,8 @@ Hotové soubory jsou v `docs/design/assets/game/`, vývojář je zkopíruje do `
 
 | Soubor | Px | Velikost na obrazovce | Kotvení |
 |---|---|---|---|
-| `bg-1` … `bg-5` | 1200 × 1200 | celé okno, `cover`, na střed | pozadí světa 1–5, bez průhlednosti |
+| `bg-1` … `bg-5` | 1920 × 1200 | celé okno na šířku, `cover`, na střed | sklad, svět 1–5: ráno, poledne, západ, soumrak, mráz |
+| `bg-1-tall` … `bg-5-tall` | 1080 × 2000 | celé okno na výšku, `cover`, na střed | totéž pro `@media (orientation: portrait)` |
 | `board-1` … `board-4` | 808 × 808 | rám kolem desky, viz níže | levý horní roh `1,52 s` vlevo nahoře od prvního pole |
 | `parcel-{1–5}-{a,b,c}` | 518 × 518 | `1,8 s` | obrázek začíná `0,40 s` vlevo a `0,34 s` nad levým horním rohem pole |
 | `crate`, `wall`, `switch`, `gate-open`, `gate-closed` | 518 × 518 | `1,8 s` | stejně |
@@ -65,7 +66,7 @@ Cesty k obrázkům smí být jen tady. Druhý celý vzhled (Noční sklad) bude 
 const at = (file: string) => `img/${file}.webp`
 
 export const glassLook = {
-  background: (world: 1 | 2 | 3 | 4 | 5) => at(`bg-${world}`),
+  background: (world: 1 | 2 | 3 | 4 | 5, portrait: boolean) => at(`bg-${world}${portrait ? '-tall' : ''}`),
   board: (skin: 1 | 2 | 3 | 4) => at(`board-${skin}`),
   parcel: (skin: 1 | 2 | 3 | 4 | 5, kind: 'a' | 'b' | 'c') => at(`parcel-${skin}-${kind}`),
   dock: (kind: 'a' | 'b' | 'c', side: 'n' | 'e' | 's' | 'w') => at(`dock-${kind}-${side}`),
@@ -103,7 +104,7 @@ Název je písmem Rubik 850 (OFL) zapečený do obrázku, písmo se nepřibaluje
 
 Vše ve složce `docs/design/prototype/render/`, v prostředí s `pip install bpy pillow numpy`:
 
-1. `pearl.py <dir>` pozadí světů
+1. `hall.py <dir> wide-1 tall-1` sklad, potom `haze.py <dir> wide-<svět> bg-<svět>.webp` a `tall-<svět>` (světlo světa, opar, klidný střed; jeden render stačí všem světům)
 2. `render.py <dir>` dílky, doky, magnety a desky; `skins.py <dir>` zásilky z obchodu, hvězdy, truhla
 3. deska: `finish.py <dir> <vzhled>`, `node bake.mjs <dir> <vzhled>`, `slice.py <dir>/baked-<vzhled>.png board-N.webp`
 4. `previews.py <dir>` náhledy do obchodu, `FONT=… covers.py <dir> wide tall square poki icon` obaly
