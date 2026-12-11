@@ -149,7 +149,7 @@ test('starts empty without either key and keeps preferences in their shared keys
   const loaded = readProgress(levels)
   assert.equal(loaded.converted, false)
   assert.deepEqual(loaded.progress, {
-    version: 5, sound: true, music: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
+    version: 5, campaign: 0, sound: true, music: true, vibration: true, language: 'cs', hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
     paidStars: {}, owned: [], equipped: { parcel: 'parcel-1', board: 'board-1' }, claimsIssued: 0,
   })
 })
@@ -223,7 +223,7 @@ test('keeps a saved streak and coins and repairs malformed values in a version 4
   saved.clear()
   saved.set(v4Key, JSON.stringify({ version: 4, sound: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350 }))
   assert.deepEqual(readProgress(levels).progress, {
-    version: 5, sound: true, music: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
+    version: 5, campaign: 0, sound: true, music: true, vibration: true, hints: 0, results: completedLevels(12), streak: 5, coins: 350,
     chestsOpened: 1, paidStars: Object.fromEntries(Object.entries(completedLevels(12)).map(([id, { stars }]) => [id, stars])),
     owned: [], equipped: { parcel: 'parcel-1', board: 'board-1' }, claimsIssued: 0,
   })
@@ -668,5 +668,51 @@ test('drops a result whose number of moves is not a positive integer instead of 
     const { results, paidStars } = readProgress(levels).progress
     assert.deepEqual(results, {}, String(moves))
     assert.deepEqual(paidStars, {}, String(moves))
+  }
+})
+
+test('a board opened before a new game changes nothing in the new campaign and neither pays nor loses a coin', async () => {
+  persist({ coins: 100, hints: 1, results: completedLevels(12), streak: 4 })
+  const old = readProgress(levels).progress
+  await writeProgress(levels, old, { reset: true })
+  const playing = { level: 1, positions: levels[0].initial, history: [], won: false }
+  await writeProgress(levels, old, { campaign: 1, run: playing })
+  const fresh = readProgress(levels).progress
+  assert.equal(fresh.campaign, 1)
+
+  for (const change of [
+    { run: wonRun(40), result: win(40, 3) }, { run: wonRun(1), result: win(1, 3) }, { run: freshRun(levels[39]) },
+    { run: freshRun(levels[0]), breakStreak: true }, { spendHint: true }, { buyHint: true },
+  ]) {
+    const written = await writeProgress(levels, old, { campaign: old.campaign, ...change })
+    assert.equal(written.outdated, true)
+    assert.equal(written.starCoins, 0)
+    assert.equal(written.spent || written.bought || written.firstCompletion || written.chest, false)
+    assert.deepEqual(readProgress(levels).progress, fresh)
+  }
+
+  // The rejected win did not use up its stars: the new campaign pays those that were never paid, once.
+  const won = await writeProgress(levels, fresh, { campaign: 1, run: wonRun(13), result: win(13, 3) })
+  assert.equal(won.outdated, false)
+  assert.equal(won.starCoins, 15)
+  assert.equal((await writeProgress(levels, fresh, { campaign: 1, run: wonRun(1), result: win(1, 3) })).starCoins, 0)
+})
+
+test('an old board leaves the doubling claim of the new campaign and still lets the player buy looks', async () => {
+  persist({ coins: 100 })
+  const old = readProgress(levels).progress
+  await writeProgress(levels, old, { reset: true })
+  await writeProgress(levels, old, { campaign: 1, run: wonRun(1), result: win(1, 3) })
+  await writeProgress(levels, old, { campaign: 0, run: freshRun(levels[4]) })
+  assert.equal(readProgress(levels).progress.doubling?.coins, 15)
+  assert.equal((await writeProgress(levels, old, { campaign: 0, buyItem: 'parcel-2' })).purchased, true)
+})
+
+test('reads a version 5 save without a campaign as the first one and repairs a malformed one', () => {
+  for (const campaign of [undefined, -1, 'one']) {
+    persist({ campaign, results: completedLevels(2) })
+    const { progress } = readProgress(levels)
+    assert.equal(progress.campaign, 0)
+    assert.deepEqual(progress.results, completedLevels(2))
   }
 })

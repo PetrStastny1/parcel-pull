@@ -18,22 +18,6 @@ export function actionButton(label: string, action: () => void, primary = false)
   return element
 }
 
-// "For a video": a glass button with the clapperboard, placed below the green one.
-export function videoButton(label: string, action: () => void) {
-  const element = actionButton(label, action)
-  addVideoIcon(element)
-  return element
-}
-
-// A glass tile with the icon above its label.
-export function toolButton(name: IconName, label: string, action: () => void) {
-  const element = button('tool', action)
-  const text = document.createElement('span')
-  text.textContent = label
-  element.append(icon(name), text)
-  return element
-}
-
 // A figure on glass: neither clickable nor reactive.
 export function pill(text: string, name?: IconName) {
   const element = document.createElement('span')
@@ -115,25 +99,6 @@ export function showToast(text: string) {
     (document.querySelector('dialog[open]:not(.dialog-ghost)') ?? document.body).append(element)
   }
   toastTimer = window.setTimeout(() => element.remove(), toastDuration)
-}
-
-export function starRating(count: number, maximum: number, label: string) {
-  const rating = document.createElement('div')
-  rating.className = 'rating'
-  rating.setAttribute('role', 'img')
-  rating.setAttribute('aria-label', label)
-  if (maximum > 3) {
-    rating.textContent = `★ ${count} / ${maximum}`
-    return rating
-  }
-  for (let index = 0; index < maximum; index++) {
-    const star = document.createElement('span')
-    star.className = index < count ? 'star' : 'star empty-stars'
-    star.textContent = index < count ? '★' : '☆'
-    star.style.setProperty('--order', String(index))
-    rating.append(star)
-  }
-  return rating
 }
 
 // What a screen gets to fill its window with: the text above and the row of actions below.

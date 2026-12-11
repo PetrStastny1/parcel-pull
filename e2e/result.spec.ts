@@ -160,3 +160,88 @@ for (const viewport of [
     await fits(en.gameWon)
   })
 }
+
+async function replayLevel(page: Page, id: number) {
+  await page.goto('/')
+  await page.getByRole('button', { name: en.levels, exact: true }).click()
+  await page.getByRole('tab').nth(Math.floor((id - 1) / 20)).click()
+  await page.locator(`[data-level="${id}"]`).click()
+  await expect(page.locator('.level-label')).toHaveText(`Level ${id}`)
+  await solve(page, id)
+}
+
+test('a replayed level with the next one locked leads to the levels, not to the end of the campaign', async ({ page }) => {
+  await seed(page, { results: { ...completed(11), 38: { moves: levels[37].minimum, stars: 3 } } })
+  await replayLevel(page, 38)
+  const card = result(page, 38)
+  await expect(card.locator('.primary')).toHaveText(en.levels)
+  await expect(card.locator('.primary')).toHaveCount(1)
+  await expect(card.getByRole('button', { name: en.continue })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: en.next })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: en.levels, exact: true })).toHaveCount(1)
+  await expect(card.getByRole('button', { name: en.home })).toBeVisible()
+  await card.locator('.primary').click()
+  await expect(page.getByRole('region', { name: en.levels })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card.getByRole('button', { name: en.levels, exact: true })).toBeFocused()
+})
+
+test('a replayed level goes on to the next one that is open beyond the unbroken row', async ({ page }) => {
+  const won = (id: number) => ({ moves: levels[id - 1].minimum, stars: 3 })
+  await seed(page, { results: { ...completed(11), 38: won(38), 39: won(39) } })
+  await replayLevel(page, 38)
+  await result(page, 38).getByRole('button', { name: en.next }).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 39')
+})
+
+test('the last level of an unfinished campaign leads to the levels', async ({ page }) => {
+  await seed(page, { results: { ...completed(11), 100: { moves: levels[99].minimum, stars: 3 } } })
+  await replayLevel(page, 100)
+  await expect(result(page, 100).locator('.primary')).toHaveText(en.levels)
+})
+
+test('counts to the next chest that still pays after a new game', async ({ page }) => {
+  await seed(page, { results: completed(2), chestsOpened: 2, campaign: 1 })
+  await page.goto('/')
+  await expect(page.locator('.title-ahead').first()).toContainText('in 28 levels')
+  await page.getByRole('button', { name: en.continue, exact: true }).click()
+  await solve(page, 3)
+  await expect(result(page, 3).locator('.won-mini').first()).toContainText('in 27 levels')
+})
+
+test('promises no chest once every chest has been paid', async ({ page }) => {
+  await seed(page, { results: completed(2), chestsOpened: 10, campaign: 1 })
+  await page.goto('/')
+  await expect(page.locator('.title-ahead')).toHaveCount(1)
+  await expect(page.locator('.title-ahead')).not.toContainText(en.chest)
+})
+
+test.describe('with motion', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('Home does nothing while the win flashes, so no win waits over the next board', async ({ page }) => {
+    await seed(page, { coins: 0 })
+    await playFirstUnfinished(page)
+    await page.locator('[data-magnet="W1A"]').click()
+    // The winning ride and its flash take over a second; Home is pressed all the way through it.
+    await page.getByRole('button', { name: en.home, exact: true }).evaluate((home: HTMLElement) => new Promise<void>((finished) => {
+      const press = () => {
+        if (document.querySelector('dialog[open]')) return finished()
+        home.click()
+        window.setTimeout(press, 50)
+      }
+      press()
+    }))
+    await expect(page.locator('.title-screen')).toBeHidden()
+    const card = result(page, 1)
+    await expect(card).toBeVisible()
+    await card.getByRole('button', { name: en.close }).click()
+    await page.getByRole('button', { name: en.continue, exact: true }).click()
+    await expect(page.locator('.level-label')).toHaveText('Level 2')
+    const first = shortestRoute(boards[1])!.moves[0].magnet.id
+    await page.locator(`button[data-magnet="${first}"]`).click()
+    await expect(page.locator('.moves-count')).toHaveText('1')
+    await page.waitForTimeout(1500)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+})

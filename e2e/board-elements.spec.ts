@@ -197,20 +197,19 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
     const text = (key: keyof typeof en, values: Record<string, string | number> = {}) =>
       copy[key].replaceAll(/\{([a-z]+)\}/gi, (_, name: string) => String(values[name]))
 
-    test('names docks and parcels by their color instead of a letter', async ({ page }) => {
+    test('names docks and parcels by their color and symbol instead of a letter', async ({ page }) => {
       const level = fullLevel
       await openLevel(page, level, { copy })
-      const colors = { A: 'Cyan', B: 'Amber', C: 'Magenta' } as const
       const sides = { N: 'north', E: 'east', S: 'south', W: 'west' } as const
       for (const { id, side, index, parcel } of level.magnets) {
         if (!parcel) continue
         await expect(magnet(page, id)).toHaveAttribute('aria-label', text('dock', {
-          color: copy[`dock${colors[parcel]}`], side: copy[sides[side]], index: index + 1,
+          dock: copy[`dock${parcel}`], side: copy[sides[side]], index: index + 1,
         }))
       }
       const status = page.locator('.game [role="status"]')
       for (const parcel of ['A', 'B', 'C'] as const) {
-        await expect(status).toContainText(text('parcelPosition', { color: copy[`parcel${colors[parcel]}`], ...cellOf(level, level.initial[parcel]) }))
+        await expect(status).toContainText(text('parcelPosition', { parcel: copy[`parcel${parcel}`], ...cellOf(level, level.initial[parcel]) }))
       }
     })
 
@@ -466,3 +465,58 @@ test('turns the toggle magnet arrow into the other way when it pushes', async ({
   await moves(page, 1)
   await lit('push')
 })
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test.describe(`dotted ride, motion ${reducedMotion}`, () => {
+    test.use({ reducedMotion })
+
+    test('follows the board after a move, Undo and Restart under a resting pointer', async ({ page }) => {
+      await openLevel(page, toggleLevel)
+      const toggle = magnet(page, toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!.id)
+      const dots = () => page.locator('.game .route').evaluate((route) => route.innerHTML)
+      await toggle.hover()
+      const pulling = await dots()
+      expect(pulling).not.toBe('')
+      await toggle.click()
+      await moves(page, 1)
+      await expect.poll(dots).not.toBe(pulling)
+      const pushing = await dots()
+      // Coming back to the magnet draws the same dots.
+      await page.mouse.move(2, 2)
+      await toggle.hover()
+      expect(await dots()).toBe(pushing)
+
+      await page.keyboard.press('z')
+      await moves(page, 0)
+      await expect.poll(dots).toBe(pulling)
+      await expect(toggle).toBeEnabled()
+      await expect(async () => {
+        await toggle.click()
+        await moves(page, 1)
+      }).toPass()
+      await expect.poll(dots).toBe(pushing)
+      await expect(async () => {
+        await page.keyboard.press('r')
+        await expect(page.locator('.moves-count')).toHaveText('0', { timeout: 500 })
+      }).toPass()
+      await expect.poll(dots).toBe(pulling)
+    })
+  })
+}
+
+for (const { locale, copy, dock, parcel } of [
+  { locale: 'en-US', copy: en, dock: ['Circle dock', 'Triangle dock', 'Diamond dock'], parcel: ['Blue circle parcel', 'Orange triangle parcel', 'Green diamond parcel'] },
+  { locale: 'cs-CZ', copy: cs, dock: ['Dok s kruhem', 'Dok s trojúhelníkem', 'Dok s kosočtvercem'], parcel: ['Modrá zásilka s kruhem', 'Oranžová zásilka s trojúhelníkem', 'Zelená zásilka s kosočtvercem'] },
+]) {
+  test.describe(`${locale} names of the glass look`, () => {
+    test.use({ locale })
+
+    test('say the color and the symbol on screen', async ({ page }) => {
+      await openLevel(page, fullLevel, { copy })
+      for (const [index, kind] of (['A', 'B', 'C'] as const).entries()) {
+        await expect(page.locator(`.dock[data-parcel="${kind}"]`)).toHaveAccessibleName(new RegExp(`^${dock[index]}, `))
+        await expect(page.locator('.game [role="status"]')).toContainText(`${parcel[index]}, `)
+      }
+    })
+  })
+}

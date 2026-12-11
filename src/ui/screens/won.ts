@@ -35,8 +35,10 @@ export type WonResult = {
   // The levels left to the next chest; missing after the last one.
   levelsToChest?: number
   streak: number
-  // A level follows this card; the campaign's last win goes on to its end instead.
+  // The next level is open to play.
   hasNext: boolean
+  // This win is the end of a finished campaign.
+  isFinal: boolean
   celebrate: boolean
   justDoubled: boolean
 }
@@ -241,8 +243,10 @@ export function renderWon(pane: Pane, result: WonResult, actions: WonActions) {
     add('openChest', actions.openChest, true)
   } else if (result.hasNext) {
     add('next', actions.next, true).append(icon('play'))
-  } else {
+  } else if (result.isFinal) {
     add('continue', actions.finish, true).append(icon('play'))
+  } else {
+    add('levels', actions.levels, true)
   }
   if (result.view === 'stars' && result.doubling !== undefined) {
     const video = add('doubleCoins', actions.double)
@@ -250,5 +254,9 @@ export function renderWon(pane: Pane, result: WonResult, actions: WonActions) {
     addVideoIcon(video)
   }
   actionRow?.append(aside(pane, result, actions.shop))
-  if (result.view === 'stars') pair(add('replay', actions.replay), add('levels', actions.levels))
+  if (result.view === 'stars') {
+    // Without a next level the levels are the main button already.
+    const second = result.hasNext || result.isFinal || result.chestWaiting ? add('levels', actions.levels) : add('home', actions.home)
+    pair(add('replay', actions.replay), second)
+  }
 }
