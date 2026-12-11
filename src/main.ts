@@ -74,14 +74,14 @@ const systemReducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const maximum = levels.length
 let run = progress.run ?? freshRun(levels[0])
 let level = levels[run.level - 1]
+// The campaign the board on screen was opened in; another tab can start a new one meanwhile.
+let boardCampaign = progress.campaign
 let distances: DistanceTable | undefined
 let failedEntry: { id: number; reset: boolean } | undefined
 let screen: Screen = 'loading'
 let onTitle = true
-// Settings can also open over the board; the level picker always opens over the title or another window.
-let returnTo: LevelPickerSource | 'game' = 'menu'
+let returnTo: LevelPickerSource = 'menu'
 let leaveFrom: Screen = 'game'
-let newGameFrom: 'menu' | 'settings' = 'menu'
 let returnAction: MessageKey = 'levels'
 let dialogReturnFocus: HTMLElement | undefined
 let animationTimer: number | undefined
@@ -108,7 +108,6 @@ let doubledCoins = 0
 let wonClaim: number | undefined
 let doublingFailed = false
 let celebrate = false
-// The boards that introduce a new element.
 // The line above the board on the teaching levels.
 const lessonKeys: Readonly<Record<number, MessageKey>> = {
   1: 'lesson-1', 2: 'lesson-2', 3: 'lesson-3', 4: 'lesson-4', 5: 'lesson-5', 21: 'lesson-21', 41: 'lesson-41', 61: 'lesson-61',
@@ -158,9 +157,11 @@ stage.append(board.element)
 async function save(change: ProgressChange) {
   if (change.run) progress.run = change.run
   const updated = storageAvailable
-    ? await writeProgress(levels, progress, change)
+    ? await writeProgress(levels, progress, { campaign: boardCampaign, ...change })
     : { ...applyProgressChange(progress, change), available: false }
   storageAvailable = updated.available
+  if (updated.outdated || updated.progress.campaign !== progress.campaign) progress.run = updated.progress.run
+  progress.campaign = updated.progress.campaign
   progress.results = updated.progress.results
   progress.hints = updated.progress.hints
   progress.streak = updated.progress.streak
@@ -431,9 +432,10 @@ async function useFreeHint() {
   const magnet = findHint()
   if (!magnet) return
   claimingHint = true
-  const { spent } = await save({ spendHint: true })
+  const { spent, outdated } = await save({ spendHint: true })
   claimingHint = false
-  if (spent) rewardHint(magnet, 'free')
+  if (outdated) dropBoard()
+  else if (spent) rewardHint(magnet, 'free')
   else renderDialog()
 }
 
@@ -442,9 +444,10 @@ async function buyHint() {
   const magnet = findHint()
   if (!magnet) return
   claimingHint = true
-  const { bought } = await save({ buyHint: true })
+  const { bought, outdated } = await save({ buyHint: true })
   claimingHint = false
-  if (bought) rewardHint(magnet, 'coins')
+  if (outdated) dropBoard()
+  else if (bought) rewardHint(magnet, 'coins')
   else renderDialog()
 }
 
@@ -545,7 +548,6 @@ function endHintVideoPause() {
   refreshDialog()
 }
 
-// Draws the open window again with the focus where it was.
 // Draws the open window again with the scroll and the focus where they were; Safari does not focus a button on a tap,
 // so the caller may name the one the player pressed.
 function refreshDialog(pressed?: string) {
@@ -706,17 +708,24 @@ function earnedStars() {
   return Object.values(progress.results).reduce((sum, result) => sum + result.stars, 0)
 }
 
+// The levels left to the next chest that pays; a new game reaches the chests opened before it without pay.
+function levelsToChest() {
+  const completed = Object.keys(progress.results).length
+  const next = (Math.max(progress.chestsOpened, Math.floor(completed / chestInterval)) + 1) * chestInterval
+  return next <= maximum ? next - completed : undefined
+}
+
 function renderTitle(focus: boolean) {
   const completed = Object.keys(progress.results).length
   title.render(copy, {
     loading: screen === 'loading',
     started: Boolean(progress.run) || completed > 0,
-    nextLevel: levels.find((candidate) => !progress.results[candidate.id])?.id,
+    nextLevel: continueTarget(),
     stars: earnedStars(),
     starTotal: maximum * 3,
     streak: progress.streak,
     coins: progress.coins,
-    levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
+    levelsToChest: levelsToChest(),
     nextLook: nextReward(progress.owned),
     notice: storageAvailable ? '' : copy('progressUnavailable'),
   }, {
@@ -744,7 +753,13 @@ function updatePreview() {
   title.showPreview(wornLook(), flipped, still)
 }
 
-// The first level not finished yet; the last one once the campaign is done.
+// The level Continue opens: a board with moves on it, else the first one not finished; none once the campaign is done.
+function continueTarget() {
+  if (progress.run && !progress.run.won && progress.run.history.length > 0) return progress.run.level
+  return levels.find((candidate) => !progress.results[candidate.id])?.id
+}
+
+// The level the picker opens on: the first one not finished yet; the last one once the campaign is done.
 function upcomingLevel() {
   return levels.find((candidate) => !progress.results[candidate.id])?.id ?? maximum
 }
@@ -792,11 +807,10 @@ function renderScreen(pane: Pane) {
     case 'settings': return renderSettings(pane, {
       music: progress.music, sound: progress.sound, vibration: canVibrate ? progress.vibration : undefined,
       reduceMotion: isCalm(), language,
-    }, { setMusic, setSound, setVibration, setReduceMotion, setLanguage, newGame: () => requestNewGame('settings') })
+    }, { setMusic, setSound, setVibration, setReduceMotion, setLanguage, newGame: requestNewGame })
     case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id) })
     case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, home: openMenu })
     case 'won': {
-      const completed = Object.keys(progress.results).length
       const waiting = chestJustOpened && wonView === 'stars'
       return renderWon(pane, {
         view: wonView,
@@ -813,9 +827,10 @@ function renderScreen(pane: Pane) {
         chestCoins,
         chestWaiting: waiting,
         nextLook: nextReward(progress.owned),
-        levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
+        levelsToChest: levelsToChest(),
         streak: progress.streak,
-        hasNext: !isFinal() && level.id < unlockedLevel(progress, maximum),
+        hasNext: !isFinal() && level.id < maximum && isOpenLevel(progress, level.id + 1, maximum),
+        isFinal: isFinal(),
         celebrate,
         justDoubled,
       }, {
@@ -881,7 +896,7 @@ function renderDialog(focus = true) {
     if (focus) levelsScreen.focus()
     return
   }
-  showHall(worldOf(onTitle ? upcomingLevel() : level.id))
+  showHall(worldOf(onTitle ? continueTarget() ?? maximum : level.id))
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) {
       fadeOutDialog()
@@ -920,14 +935,9 @@ function renderDialog(focus = true) {
     dialog.dataset.swap = ''
     window.setTimeout(() => delete dialog.dataset.swap, swapDuration)
   }
-  const upcoming = dialog.querySelector<HTMLElement>('.upcoming-level')
-  if (focus && upcoming) {
-    // A long picker opens on the level to play next rather than on level 1.
-    upcoming.scrollIntoView({ block: 'center' })
-    upcoming.focus({ preventScroll: true, focusVisible: keyboardInput })
-  } else if (focus) {
+  if (focus) {
     const action = dialog.querySelector<HTMLElement>('.primary') ??
-      dialog.querySelector<HTMLElement>('.level-grid button:enabled, .dialog-actions button, .switch-row')
+      dialog.querySelector<HTMLElement>('.dialog-actions button, .switch-row')
     const target = action ?? dialog.querySelector('h1')
     if (target && !action) target.tabIndex = -1
     target?.focus({ focusVisible: keyboardInput })
@@ -978,10 +988,6 @@ function openSettings(from: 'menu' | 'pause') {
 }
 
 function back() {
-  if (returnTo === 'game') {
-    resume()
-    return
-  }
   const action = returnAction
   screen = returnTo
   renderDialog(false)
@@ -992,12 +998,13 @@ function back() {
 // Leaving a board that is in play asks first, because leaving throws its moves away; otherwise home is one step.
 function requestHome() {
   if (updatingRun || claimingHint) return
+  // During a ride or the flash of a win the result is still to come.
+  if (screen === 'game' && animationTimer !== undefined) return
   if (onTitle || run.won || run.history.length === 0) {
     openMenu()
     return
   }
   if (screen === 'game') {
-    if (animationTimer !== undefined) return
     stopGameplay()
     dialogReturnFocus = hud.homeButton
   }
@@ -1030,19 +1037,25 @@ async function leaveLevel() {
   openMenu()
 }
 
-function requestNewGame(from: 'menu' | 'settings') {
-  if (screen !== from) return
-  newGameFrom = from
+// The board on screen belongs to a campaign that a new game in another tab has ended; the title offers the new one.
+function dropBoard() {
+  updatingRun = false
+  pendingScreen = undefined
+  clearHint()
+  openMenu()
+}
+
+function requestNewGame() {
+  if (screen !== 'settings') return
   screen = 'newGame'
   renderDialog()
 }
 
 function cancelNewGame() {
   if (screen !== 'newGame') return
-  screen = newGameFrom
+  screen = 'settings'
   renderDialog(false)
-  const source = screen === 'menu' ? title.element : dialog
-  source.querySelector<HTMLButtonElement>('[data-action="newGame"]')?.focus()
+  dialog.querySelector<HTMLButtonElement>('[data-action="newGame"]')?.focus()
 }
 
 async function startOver() {
@@ -1056,7 +1069,7 @@ async function startOver() {
 
 function resume() {
   if (document.hidden || claimingHint || (screen !== 'pause' &&
-      screen !== 'hint' && screen !== 'ad' && screen !== 'settings' && screen !== 'levels' && screen !== 'leave')) return
+      screen !== 'hint' && screen !== 'ad' && screen !== 'leave')) return
   screen = 'game'
   updateAudio()
   renderDialog()
@@ -1127,9 +1140,16 @@ async function enter(id: number, reset = false) {
   if (!afterAd) exitLevel()
   clearHint()
   dialogReturnFocus = undefined
+  // A new game in another tab may have locked the level since this tab offered it.
+  if (!isOpenLevel(progress, id, maximum)) {
+    updatingRun = false
+    openMenu()
+    return
+  }
   level = entered
   distances = table
   run = !reset && progress.run?.level === id && !progress.run.won ? progress.run : freshRun(level)
+  boardCampaign = progress.campaign
   const saved = save({ run })
   board.cancelDockAfterglows()
   showHall(worldOf(level.id))
@@ -1137,7 +1157,10 @@ async function enter(id: number, reset = false) {
   stage.replaceChildren(board.element)
   updateCopy()
   refreshBoard()
-  await saved
+  if ((await saved).outdated) {
+    dropBoard()
+    return
+  }
   levelEntered = true
   levelAnnounced = false
   activeDuration = 0
@@ -1168,12 +1191,8 @@ function retryEntry() {
 }
 
 function continueGame() {
-  if (progress.run && !progress.run.won) {
-    enter(progress.run.level)
-    return
-  }
-  const first = levels.find((candidate) => !progress.results[candidate.id])
-  if (first) enter(first.id)
+  const target = continueTarget()
+  if (target !== undefined) void enter(target)
   else openLevels('menu', 'continue')
 }
 
@@ -1240,8 +1259,12 @@ async function activate(magnet: Magnet) {
     pendingScreen = 'won'
     stopGameplay()
   }
-  const { firstCompletion, chest, starCoins } = await save({ run, result })
+  const { firstCompletion, chest, starCoins, outdated } = await save({ run, result })
   updatingRun = false
+  if (outdated) {
+    dropBoard()
+    return
+  }
 
   if (result) {
     chestJustOpened = chest
@@ -1284,8 +1307,12 @@ async function restore(restoredRun: SavedRun, animate: boolean, duration = 120) 
   clearHint()
   const previous = run.positions
   run = restoredRun
-  await save({ run })
+  const { outdated } = await save({ run })
   updatingRun = false
+  if (outdated) {
+    dropBoard()
+    return
+  }
   const glide = screen === 'game' && animate && !isCalm() ? duration : 0
   const { busy } = refreshBoard(previous, undefined, glide, copy('restored'))
   lock(busy)
@@ -1407,6 +1434,8 @@ window.addEventListener('storage', (event) => {
   if (event.key !== progressKey || !storageAvailable) return
   const latest = readProgress(levels)
   if (!latest.available) return
+  if (latest.progress.campaign !== progress.campaign) progress.run = latest.progress.run
+  progress.campaign = latest.progress.campaign
   progress.hints = latest.progress.hints
   progress.results = latest.progress.results
   progress.streak = latest.progress.streak
@@ -1445,6 +1474,7 @@ if (platform.store && useSaveStore(platform.store)) {
   storageAvailable = loaded.available && canWriteProgress()
   language = progress.language ?? language
   run = progress.run ?? freshRun(levels[0])
+  boardCampaign = progress.campaign
   level = levels[run.level - 1]
   board = newBoard()
   stage.replaceChildren(board.element)

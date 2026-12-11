@@ -10,6 +10,8 @@ import type { DailyClaim } from './daily.ts'
 
 type Result = { moves: number; stars: number }
 export type ProgressChange = {
+  // The campaign the board on screen was opened in. A new game in another tab ends it, and then nothing of that board counts.
+  campaign?: number
   run?: SavedRun
   result?: { level: number; moves: number; stars: number }
   spendHint?: boolean
@@ -26,6 +28,8 @@ export type ProgressChange = {
 }
 export type Progress = {
   version: 5
+  // Counts new games; a save without it is in its first campaign.
+  campaign: number
   sound: boolean
   music: boolean
   vibration: boolean
@@ -137,7 +141,7 @@ export function isOpenLevel(progress: Progress, id: number, lastLevel: number) {
 
 export function readProgress(levels: readonly Level[]) {
   const empty: Progress = {
-    version: 5, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
+    version: 5, campaign: 0, sound: true, music: true, vibration: true, hints: 0, results: {}, streak: 0, coins: 0, chestsOpened: 0,
     paidStars: {}, owned: [], equipped: { ...defaultWardrobe.equipped }, claimsIssued: 0,
   }
   let raw: string | null
@@ -250,7 +254,10 @@ export function readProgress(levels: readonly Level[]) {
       progress.run = { level: level.id, positions: run.positions, history: run.history, won: run.won }
     }
   }
-  if (saved.version === 5) progress.claimsIssued = count(saved.claimsIssued) ?? 0
+  if (saved.version === 5) {
+    progress.campaign = count(saved.campaign) ?? 0
+    progress.claimsIssued = count(saved.claimsIssued) ?? 0
+  }
   const claim = saved.doubling
   if (saved.version === 5 && record(claim) && progress.run?.won && claim.level === progress.run.level &&
       typeof claim.coins === 'number' && Number.isInteger(claim.coins) && claim.coins > 0 && claim.coins <= 15 &&
@@ -285,12 +292,18 @@ export function writePreference<Name extends 'sound' | 'music' | 'vibration' | '
 
 export function applyProgressChange(
   previous: Progress,
-  { result, spendHint, breakStreak, reset, claimDaily, buyHint, doubleCoins, buyItem: itemToBuy, equipItem: itemToEquip, ...change }: ProgressChange,
+  { campaign, reset, claimDaily, doubleCoins, buyItem: itemToBuy, equipItem: itemToEquip, firstVisit, ...play }: ProgressChange,
 ) {
+  const outdated = campaign !== undefined && campaign < previous.campaign
+  const { run, result, spendHint, buyHint, breakStreak }: typeof play = outdated ? {} : play
   const progress: Progress = {
-    ...(reset ? { ...previous, results: {}, streak: 0, run: undefined, doubling: undefined } : previous), ...change,
+    ...(reset
+      ? { ...previous, campaign: previous.campaign + 1, results: {}, streak: 0, run: undefined, doubling: undefined }
+      : previous),
+    ...(run && { run }),
+    ...(firstVisit && { firstVisit }),
   }
-  if (change.run && !change.run.won) progress.doubling = undefined
+  if (run && !run.won) progress.doubling = undefined
   if (breakStreak) progress.streak = 0
   const spent = Boolean(spendHint && progress.hints > 0)
   if (spent) progress.hints--
@@ -345,7 +358,7 @@ export function applyProgressChange(
     progress.coins += chestCoins
     progress.chestsOpened = completed / chestInterval
   }
-  return { progress, spent, bought, dailyCoins, firstCompletion, chest, starCoins: starPay, doubled, purchased: purchase !== undefined }
+  return { progress, outdated, spent, bought, dailyCoins, firstCompletion, chest, starCoins: starPay, doubled, purchased: purchase !== undefined }
 }
 
 export async function writeProgress(

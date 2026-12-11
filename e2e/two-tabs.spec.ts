@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { levels } from '../src/levels/index.ts'
+import { shortestRoute } from '../tools/solver/solve.ts'
 import { expect, test } from './fixtures.ts'
 
 const saveKey = 'parcel-pull.save'
@@ -99,4 +100,62 @@ test('two tabs doubling the same win or buying the same look at the same moment 
   const bought = await together({ buyItem: 'parcel-2' })
   expect(bought.map((change) => change.purchased).sort()).toEqual([false, true])
   expect(await stored(page)).toMatchObject({ coins: 70, owned: ['parcel-2'] })
+})
+
+test('a board opened before a new game in another tab adds nothing to the new campaign and returns to the title', async ({ page, context }) => {
+  const results = Object.fromEntries(levels.slice(0, 39).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  await page.goto('/')
+  await expect.poll(async () => (await stored(page))?.run?.level).toBe(1)
+  await seed(page, { version: 5, sound: false, hints: 0, results, streak: 3, coins: 25 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 40')
+  const [first, ...rest] = shortestRoute(levels[39])!.moves.map(({ magnet }) => page.locator(`[data-magnet="${magnet.id}"]`))
+  for (const [index, magnet] of [first, ...rest.slice(0, -1)].entries()) {
+    await magnet.click()
+    await expect(page.locator('.moves-count')).toHaveText(String(index + 1))
+  }
+
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByRole('button', { name: 'Settings', exact: true }).click()
+  await other.getByRole('button', { name: 'New game…' }).click()
+  await other.getByRole('button', { name: 'Start over', exact: true }).click()
+  await expect(other.locator('.level-label')).toHaveText('Level 1')
+  const restarted = await stored(other)
+  expect(restarted).toMatchObject({ campaign: 1, results: {}, streak: 0, coins: 25, run: { level: 1 } })
+
+  // The winning move of the old board.
+  await rest.at(-1)!.click()
+  await expect(page.locator('.title-screen')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await stored(page)).toEqual(restarted)
+
+  // Both tabs go on in the new campaign.
+  await page.getByRole('button', { name: /^(Play|Continue)$/ }).click()
+  await expect(page.locator('.level-label')).toHaveText('Level 1')
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect(page.getByRole('dialog', { name: 'Level 1 done' })).toBeVisible()
+  expect(await stored(page)).toMatchObject({ campaign: 1, results: { 1: { stars: 3 } }, coins: 25 })
+})
+
+test('levels listed before a new game in another tab do not open when the new campaign has them locked', async ({ page, context }) => {
+  const results = Object.fromEntries(levels.slice(0, 12).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  await page.goto('/')
+  await expect.poll(async () => (await stored(page))?.run?.level).toBe(1)
+  await seed(page, { version: 5, sound: false, hints: 0, results, streak: 3, coins: 25 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Levels', exact: true }).click()
+  await expect(page.locator('[data-level="12"]')).toBeVisible()
+
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByRole('button', { name: 'Settings', exact: true }).click()
+  await other.getByRole('button', { name: 'New game…' }).click()
+  await other.getByRole('button', { name: 'Start over', exact: true }).click()
+  await expect(other.locator('.level-label')).toHaveText('Level 1')
+
+  await page.locator('[data-level="12"]').click()
+  await expect(page.locator('.title-screen')).toBeVisible()
+  expect((await stored(page)).run.level).toBe(1)
 })

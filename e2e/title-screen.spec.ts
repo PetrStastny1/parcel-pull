@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import cs from '../src/i18n/cs.json' with { type: 'json' }
 import en from '../src/i18n/en.json' with { type: 'json' }
+import { levels } from '../src/levels/index.ts'
 import { expect, test } from './fixtures.ts'
 import { completed, seed, stored } from './saves.ts'
 
@@ -204,3 +205,27 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     })
   })
 }
+
+test.describe('the level Continue names', () => {
+  test.use({ locale: 'en-US', reducedMotion: 'reduce' })
+
+  for (const { name, moves, target } of [
+    { name: 'a board with moves on it', moves: 1, target: 38 }, { name: 'the first unfinished level over a board without a move', moves: 0, target: 13 },
+  ]) {
+    test(`is the one it opens: ${name}`, async ({ page }) => {
+      const { initial, minimum } = levels[37]
+      const run = { level: 38, positions: initial, history: Array.from({ length: moves }, () => initial), won: false }
+      await seed(page, { results: { ...completed(12), 38: { moves: minimum, stars: 3 } }, run })
+      await page.goto('/')
+      const play = button(page, en.continue)
+      await expect(play).toHaveAccessibleDescription(`Level ${target}`)
+      await expect(play).toContainText(`Level ${target}`)
+      const world = () => page.evaluate(() => /bg-(\d)/.exec(document.documentElement.style.getPropertyValue('--bg-image'))?.[1])
+      const titleWorld = await world()
+      expect(titleWorld).toBe(String(Math.ceil(target / 20)))
+      await play.click()
+      await expect(page.locator('.level-label')).toHaveText(`Level ${target}`)
+      expect(await world()).toBe(titleWorld)
+    })
+  }
+})

@@ -277,11 +277,6 @@ button:focus-visible, select:focus-visible { z-index: 4; }
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
 
-/* Stars as text, until the picture stars of the screens replace them. */
-.rating { color: var(--star); font-size: var(--text-title-2); font-variant-numeric: tabular-nums; }
-.star { display: inline-block; }
-.empty-stars { color: var(--star-off-edge); }
-
 .result-chest::before, .title-coins dd::before, .daily-coin, .coin-flight {
   content: '';
   flex: none;

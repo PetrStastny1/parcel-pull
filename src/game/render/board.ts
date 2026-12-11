@@ -24,9 +24,9 @@ export type BoardOptions = {
 const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
-// Color alone pairs a parcel with its dock, so the screen reader names the color, not the letter.
-const dockColors: Record<Parcel, MessageKey> = { A: 'dockCyan', B: 'dockAmber', C: 'dockMagenta' }
-const parcelColors: Record<Parcel, MessageKey> = { A: 'parcelCyan', B: 'parcelAmber', C: 'parcelMagenta' }
+// A color and a symbol pair a parcel with its dock, so the screen reader names them, not the letter.
+const dockNames: Record<Parcel, MessageKey> = { A: 'dockA', B: 'dockB', C: 'dockC' }
+const parcelNames: Record<Parcel, MessageKey> = { A: 'parcelA', B: 'parcelB', C: 'parcelC' }
 const opposite: Record<Side, Side> = { N: 'S', E: 'W', S: 'N', W: 'E' }
 const turned: Record<Side, Side> = { N: 'W', W: 'N', E: 'S', S: 'E' }
 const directions: Record<Side, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
@@ -160,6 +160,12 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   element.append(route)
 
   const magnets = new Map<Magnet, HTMLButtonElement>()
+  // The magnet under the pointer or with the keyboard focus.
+  let pointed: Magnet | undefined
+  const drawPointedRoute = () => {
+    if (pointed) drawRoute(pointed)
+    else route.replaceChildren()
+  }
   const clockwise = [...level.magnets].sort((first, second) => {
     const order = 'NESW'.indexOf(shown(first.side)) - 'NESW'.indexOf(shown(second.side))
     return order || (shown(first.side) === 'S' || shown(first.side) === 'W' ? -1 : 1) * (first.index - second.index)
@@ -202,8 +208,10 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     button.append(arrow)
     const light = (on: boolean) => () => {
       lane.classList.toggle('on', on)
-      if (on) drawRoute(magnet)
-      else route.replaceChildren()
+      // The focus leaving another magnet keeps the dots of the one under the pointer.
+      if (!on && pointed !== magnet) return
+      pointed = on ? magnet : undefined
+      drawPointedRoute()
     }
     button.addEventListener('pointerenter', light(true))
     // Focus given by the game or a click does not light the lane; only keyboard focus does.
@@ -297,7 +305,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
 
   const magnetLabel = (copy: Copy, magnet: Magnet, state: State) => {
     const values = { side: copy(sides[shown(magnet.side)]), index: magnet.index + 1 }
-    if (magnet.parcel) return copy('dock', { ...values, color: copy(dockColors[magnet.parcel]) })
+    if (magnet.parcel) return copy('dock', { ...values, dock: copy(dockNames[magnet.parcel]) })
     if (magnet.toggle === undefined) return copy('magnet', values)
     return copy(isRepelling(state, magnet) ? 'toggleMagnetPushing' : 'toggleMagnetPulling', values)
   }
@@ -319,7 +327,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       button.classList.toggle('fulfilled', Boolean(magnet.parcel && state[magnet.parcel] < 0))
     }
     return [
-      ...parcels.filter((parcel) => state[parcel] >= 0).map((parcel) => copy('parcelPosition', { color: copy(parcelColors[parcel]), ...at(state[parcel]) })),
+      ...parcels.filter((parcel) => state[parcel] >= 0).map((parcel) => copy('parcelPosition', { parcel: copy(parcelNames[parcel]), ...at(state[parcel]) })),
       ...state.crate === undefined ? [] : [copy('cratePosition', at(state.crate))],
       ...level.gate ? [copy(isGateOpen(level, state) ? 'gateIsOpen' : 'gateIsClosed')] : [],
     ].join(' ')
@@ -352,6 +360,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   }
 
   let revision = 0
+  let routeTimer: number | undefined
   const rideTime = (cells: number) => 140 + 70 * cells
   // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
   // `motion` is 'ride' for a pull, or the milliseconds of a plain glide for undo and restart; nothing shows the state at once.
@@ -434,6 +443,14 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         ], { duration: total })
         busy = Math.max(busy, total)
       }
+    }
+    window.clearTimeout(routeTimer)
+    // The dots of a ride stay under it; once the pieces stand, they show where the next pull leads.
+    if (busy === 0) {
+      drawPointedRoute()
+    } else {
+      if (!magnet) route.replaceChildren()
+      routeTimer = window.setTimeout(drawPointedRoute, busy)
     }
     return { busy, docked }
   }

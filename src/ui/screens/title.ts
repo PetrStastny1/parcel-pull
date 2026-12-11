@@ -18,7 +18,7 @@ export type TitleState = {
   loading: boolean
   // Something to go on with: a saved run or a finished level.
   started: boolean
-  // The first level not finished yet; none once the whole campaign is done.
+  // The level the main button opens; none once the whole campaign is done.
   nextLevel: number | undefined
   stars: number
   starTotal: number
@@ -85,7 +85,7 @@ function ahead(picture: string, name: string, part: number, text: string) {
 
 function chestCard(copy: Copy, count: number) {
   const key = count === 1 ? 'chestInOne' : count < 5 ? 'chestInFew' : 'chestIn'
-  return ahead(glassLook.chest(false), copy('chest'), 1 - count / 10, copy(key, { count }))
+  return ahead(glassLook.chest(false), copy('chest'), Math.max(0, 1 - count / 10), copy(key, { count }))
 }
 
 function lookCard(copy: Copy, look: { id: string; price: number }, coins: number) {
