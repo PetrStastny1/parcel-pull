@@ -1,0 +1,48 @@
+@font-face{font-family:Stencil;src:url(fonts/saira-stencil-one-400-latin-ext.woff2);unicode-range:U+0100-02FF,U+1E00-1EFF,U+2020-20CF}
+@font-face{font-family:Stencil;src:url(fonts/saira-stencil-one-400-latin.woff2);unicode-range:U+0000-00FF,U+2000-201F}
+@font-face{font-family:Saira;font-weight:600;src:url(fonts/saira-600-latin-ext.woff2);unicode-range:U+0100-02FF}
+@font-face{font-family:Saira;font-weight:600;src:url(fonts/saira-600-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Saira;font-weight:700;src:url(fonts/saira-700-latin-ext.woff2);unicode-range:U+0100-02FF}
+@font-face{font-family:Saira;font-weight:700;src:url(fonts/saira-700-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+:root{--ink:#14233f;--soft:#5a4a33;--cream:#fff3d8;--gold:#ffc23d}
+*{box-sizing:border-box;margin:0}
+body{width:100vw;height:100vh;overflow:hidden;background:#d9b98a;font:600 16px/1.2 Saira,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;user-select:none}
+#scene{position:relative;width:100vw;height:100vh;background-size:100% 100%}
+#scene>*{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;white-space:nowrap}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:99px}
+.cut{font-family:Stencil;font-weight:400;color:var(--ink);text-shadow:0 1px 0 #fff9,0 -1px 0 #0002}   /* pressed into the enamel */
+.num{font-variant-numeric:tabular-nums}
+.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1.5px 0 #fffc) drop-shadow(0 -.5px 0 #0003)}
+.light{color:var(--cream);text-shadow:0 1px 2px #0009}
+.drum{overflow:hidden}
+.drum b{position:absolute;left:0;right:0;text-align:center;font:400 1em/1 Stencil;color:#12203c}
+.drum .up{transform:translateY(-.82em) scaleY(.72);opacity:.55}.drum .dn{transform:translateY(.82em) scaleY(.72);opacity:.55}
+.drum::after{content:"";position:absolute;inset:0;background:linear-gradient(#2a1c0caa,#2a1c0c22 20%,#fff0 36%,#fff0 64%,#2a1c0c22 80%,#2a1c0caa)}
+.tag{gap:5px;border-radius:7px;padding:2px 9px 2px 7px;font-size:15px;font-weight:700;background:linear-gradient(#fffaf0,#efdfbe);box-shadow:0 0 0 1.5px #a9752a,0 0 0 3px #f2cf7c,0 4px 8px #0007}
+.tag u{width:1px;height:13px;background:#0004}.tag .i{font-size:16px;filter:none}
+.coin{width:1.15em;height:1.15em}
+.small{font-weight:700}
+.pill{gap:.45em;font-weight:700;text-shadow:0 1px 0 #fff8}
+.pill .i{font-size:1.02em}.pill .i path[d^="M7 4"]{fill:currentColor}
+.paper{flex-direction:column;align-items:stretch!important;padding:48px 44px 0;rotate:-1deg;white-space:normal!important;color:#2b2113;justify-content:flex-start!important}
+.paper h1{font:400 41px/1 Stencil;color:#1b2a4a}
+.paper p{font-size:20px;margin-top:8px;color:#5d4a2c}
+.paper hr{border:0;border-top:2px dashed #b79a68;margin:16px 0 14px}
+.paper dl{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}
+.paper dt{font-size:17px;color:#6d5730}.paper dd{margin:0;display:flex;align-items:center;gap:9px;font:400 42px/1 Stencil;color:#1b2a4a;font-size:42px}
+.paper dd .coin{width:38px;height:38px}
+.next{padding-left:92px}.next div{display:flex;justify-content:space-between;font-size:18px;font-weight:700}
+.next i{display:block;height:13px;margin-top:8px;border-radius:9px;background:#0002;box-shadow:inset 0 1px 3px #0005}
+.next i b{display:block;height:100%;border-radius:9px;background:linear-gradient(#ffd76a,#f0a21c);box-shadow:inset 0 1px 0 #fff9}
+.postmark{position:absolute;right:20px;top:26px;rotate:-11deg;opacity:.80;mix-blend-mode:multiply}
+.price{gap:4px;font-weight:700}.price.far{opacity:.62}.price .i{font-size:1.25em;stroke-width:3;filter:none}
+.worn{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#14233f;color:#fff}
+.sel{display:flex;flex-direction:column;align-items:center;gap:3px}.sel>span{display:flex;align-items:center;gap:5px;font-size:.92em}
+.cutname{font:400 1.45em/1 Stencil}
+@media (max-aspect-ratio:1){
+ .paper{padding:34px 26px 0}.postmark{right:10px;top:22px}.paper h1{font-size:27px}.paper p{font-size:15px;margin-top:5px}.paper hr{margin:11px 0 9px}.paper dt{font-size:14px}.paper dd{font-size:32px}.paper dd .coin{width:28px;height:28px}
+ .next{padding-left:60px}.next div{font-size:14.500px}.next i{height:11px;margin-top:6px}
+}
+.name{color:var(--cream);font-weight:700;text-shadow:0 1px 2px #000c}
+.bar{border-radius:99px;background:linear-gradient(#ffe79a,#ffb31f 45%,#ff8c00);box-shadow:0 0 0 1.5px #5a2c00,0 0 9px 3px #ffa21a,0 3px 20px 7px #ff9000d9}
