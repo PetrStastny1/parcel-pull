@@ -14,3 +14,5 @@ Snímky: `game|result|shop-desktop|phone.webp`, srovnání s předlohou `compare
 - `game-ui-ux`: HUD ukotvený v rozích a na stroji, hlavní akce vždy na pultu dole, cíle 44 px a víc, stav nikdy jen barvou (symbol, šipka, fajfka).
 - `game-feel`: odměna po stupních: váleček za tah, lišta u doku za doručení, celá scéna jen za výhru. Bez otřesů.
 - `create-game-assets`: jedno světlo, jedna sada materiálů a jeden blok stylu pro všechno, zdroje s licencí.
+
+**Otevřené drobnosti na snímcích:** šipka doku na telefonu sahá těsně k rámu; názvy vzhledů nejsou přesně pod cenovkami; mince nesedí (účet 60, postup k Opálu 35/50).

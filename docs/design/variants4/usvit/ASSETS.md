@@ -1,6 +1,6 @@
 # Ranní směna: obrázky
 
-Všechny obrázky jsou vlastní rendery z Blenderu (`render/kit.py`, `render/scene.py`, `render/tone.py`). Nic placeného.
+Všechny obrázky jsou vlastní rendery z Blenderu (`render/kit.py`, `render/scene.py`, `render/tone.py`, `render/bars.py`; listy z Poly Haven se čekají ve složce `ph/` vedle `render/`). Nic placeného.
 
 | Co | Zdroj | Licence |
 |---|---|---|
@@ -51,3 +51,9 @@ Dávka 2 (ovládání a odměny):
 4. **dock-a-n** – [blok stylu] Top-down square brushed aluminium bracket with a brass edge and a glowing cobalt-blue glass window at its lower side showing a raised white circle, dark chevron pointing up above it. 252×252, transparent. Další: oranžová s trojúhelníkem, zelená s kosočtvercem, čtyři směry.
 5. **parcel-1-a** – [blok stylu] Top-down glossy cobalt-blue glass cube with rounded edges, inset top face and a raised white circle, south side visible, soft blue light spilling under it. 302×302, transparent. Další: oranžová s trojúhelníkem, zelená s kosočtvercem.
 6. **waybill** – [blok stylu] Blank cream paper delivery note with a perforated top and bottom edge, held by two brass clips, very slightly rotated. 1100×800, transparent.
+
+Dávka 3 (pozadí světů 2–5, vždy `hall-wide` i `hall-tall`, stejný záběr jako dávka 1, jen jiné světlo; lze i přebarvit jeden render):
+1. **hall-2 poledne** – [blok stylu, místo rána jasné poledne] The same hall, clear blue sky, white sunlight from high above, short crisp shadows.
+2. **hall-3 západ** – [blok stylu, místo rána západ slunce] The same hall, coral and lilac sky, low orange sun, long shadows across the floor.
+3. **hall-4 soumrak** – [blok stylu, místo rána světlý soumrak] The same hall, light periwinkle sky, brass lamps glowing warm, still bright and readable.
+4. **hall-5 mráz** – [blok stylu, místo rána zimní ráno] The same hall, pale icy sky, frost on the glass edges, cool white light, a hint of snow outside.
