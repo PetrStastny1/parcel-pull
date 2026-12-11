@@ -16,9 +16,9 @@ const s = 200
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1208, height: 1208 } })
 for (const skin of skins) {
-  const v = { well: ['#3f5fd65c', '#4a6bdc38', '#6f9cf033'], wellShade: '#2438a3', outline: '#5468d94d', shadow: '#2f3da880', glow: '#ffffffb3', neon: '#36d6ff', band: '#d3efff8c', face: ['#b9e4ffcc', '#5fb4ffb3', '#8fe6ffd9'], line: '#ffffff66', from: skin, rings: [['#fff', 0.028], ['#ffffff80', 0.05]], ...look[skin] }
+  const v = { well: ['#e6f0ffb8', '#ecf4ffa8', '#f2f8ffb8'], wellShade: '#1f3fc0', outline: '#5468d94d', shadow: '#2f3da880', glow: '#ffffffb3', neon: '#36d6ff', band: '#d3efff8c', face: ['#b9e4ffcc', '#5fb4ffb3', '#8fe6ffd9'], line: '#5577dfcc', from: skin, rings: [['#fff', 0.028], ['#ffffff80', 0.05]], ...look[skin] }
   const png = (await readFile(`${dir}/glass-${v.from}.png`)).toString('base64')
-  const well = `background:linear-gradient(155deg,${v.well[0]},${v.well[1]} 55%,${v.well[2]});box-shadow:inset 0 ${s * 0.035}px ${s * 0.07}px ${v.wellShade}52,inset ${s * 0.015}px 0 ${s * 0.04}px ${v.wellShade}29,inset 0 ${-s * 0.015}px ${s * 0.02}px #ffffff8c,0 ${s * 0.015}px 0 #ffffffd9,0 0 0 ${s * 0.009}px ${v.line}`
+  const well = `background:linear-gradient(155deg,${v.well[0]},${v.well[1]} 55%,${v.well[2]});box-shadow:inset 0 ${s * 0.035}px ${s * 0.07}px ${v.wellShade}73,inset ${s * 0.015}px 0 ${s * 0.04}px ${v.wellShade}29,inset 0 ${-s * 0.015}px ${s * 0.02}px #ffffff8c,0 ${s * 0.015}px 0 #ffffffd9,0 0 0 ${s * 0.009}px ${v.line}`
   const rings = v.rings.map(([color, width]) => `inset 0 0 0 ${s * width}px ${color}`).join()
   const round = (x, y, w, h, q) => `M${x + q} ${y}h${w - 2 * q}a${q} ${q} 0 0 1 ${q} ${q}v${h - 2 * q}a${q} ${q} 0 0 1 ${-q} ${q}h${2 * q - w}a${q} ${q} 0 0 1 ${-q} ${-q}v${2 * q - h}a${q} ${q} 0 0 1 ${q} ${-q}z`
   const top = round(160, 160, 888, 888, 100)
