@@ -11,7 +11,7 @@ GAIN = np.array([1.31, 1.29, 1.225])                    # what the clear board n
 PAGES = np.array([0.726, 0.847, 0.984]), np.array([0.44, 0.56, 0.72])
 MILK = {'clear': ((0.92, 0.96, 1.0), 0.42), 'rose': ((1.0, 0.68, 0.81), 0.55), 'smoke': ((0.16, 0.18, 0.36), 0.52)}      # colour clouding the glass
 
-f = f'{sys.argv[1]}/board-{sys.argv[2]}.png'
+f = f"{sys.argv[1]}/board-{'clear' if sys.argv[2] == 'smoke' else sys.argv[2]}.png"      # smoke is the clear glass clouded dark
 a = np.asarray(Image.open(f)).astype(np.float32) / 255
 alpha, ink = a[..., 3:], a[..., :3] * a[..., 3:]
 through = 1 - alpha
