@@ -36,7 +36,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || doc
 // The cell is the biggest whole pixel that fits the frame, docks and magnets into the stage.
 function fitPreview(stage: HTMLElement) {
   const { clientWidth: width, clientHeight: height } = stage
-  const cell = Math.floor(Math.min(width / (previewLevel.width + 1.64), height / (previewLevel.height + 1.94), 190))
+  const cell = Math.floor(Math.min(width / (previewLevel.width + 1.64), height / (previewLevel.height + 1.98), 190))
   stage.style.setProperty('--cell', `${Math.max(cell, 1)}px`)
 }
 

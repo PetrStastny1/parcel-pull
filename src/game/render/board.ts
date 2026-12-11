@@ -9,7 +9,7 @@ export type BoardLook = {
   board: string
   parcel: (parcel: Parcel) => string
   dock: (parcel: Parcel, side: Side) => string
-  holder: (side: Side) => string
+  holder: (side: Side, down: boolean) => string
   crate: string
   wall: string
   switch: string
@@ -76,7 +76,7 @@ const everySide: readonly Side[] = ['N', 'E', 'S', 'W']
 export function boardPictures(level: Level, look: BoardLook) {
   const docks = level.magnets.filter((magnet) => magnet.parcel).map((magnet) => look.dock(magnet.parcel!, magnet.side))
   const allDocks = parcels.flatMap((parcel) => everySide.map((side) => look.dock(parcel, side)))
-  const first = [look.board, ...parcels.map(look.parcel), ...everySide.map(look.holder), look.wall, ...docks]
+  const first = [look.board, ...parcels.map(look.parcel), ...everySide.flatMap((side) => [look.holder(side, false), look.holder(side, true)]), look.wall, ...docks]
   const later = [...allDocks, look.crate, look.switch, look.gate(true), look.gate(false)]
   return { first, later: later.filter((picture) => !first.includes(picture)) }
 }
@@ -118,14 +118,10 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   const layout = document.createElement('p')
   layout.id = 'board-layout'
   layout.className = 'sr-only'
-  // The board floats in front of the hall: a deep shadow under it and a tint inside.
-  const lift = document.createElement('div')
-  lift.className = 'lift'
-  lift.setAttribute('aria-hidden', 'true')
   const frame = document.createElement('div')
   frame.className = 'board-glass'
   frame.setAttribute('aria-hidden', 'true')
-  element.append(layout, lift, frame)
+  element.append(layout, frame)
 
   const cells = Array.from({ length: level.width * level.height }, (_, index) => {
     const cell = document.createElement('div')
@@ -188,7 +184,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       button.dataset.parcel = magnet.parcel
       button.append(sprite(look.dock(magnet.parcel, side), 'sprite'))
     } else {
-      button.append(sprite(look.holder(side), 'sprite'))
+      button.append(sprite(look.holder(side, false), 'sprite'), sprite(look.holder(side, true), 'sprite down'))
     }
     const arrow = document.createElement('span')
     arrow.className = 'magnet-arrow'

@@ -1,5 +1,5 @@
 /* The shop (docs/design/STYLE.md, "Obchod"): the dialog is the whole screen, so it paints the world's background itself. */
-dialog.game-dialog[data-screen='shop']::backdrop { background: var(--bg-image) center / cover no-repeat, var(--bg); }
+dialog.game-dialog[data-screen='shop']::backdrop { background: var(--haze), var(--bg-image) center / cover no-repeat, var(--bg); }
 
 dialog.game-dialog[data-screen='shop'] {
   position: fixed;
@@ -54,7 +54,7 @@ dialog.game-dialog[data-screen='shop'] .dialog-details {
 }
 .shop-wallet .coin { width: 22px; height: 22px; }
 
-.shop-preview { position: absolute; left: 50%; top: 50%; translate: calc(var(--cell) * var(--columns) / -2) calc(var(--cell) * var(--rows) / -2); }
+.shop-preview { position: absolute; left: 50%; top: 50%; translate: calc(var(--cell) * var(--columns) / -2) calc(var(--cell) * (var(--rows) / -2 - 0.15)); }
 
 .shop-heading { margin: 0 0 8px 4px; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
 .shop-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -139,7 +139,10 @@ dialog.game-dialog[data-screen='shop'] .dialog-details {
     padding: 0;
     background: none;
     box-shadow: none;
+    position: relative;
+    isolation: isolate;
   }
+  .shop-deal::before { content: ''; position: absolute; inset: -12% -6%; background: var(--pool); z-index: -1; pointer-events: none; }
   .shop-deal-name { font-size: clamp(24px, 5svh, 52px); line-height: 1.1; }
   .dialog-details .shop-deal-line { color: var(--ink); font-size: clamp(14px, 2.1svh, 24px); }
   .shop-deal .primary { width: 100%; min-height: clamp(60px, 7.6svh, 84px); border-radius: 99px; font-size: clamp(20px, 2.6svh, 30px); }

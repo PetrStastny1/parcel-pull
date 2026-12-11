@@ -135,6 +135,9 @@
   pointer-events: none;
 }
 .lesson[hidden] { display: none; }
+/* A spot of light behind free text; it has no edge. */
+:is(.tally, .lesson)::before { content: ''; position: absolute; inset: -12% -6%; background: var(--pool); z-index: -1; pointer-events: none; }
+.lesson::before { inset: -30% 0; }
 
 /* Phone: the pills on top, the number, stars and goals in one row above the board, the keys at the thumb. */
 html[data-orient='portrait'] { --edge: 12px; --chip: 44px; --chip-text: 19px; --cap: 15px; --goal: 36px; --star-size: 32px; }
@@ -304,3 +307,6 @@ html[data-layout='low'] .lesson { padding: 0 6px; font-size: 15px; }
   pointer-events: none;
   transition: transform .6s ease-out;
 }
+#hall::after { content: ''; position: absolute; inset: 0; background: var(--haze); opacity: 0; transition: opacity .2s; }
+html:is([data-haze='menu'], [data-haze='home']) #hall::after { opacity: 1; }
+html[data-haze='home'] #hall::after { background: var(--haze-low); }

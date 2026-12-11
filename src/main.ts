@@ -850,6 +850,8 @@ function renderDialog(focus = true) {
   title.element.hidden = visible !== title.element
   levelsScreen.element.hidden = visible !== levelsScreen.element
   game.hidden = visible !== game
+  // The hall is sharp in the game and pushed back by a still layer of light in the menus and the shop.
+  document.documentElement.dataset.haze = screen === 'levels' || screen === 'shop' ? 'menu' : onTitle ? 'home' : 'none'
   if (changed) enterScreen(visible)
   audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
   layoutGame()

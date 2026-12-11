@@ -15,7 +15,7 @@ export function boardLook(parcelId: string, boardId: string): BoardLook {
     board: glassLook.board(boardSkin),
     parcel: (parcel) => glassLook.parcel(parcelSkin, parcel.toLowerCase() as Kind),
     dock: (parcel, edge) => glassLook.dock(parcel.toLowerCase() as Kind, edge.toLowerCase() as Side),
-    holder: (edge) => glassLook.magnet(edge.toLowerCase() as Side),
+    holder: (edge, down) => glassLook.magnet(edge.toLowerCase() as Side, down),
     crate: glassLook.crate,
     wall: glassLook.wall,
     switch: glassLook.switch,
