@@ -67,17 +67,13 @@ try {
   }, results)
   await page.reload()
   // The production build offers the day's reward on the first visit of a day; it covers the title until it is claimed.
-  const claim = page.getByRole('button', { name: 'Claim', exact: true })
+  await page.getByRole('button', { name: /^Claim/ }).click()
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
   const levelsButton = page.getByRole('button', { name: 'Levels', exact: true })
-  await Promise.race([claim.waitFor(), levelsButton.waitFor()])
-  if (await claim.isVisible()) {
-    await claim.click()
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
-  }
   await levelsButton.click()
   await page.locator(`[data-level="${measured.id}"]`).click()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
-  await page.getByText(`Level ${measured.id}`, { exact: true }).waitFor()
+  await page.locator('.level-label', { hasText: `Level ${measured.id}` }).waitFor()
   const route = shortestRoute(measured)
   if (!route) throw new Error(`Level ${measured.id} has no solution to measure`)
   // A board shorter than ten moves is measured over its whole solution.
