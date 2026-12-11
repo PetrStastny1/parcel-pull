@@ -58,30 +58,42 @@ test('plays all hundred solutions and persists completion and stars', async ({ p
     await pull(page, route)
 
     const lastLevel = index === campaignRoutes.length - 1
-    const result = lastLevel ? 'All 100 levels' : `Level ${index + 1} done`
+    const result = `Level ${index + 1} done`
     await expect(page.getByRole('heading', { name: result, exact: true })).toBeVisible()
     if (index === 11) {
       await expect(action(page, 'Next level')).toBeVisible()
       await page.reload()
       await action(page, 'Continue').click()
       await expect(page.locator('.level-label')).toHaveText('Level 13')
+    } else if (!lastLevel && (index + 1) % 10 === 0) {
+      // Every tenth win pays a chest; its card carries the way on.
+      await action(page, 'Open the chest').click()
+      await action(page, 'Next level').click()
     } else if (!lastLevel) {
       await action(page, 'Next level').click()
     }
   }
-  await expect(action(page, 'Replay')).toBeVisible()
+  // The last win pays a chest too; its card leads to the finale.
+  await action(page, 'Open the chest').click()
+  await action(page, 'Continue').click()
+  await expect(page.getByRole('heading', { name: 'All 100 levels' })).toBeVisible()
+  await expect(action(page, 'Pick a level')).toBeVisible()
   await expect(action(page, 'Next level')).toHaveCount(0)
-  await expect(page.getByRole('img', { name: 'Stars: 300' })).toBeVisible()
-  await action(page, 'Levels').click()
+  await expect(page.getByRole('group', { name: 'Stars: 300' })).toBeVisible()
+  await action(page, 'Pick a level').click()
   await action(page, 'Back').click()
   await expect(page.getByRole('heading', { name: 'All 100 levels' })).toBeVisible()
 
   await page.reload()
   await action(page, 'Levels').click()
-  for (let level = 1; level <= campaignRoutes.length; level += 1) {
-    await expect(action(page, `Level ${level}, stars: 3`)).toBeEnabled()
+  // The picker shows one world of twenty levels at a time.
+  for (const world of [0, 1, 2, 3, 4]) {
+    await page.getByRole('tab').nth(world).click()
+    await expect(page.locator('button[data-level]')).toHaveCount(20)
+    for (let level = world * 20 + 1; level <= world * 20 + 20; level += 1) {
+      await expect(action(page, `Level ${level}, stars: 3`)).toBeEnabled()
+    }
   }
-  await expect(page.locator('button[data-level]')).toHaveCount(100)
 })
 
 test('returns to the same victory after closing the level picker', async ({ page }) => {
@@ -281,8 +293,10 @@ test.describe('Czech compact layout', () => {
       await page.setViewportSize(viewport)
       await checkFit(page)
     }
-    for (const route of routes.slice(0, 11)) {
+    for (const [index, route] of routes.slice(0, 11).entries()) {
       await pull(page, route)
+      // The tenth win pays a chest, whose card carries the way on.
+      if ((index + 1) % 10 === 0) await action(page, 'Otevřít truhlu').click()
       await action(page, 'Další úroveň').click()
     }
     await expect(page.locator('.level-label')).toHaveText('Úroveň 12')
