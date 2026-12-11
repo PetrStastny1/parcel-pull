@@ -69,6 +69,28 @@ function spot(element: HTMLElement, column: number, row: number) {
   element.style.setProperty('--row', String(row))
 }
 
+const everySide: readonly Side[] = ['N', 'E', 'S', 'W']
+
+// The pictures a level needs before it shows (the frame, the parcels, the holders, the walls and the docks it has)
+// and the ones it can fetch afterwards.
+export function boardPictures(level: Level, look: BoardLook) {
+  const docks = level.magnets.filter((magnet) => magnet.parcel).map((magnet) => look.dock(magnet.parcel!, magnet.side))
+  const allDocks = parcels.flatMap((parcel) => everySide.map((side) => look.dock(parcel, side)))
+  const first = [look.board, ...parcels.map(look.parcel), ...everySide.map(look.holder), look.wall, ...docks]
+  const later = [...allDocks, look.crate, look.switch, look.gate(true), look.gate(false)]
+  return { first, later: later.filter((picture) => !first.includes(picture)) }
+}
+
+// Loads and decodes pictures; resolves with the ones that failed, so the caller reports them and the game still starts.
+export async function loadPictures(sources: readonly string[]) {
+  const results = await Promise.allSettled(sources.map(async (source) => {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+  }))
+  return sources.filter((_, index) => results[index].status === 'rejected')
+}
+
 // The board is drawn from the top left corner of its first cell; the frame, docks and magnets reach outside it.
 // The cell size comes from the `--cell` property of the element or its parent.
 export function createBoard(level: Level, activate: (magnet: Magnet) => void, { look, flipped }: BoardOptions) {
@@ -91,7 +113,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   element.dataset.flipped = String(flipped)
   element.style.setProperty('--columns', String(columns))
   element.style.setProperty('--rows', String(rows))
-  element.style.setProperty('--img-board', `url(${look.board})`)
+  // The property is read in the stylesheet, so the path must not be relative to the built CSS file.
+  element.style.setProperty('--img-board', `url(${new URL(look.board, document.baseURI).href})`)
   const layout = document.createElement('p')
   layout.id = 'board-layout'
   layout.className = 'sr-only'

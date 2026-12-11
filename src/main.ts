@@ -2,7 +2,7 @@ import { GameAudio } from './game/audio.ts'
 import { dailyOffer, dailyRewards, localDate } from './game/daily.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
 import type { DistanceTable, Level, Magnet, Parcel, Side, State } from './game/logic/game.ts'
-import { createBoard } from './game/render/board.ts'
+import { boardPictures, createBoard, loadPictures } from './game/render/board.ts'
 import type { BoardLook, Copy, TutorialFeature } from './game/render/board.ts'
 import { freshRun, moveRun, undoRun } from './game/run.ts'
 import { canWatchHintVideo, hintVideoPauseMs, nextReward } from './game/rewards.ts'
@@ -970,9 +970,10 @@ async function enter(id: number, reset = false) {
     updateAudio()
     renderDialog()
   }, 200)
-  let table: DistanceTable
+  let loaded: [DistanceTable, string[]]
+  const pictures = boardPictures(entered, boardLook())
   try {
-    table = await loadTable(entered)
+    loaded = await Promise.all([loadTable(entered), loadPictures([glassLook.background(worldOf(entered.id)), ...pictures.first])])
   } catch (error) {
     window.clearTimeout(slowLoad)
     failedEntry = { id, reset }
@@ -985,6 +986,10 @@ async function enter(id: number, reset = false) {
   }
   window.clearTimeout(slowLoad)
   failedEntry = undefined
+  const [table, missing] = loaded
+  if (missing.length) reportError(new Error(`Pictures failed to load: ${missing.join(', ')}`))
+  // The rest of the pictures come while the player looks at the first board.
+  void loadPictures([...pictures.later, glassLook.star(true), glassLook.star(false)])
   if (!afterAd) exitLevel()
   clearHint()
   dialogReturnFocus = undefined

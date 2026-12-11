@@ -29,5 +29,6 @@ export function worldOf(levelId: number): World {
 }
 
 export function setBackground(world: World) {
-  document.documentElement.style.setProperty('--bg-image', `url("${glassLook.background(world)}")`)
+  // The property is read in the stylesheet, so a relative path would be resolved against the built CSS file, not the page.
+  document.documentElement.style.setProperty('--bg-image', `url("${new URL(glassLook.background(world), document.baseURI).href}")`)
 }

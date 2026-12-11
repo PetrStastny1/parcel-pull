@@ -46,6 +46,7 @@
 .gate .opened, .gate[data-open='true'] .closed { opacity: 0; }
 .gate[data-open='true'] .opened { opacity: 1; }
 .parcel[hidden] { display: none; }
+.parcel, .crate { will-change: transform; }
 
 /* A lit strip along the lane of the magnet under the pointer or focus. */
 .lane {
