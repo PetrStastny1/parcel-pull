@@ -26,6 +26,7 @@ for (const [width, height] of sizes) {
       // A new player goes straight into level 1.
       if (level > 1) await page.getByRole('button', { name: en.continue, exact: true }).click()
       await expect(page.locator('.level-label')).toHaveText(`Level ${level}`)
+      await expect(page.locator('.game .board')).toBeVisible()
       const portrait = height > width * 1.05
       // The hall fills the window with a 12 px margin and shows the picture made for the orientation.
       const hall = await page.locator('#hall').boundingBox()

@@ -30,7 +30,8 @@ export function boardFit(width: number, height: number, columns: number, rows: n
   const low = !portrait && height < 560
   const short = portrait && height < 640
   const layout: Layout = portrait ? 'portrait' : low ? 'low' : 'land'
-  const lessonHeight = lesson ? (short ? 40 : portrait ? 60 : low ? 40 : 64) : 0
+  // On a short phone the lesson takes the place of the stars and goals row, so the board loses no room to it.
+  const lessonHeight = lesson && !short ? (portrait ? 60 : low ? 40 : 64) : 0
   const big = short ? 38 : portrait ? Math.round(between(66, height * 0.125, width < 600 ? 112 : 136)) : 0
   // What the HUD takes above and below the board.
   const top = short ? 90 : portrait ? 12 + (width < 600 ? 68 : 86) + big * 0.72 + (width < 600 ? 38 : 48) : low ? 6 : 14
@@ -56,6 +57,6 @@ export function boardFit(width: number, height: number, columns: number, rows: n
     height: cell * rows,
     wing,
     big: portrait ? big : Math.round(between(58, Math.min(height * (low ? 0.21 : 0.18), wing * 0.64), 210)),
-    lesson: { top: portrait ? top + 2 : low ? 4 : 12, height: lessonHeight },
+    lesson: short ? { top: 52, height: lesson ? 34 : 0 } : { top: portrait ? top + 2 : low ? 4 : 12, height: lessonHeight },
   }
 }

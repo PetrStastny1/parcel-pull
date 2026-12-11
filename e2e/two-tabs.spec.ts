@@ -31,6 +31,8 @@ async function holdLock(page: Page) {
 test('two tabs buying a hint at the same moment pay once and only one shows it', async ({ page, context }) => {
   const results = Object.fromEntries(levels.slice(0, 4).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.goto('/')
+  // The new player's first board is saved before the seeded profile replaces the save.
+  await expect.poll(async () => (await stored(page))?.run?.level).toBe(1)
   await seed(page, { version: 5, sound: false, hints: 0, results, streak: 0, coins: 25 })
   const other = await context.newPage()
   for (const tab of [page, other]) {

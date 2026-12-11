@@ -80,6 +80,7 @@ test('shows a purchase made in another tab', async ({ page, context }) => {
 test('points from a win to the next look and opens the shop with the way back to the win', async ({ page }) => {
   await seed(page, { coins: 20 })
   await page.goto('/')
+  await page.getByRole('button', { name: en.play, exact: true }).click()
   await page.locator('[data-magnet="W1A"]').click()
   await expect(result(page).getByText('+15')).toBeVisible()
   const pointer = result(page).getByRole('button', { name: /Opal look/ })
@@ -95,6 +96,7 @@ test('points from a win to the next look and opens the shop with the way back to
 test('says "ready to buy" once the meter is full', async ({ page }) => {
   await seed(page, { coins: 40 })
   await page.goto('/')
+  await page.getByRole('button', { name: en.play, exact: true }).click()
   await page.locator('[data-magnet="W1A"]').click()
   await expect(result(page).getByRole('button', { name: /Opal look/ })).toContainText(en.canBuy)
 })
@@ -102,6 +104,7 @@ test('says "ready to buy" once the meter is full', async ({ page }) => {
 test('hides the pointer from a player who owns every look', async ({ page }) => {
   await seed(page, { owned: paid })
   await page.goto('/')
+  await page.getByRole('button', { name: en.play, exact: true }).click()
   await page.locator('[data-magnet="W1A"]').click()
   await expect(result(page)).toBeVisible()
   await expect(result(page).getByRole('button', { name: /look/ })).toHaveCount(0)

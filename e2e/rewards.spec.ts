@@ -42,7 +42,7 @@ test.describe('rewards', () => {
     await expect(statistic(page, 'Win streak')).toHaveText('2')
     await expect(statistic(page, 'Coins')).toHaveText('0')
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expect(page.locator('.level')).toHaveText('Level 10')
+    await expect(page.locator('.level-label')).toHaveText('Level 10')
     await solve(page, 10)
 
     const result = page.getByRole('dialog', { name: 'Level 10 done' })

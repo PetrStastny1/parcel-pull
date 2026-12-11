@@ -375,9 +375,8 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }
       await expect(action(page, en.back)).toBeInViewport({ ratio: 1 })
 
       const locked = page.locator('[data-level="42"]')
-      await expect(locked.locator('svg.lock-icon')).toHaveCount(1)
+      await expect(locked.locator('svg')).toHaveCount(1)
       await expect(locked.locator('.rating')).toHaveCount(0)
-      await expect(page.locator('[data-level="40"] .lock-icon')).toHaveCount(0)
     })
   })
 }

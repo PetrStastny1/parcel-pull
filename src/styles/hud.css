@@ -204,6 +204,7 @@ html[data-orient='portrait'][data-short] .keys { bottom: max(8px, env(safe-area-
 html[data-orient='portrait'][data-short] .act-hint { --d: 54px; }
 html[data-orient='portrait'][data-short] :is(.nav-home, .nav-pause) { --d: 46px; }
 html[data-orient='portrait'][data-short] .lesson { font-size: 16px; }
+html[data-orient='portrait'][data-short][data-lesson] :is(.score, .cargo) { visibility: hidden; }
 
 /* Wide: the four corners and the two wings beside the board. */
 html[data-orient='land'] {

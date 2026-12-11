@@ -16,7 +16,7 @@ const hintButton = (page: Page) => page.locator('.act-hint')
 const handMoves: Record<number, number> = { 1: 1, 2: 2, 3: 1, 4: 1, 5: 0, 21: 2, 41: 1, 61: 1 }
 
 async function openLevel(page: Page, id: number, saved: object = {}) {
-  await seed(page, { ...(id > 1 ? { results: completed(id - 1) } : {}), ...saved })
+  if (id > 1 || Object.keys(saved).length) await seed(page, { ...(id > 1 ? { results: completed(id - 1) } : {}), ...saved })
   await page.goto('/')
   // A new player is already in level 1.
   if (id > 1) await page.getByRole('button', { name: en.continue, exact: true }).click()
