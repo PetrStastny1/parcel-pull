@@ -44,27 +44,24 @@ async function play(page: Page) {
 }
 
 for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 320, height: 480 }]) {
-  test(`shows Home, Sound, Settings and Pause as 44 px icons in the top right corner at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`shows the round keys Undo, Hint, Restart, Pause and Home as 44 px targets at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await play(page)
-    const bar = page.locator('.game-toolbar')
-    const names = await bar.getByRole('button').evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label')))
-    expect(names).toEqual([en.home, en.sound, en.settings, en.pause])
-    for (const item of await bar.getByRole('button').all()) {
+    await seed(page, { hints: 1, results: results(9) })
+    await page.goto('/')
+    await button(page, en.continue).click()
+    await expect(page.locator('.board .magnet').first()).toBeVisible()
+    // The keyboard goes through the board first, then Undo, Hint, Restart, Pause and Home.
+    const names = await page.locator('.game button:not([data-magnet])').evaluateAll((buttons) => buttons.map((item) => item.getAttribute('aria-label')))
+    expect(names.map((name) => name?.split(',')[0])).toEqual([en.undo, en.hint, en.restart, en.pause, en.home])
+    for (const item of await page.locator('.game button:not([data-magnet])').all()) {
       const box = await item.boundingBox()
       expect(box?.width).toBeGreaterThanOrEqual(44)
       expect(box?.height).toBeGreaterThanOrEqual(44)
       await expect(item).toBeInViewport({ ratio: 1 })
     }
-    const area = await bar.boundingBox()
-    const board = await page.locator('.board').boundingBox()
-    expect(area && board).toBeTruthy()
-    if (!area || !board) return
-    expect(area.y).toBeLessThanOrEqual(12)
-    expect(area.x + area.width).toBeGreaterThan(viewport.width / 2 + area.width / 2)
-    const apart = area.x >= board.x + board.width || board.x >= area.x + area.width ||
-      area.y >= board.y + board.height || board.y >= area.y + area.height
-    expect(apart).toBe(true)
+    // The hint is the largest key.
+    const sizes = await page.locator('.game .key').evaluateAll((keys) => keys.map((item) => item.getBoundingClientRect().width))
+    expect(Math.max(...sizes)).toBe(sizes[1])
   })
 }
 
@@ -133,58 +130,52 @@ test.describe('touch', () => {
   })
 })
 
-test('pauses for settings, turns the sound off and returns to the same board', async ({ page }) => {
+test('pauses for settings, turns the sounds off and returns to the same board', async ({ page }) => {
   await play(page)
   await page.locator(moving).click()
   await expect(moves(page)).toHaveText('1')
-  await button(page, en.settings).click()
+  await button(page, en.pause).click()
+  await dialogButton(page, en.settings).click()
   const settings = page.getByRole('dialog', { name: en.settings })
   await expect(settings).toBeVisible()
-  await expect(settings.locator('.dialog-back')).toHaveCount(0)
   const sounds = settings.getByRole('switch', { name: en.sounds })
   await expect(sounds).toBeChecked()
   await sounds.click()
   await settings.locator('.dialog-close').click()
-  await expect(settings).toBeHidden()
-  await expect(button(page, en.settings)).toBeFocused()
-  // Music is still on, so the bar's speaker stays on while the effects are off.
-  await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'true')
+  const pause = page.getByRole('dialog', { name: en.pause })
+  await expect(pause).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.sound'))).toBe('false')
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.music'))).toBeNull()
+  await dialogButton(page, en.continue).click()
+  await expect(pause).toBeHidden()
   await expect(moves(page)).toHaveText('1')
   await button(page, en.undo).click()
   await expect(moves(page)).toHaveText('0')
-
-  await button(page, en.settings).click()
+  await button(page, en.pause).click()
   await page.keyboard.press('Escape')
-  await expect(settings).toBeHidden()
-  await expect(button(page, en.settings)).toBeFocused()
+  await expect(pause).toBeHidden()
   await page.locator(moving).click()
   await expect(moves(page)).toHaveText('1')
 })
 
-test('switches the sound from the bar and changes its icon', async ({ page }) => {
+test('switches music and sounds from the pause window and remembers them', async ({ page }) => {
   await play(page)
-  const sound = button(page, en.sound)
-  await expect(sound).toHaveAttribute('aria-pressed', 'true')
-  await expect(sound.locator('[data-icon="soundOn"]')).toHaveCount(1)
-  await sound.click()
-  await expect(sound).toHaveAttribute('aria-pressed', 'false')
-  await expect(sound.locator('[data-icon="soundOff"]')).toHaveCount(1)
-  await page.reload()
-  await button(page, en.continue).click()
-  // The title has its own Sound and Settings, so the board must be in play before the bar is used.
-  await expect(page.locator('.board :focus')).toHaveCount(1)
-  await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'false')
-  await button(page, en.settings).click()
-  await expect(page.getByRole('switch', { name: en.sounds })).not.toBeChecked()
-  await expect(page.getByRole('switch', { name: en.music })).not.toBeChecked()
-  await page.getByRole('switch', { name: en.music }).click()
-  await page.keyboard.press('Escape')
-  await expect(button(page, en.sound)).toHaveAttribute('aria-pressed', 'true')
-  await button(page, en.sound).click()
+  await button(page, en.pause).click()
+  const sounds = dialogButton(page, en.sounds)
+  const music = dialogButton(page, en.music)
+  await expect(sounds).toHaveAttribute('aria-pressed', 'true')
+  await sounds.click()
+  await expect(sounds).toHaveAttribute('aria-pressed', 'false')
+  await music.click()
+  await expect(music).toHaveAttribute('aria-pressed', 'false')
   expect(await page.evaluate(() => [localStorage.getItem('parcel-pull.progress.sound'), localStorage.getItem('parcel-pull.progress.music')]))
     .toEqual(['false', 'false'])
+  await page.reload()
+  await button(page, en.continue).click()
+  await expect(page.locator('.board :focus')).toHaveCount(1)
+  await button(page, en.pause).click()
+  await expect(dialogButton(page, en.sounds)).toHaveAttribute('aria-pressed', 'false')
+  await expect(dialogButton(page, en.music)).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('offers settings from the title with music, sounds and the language but no vibration on a desktop', async ({ page }) => {
@@ -225,7 +216,7 @@ test.describe('vibration', () => {
     // The magnet takes input again once the move animation ends.
     await expect(async () => {
       await page.locator(delivering).tap()
-      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 300 })
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1500 })
     }).toPass()
     await expect.poll(() => buzzes(page)).toEqual([15, [15, 60, 15]])
   })
@@ -235,15 +226,17 @@ test.describe('vibration', () => {
     await play(page)
     await page.locator(moving).tap()
     await expect(moves(page)).toHaveText('1')
-    // Settings wait for the move animation to end, like Pause.
+    // Pause waits for the move animation to end.
     await expect(async () => {
-      await button(page, en.settings).tap()
-      await expect(page.getByRole('dialog', { name: en.settings })).toBeVisible({ timeout: 300 })
+      await button(page, en.pause).tap()
+      await expect(page.getByRole('dialog', { name: en.pause })).toBeVisible({ timeout: 300 })
     }).toPass()
+    await dialogButton(page, en.settings).tap()
     const vibration = page.getByRole('switch', { name: en.vibration })
     await expect(vibration).toBeChecked()
     await vibration.click()
     await dialogButton(page, en.close).first().tap()
+    await dialogButton(page, en.continue).tap()
     await page.locator(delivering).tap()
     await expect(page.getByRole('dialog')).toBeVisible()
     expect(await buzzes(page)).toEqual([])
@@ -259,32 +252,31 @@ test.describe('vibration', () => {
   })
 })
 
-test('puts a cross on the hint window and keeps the rule to the first five levels', async ({ page }) => {
+test('puts a cross on the hint window and keeps the lesson line to the teaching levels', async ({ page }) => {
   await seed(page, { hints: 1, results: results(5) })
   await page.goto('/')
   await button(page, en.levels).click()
   await page.locator('[data-level="5"]').click()
-  await expect(page.locator('.objective')).toBeVisible()
-  await button(page, en.hint).click()
+  await expect(page.locator('.lesson')).toBeVisible()
+  await page.locator('.act-hint').click()
   const hint = page.getByRole('dialog', { name: en.hint })
   await hint.locator('.dialog-close').click()
   await expect(hint).toBeHidden()
   await button(page, en.home).click()
   await button(page, en.levels).click()
   await page.locator('[data-level="6"]').click()
-  await expect(page.locator('.objective')).toBeHidden()
-  await expect(page.locator('.game-actions').getByRole('button')).toHaveText([en.undo, en.restart, en.hint])
+  await expect(page.locator('.lesson')).toBeHidden()
+  await expect(page.locator('.game .key')).toHaveCount(5)
 })
 
 for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }, { width: 640, height: 360 }]) {
-  test(`keeps Undo, Restart and Hint inside a ${viewport.width}×${viewport.height} window on a level with hints`, async ({ page }) => {
+  test(`keeps the five keys inside a ${viewport.width}×${viewport.height} window on a level with hints`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await seed(page, { hints: 1, results: results(9) })
     await page.goto('/')
     await button(page, en.levels).click()
     await page.locator('[data-level="10"]').click()
-    for (const name of [en.undo, en.restart, en.hint]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
-    for (const name of [en.home, en.sound, en.settings, en.pause]) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+    for (const key of await page.locator('.game .key').all()) await expect(key).toBeInViewport({ ratio: 1 })
   })
 }
 

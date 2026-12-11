@@ -341,7 +341,7 @@ for (const { feature, level } of [
   test.describe(`${feature} board ${level.id}`, () => {
     test('recommends a hinted magnet that brings the board one move closer', async ({ page }) => {
       await openLevel(page, level, { hints: 1 })
-      await action(page, en.hint).click()
+      await page.locator('.act-hint').click()
       await action(page, /^Use a hint/).click()
       await expect(page.locator('.magnet.hint-magnet')).toHaveAttribute('data-magnet', hintedMagnet(level).id)
       await magnet(page, hintedMagnet(level).id).click()
@@ -350,7 +350,7 @@ for (const { feature, level } of [
 
     test('marks Undo in a dead end without a window and recovers with it', async ({ page }) => {
       await openLevel(page, level, { hints: 1 })
-      await expect(action(page, en.hint)).toBeEnabled()
+      await expect(page.locator('.act-hint')).toBeEnabled()
       const route = blockingRoute(level)
       await play(page, route)
       await expect(page.getByRole('status')).toContainText(en.deadEnd)
@@ -358,7 +358,7 @@ for (const { feature, level } of [
       await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
       await action(page, en.undo).click()
       await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
-      await expect(action(page, en.hint)).toBeEnabled()
+      await expect(page.locator('.act-hint')).toBeEnabled()
       await moves(page, route.length - 1)
     })
   })

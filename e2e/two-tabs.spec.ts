@@ -37,7 +37,7 @@ test('two tabs buying a hint at the same moment pay once and only one shows it',
     await tab.goto('/')
     await tab.getByRole('button', { name: 'Continue', exact: true }).click()
     await expect(tab.locator('.level-label')).toHaveText('Level 4')
-    await tab.getByRole('button', { name: 'Hint', exact: true }).click()
+    await tab.locator('.act-hint').click()
     await expect(tab.getByRole('button', { name: 'Show for 20' })).toBeVisible()
   }
 
