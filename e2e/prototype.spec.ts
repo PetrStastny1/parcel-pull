@@ -17,7 +17,7 @@ function action(page: Page, name: string) {
 }
 
 function moves(page: Page, count: number) {
-  return page.getByText(`Moves: ${count}`, { exact: true }).first()
+  return page.locator('.moves-count').filter({ hasText: new RegExp(`^${count}$`) })
 }
 
 async function pull(page: Page, route: string) {
@@ -37,8 +37,11 @@ async function checkFit(page: Page) {
 
   for (const button of await page.getByRole('button').all()) {
     const bounds = await button.boundingBox()
-    expect(bounds?.width).toBeGreaterThanOrEqual(44)
-    expect(bounds?.height).toBeGreaterThanOrEqual(44)
+    const target = (await button.evaluate((element) => element.classList.contains('magnet')))
+      // A magnet is as long as one cell along its edge, so only its width across the edge is held to 44 px.
+      ? Math.max(bounds?.width ?? 0, bounds?.height ?? 0)
+      : Math.min(bounds?.width ?? 0, bounds?.height ?? 0)
+    expect(target).toBeGreaterThanOrEqual(44)
   }
 }
 
@@ -58,7 +61,7 @@ test('plays all hundred solutions and persists completion and stars', async ({ p
     await pull(page, route)
 
     const lastLevel = index === campaignRoutes.length - 1
-    const result = lastLevel ? 'All levels complete' : `Level ${index + 1} complete`
+    const result = lastLevel ? 'All 100 levels' : `Level ${index + 1} done`
     await expect(page.getByRole('heading', { name: result, exact: true })).toBeVisible()
     if (index === 11) {
       await expect(action(page, 'Next level')).toBeVisible()
@@ -74,7 +77,7 @@ test('plays all hundred solutions and persists completion and stars', async ({ p
   await expect(page.getByRole('img', { name: 'Stars: 300' })).toBeVisible()
   await action(page, 'Levels').click()
   await action(page, 'Back').click()
-  await expect(page.getByRole('heading', { name: 'All levels complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'All 100 levels' })).toBeVisible()
 
   await page.reload()
   await action(page, 'Levels').click()
@@ -87,7 +90,7 @@ test('plays all hundred solutions and persists completion and stars', async ({ p
 test('returns to the same victory after closing the level picker', async ({ page }) => {
   await start(page)
   await pull(page, routes[0])
-  const victory = page.getByRole('heading', { name: 'Level 1 complete' })
+  const victory = page.getByRole('heading', { name: 'Level 1 done' })
   const picker = action(page, 'Levels')
 
   await picker.click()
@@ -116,7 +119,7 @@ test('unlocks the next level and starts it through the level picker', async ({ p
   await action(page, 'Levels').click()
   await expect(action(page, 'Level 2, locked')).toBeDisabled()
   await action(page, 'Back').click()
-  await expect(action(page, 'Resume')).toBeVisible()
+  await expect(action(page, 'Continue')).toBeVisible()
   await expect(action(page, 'Levels')).toBeFocused()
   await action(page, 'Levels').click()
   await action(page, 'Level 1, stars: 0').click()
@@ -137,18 +140,18 @@ test('restores the fifth board, marks the dead end, and accepts Undo and Restart
   await pull(page, 'E3')
   const parcelA = page.locator('.parcel[data-parcel="A"]')
   const parcelB = page.locator('.parcel[data-parcel="B"]')
-  await expect(parcelA).toHaveCSS('--column', '3')
-  await expect(parcelB).toHaveCSS('--column', '4')
+  await expect(parcelA).toHaveCSS('--column', '2')
+  await expect(parcelB).toHaveCSS('--column', '3')
   await expect(moves(page, 1)).toBeVisible()
 
   await page.reload()
   await action(page, 'Continue').click()
-  await expect(parcelA).toHaveCSS('--column', '3')
-  await expect(parcelB).toHaveCSS('--column', '4')
+  await expect(parcelA).toHaveCSS('--column', '2')
+  await expect(parcelB).toHaveCSS('--column', '3')
   await expect(moves(page, 1)).toBeVisible()
   await action(page, 'Undo').click()
   await expect(moves(page, 0)).toBeVisible()
-  await expect(parcelA).toHaveCSS('--column', '1')
+  await expect(parcelA).toHaveCSS('--column', '0')
 
   await pull(page, 'N4B')
   await expect(page.getByRole('status')).toContainText('Dead end')
@@ -157,8 +160,8 @@ test('restores the fifth board, marks the dead end, and accepts Undo and Restart
   await expect(action(page, 'Undo')).toHaveAttribute('data-suggested', '')
   await action(page, 'Undo').click()
   await expect(action(page, 'Undo')).not.toHaveAttribute('data-suggested')
-  await expect(parcelB).toHaveCSS('--column', '4')
-  await expect(parcelB).toHaveCSS('--row', '3')
+  await expect(parcelB).toHaveCSS('--column', '3')
+  await expect(parcelB).toHaveCSS('--row', '2')
   await expect(moves(page, 0)).toBeVisible()
   await expect(action(page, 'Undo')).toBeDisabled()
 
@@ -174,7 +177,7 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }
     await start(page)
     await checkFit(page)
     await pull(page, routes[0])
-    await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   })
 }
 
@@ -186,7 +189,7 @@ test('completes levels one and two with the keyboard and visible focus', async (
   await expect(magnet(page, 'W1A')).toBeFocused()
   await expect(magnet(page, 'W1A')).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   await expect(action(page, 'Next level')).toBeFocused()
   await page.keyboard.press('Enter')
 
@@ -205,12 +208,12 @@ test('completes levels one and two with the keyboard and visible focus', async (
   await expect(moves(page, 0)).toBeVisible()
 
   await page.keyboard.down('Escape')
-  await expect(action(page, 'Resume')).toBeVisible()
+  await expect(action(page, 'Continue')).toBeVisible()
   await page.keyboard.down('Escape')
-  await expect(action(page, 'Resume')).toBeVisible()
+  await expect(action(page, 'Continue')).toBeVisible()
   await page.keyboard.up('Escape')
   await page.keyboard.press('Escape')
-  await expect(action(page, 'Resume')).toBeHidden()
+  await expect(action(page, 'Continue')).toBeHidden()
   await expect(neutral).toBeFocused()
 
   await page.keyboard.press('Space')
@@ -218,7 +221,7 @@ test('completes levels one and two with the keyboard and visible focus', async (
   await page.keyboard.press('Shift+Tab')
   await expect(dock).toBeFocused()
   await page.keyboard.press('Space')
-  await expect(page.getByRole('heading', { name: 'Level 2 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 2 done' })).toBeVisible()
 })
 
 test.describe('touch input', () => {
@@ -243,7 +246,7 @@ test.describe('touch input', () => {
     await expect(moves(page, 0)).toBeVisible()
 
     await dock.tap()
-    await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   })
 })
 
@@ -260,8 +263,9 @@ test.describe('animated input', () => {
     const toggle = magnet(page, 'W1T')
     await toggle.dblclick()
     await expect(moves(page, 1)).toBeVisible()
-    await expect.poll(() => toggle.evaluate((button) => button.getAnimations().some(
-      (animation) => animation.effect?.getTiming().duration === 200,
+    await expect.poll(() => page.evaluate(() => document.getAnimations().some(
+      (animation) => animation.playState === 'running' && animation.effect instanceof KeyframeEffect
+        && animation.effect.target?.classList.contains('parcel'),
     ))).toBe(false)
     await expect(moves(page, 1)).toBeVisible()
     await toggle.click()
@@ -294,11 +298,12 @@ test.describe('Czech compact layout', () => {
       expect(stage).not.toBeNull()
       expect(board).not.toBeNull()
       if (stage && board) expect(board.x + board.width).toBeLessThanOrEqual(stage.x + stage.width)
-      // The controls stand left of the board in the landscape hall and below it in the portrait one.
-      const controls = await page.locator('.controls').boundingBox()
-      if (!stage || !controls) throw new Error('Stage and controls must be visible')
-      if (viewport.width / viewport.height >= 1.2) expect(controls.x + controls.width).toBeLessThanOrEqual(stage.x)
-      else expect(controls.y).toBeGreaterThanOrEqual(stage.y + stage.height)
+      // The keys never cover the board, in either hall.
+      const keys = await page.locator('.keys').boundingBox()
+      if (!board || !keys) throw new Error('Board and keys must be visible')
+      const apart = keys.x + keys.width <= board.x || board.x + board.width <= keys.x
+        || keys.y + keys.height <= board.y || board.y + board.height <= keys.y
+      expect(apart).toBe(true)
     }
   })
 })

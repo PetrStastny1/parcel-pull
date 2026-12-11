@@ -123,6 +123,7 @@
   "nextLook": "{name} look",
   "nextLookCoins": "{count} / {price} coins",
   "starsNow": "Stars for a win now: {count}",
+  "movesLabel": "Moves",
   "movesUnit": "moves",
   "movesUnitFew": "moves",
   "movesUnitOne": "move",

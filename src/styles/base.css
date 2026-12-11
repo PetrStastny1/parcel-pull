@@ -45,7 +45,6 @@ button:focus-visible, select:focus-visible { z-index: 4; }
 #app { min-height: 100svh; display: grid; place-items: center; }
 
 /* The old hall pictures are gone; the background is the page itself. */
-.backdrop, .scenery { display: none; }
 
 /* Surfaces. No backdrop blur: the soft picture behind is enough. */
 .glass { background: var(--glass); box-shadow: var(--glass-edge); }

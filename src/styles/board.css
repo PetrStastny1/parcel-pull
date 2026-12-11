@@ -7,6 +7,15 @@
   user-select: none;
   isolation: isolate;
 }
+.lift {
+  --s: var(--cell);
+  position: absolute;
+  inset: calc(var(--cell) * -0.7);
+  border-radius: calc(var(--cell) * 0.5);
+  background: var(--lift);
+  box-shadow: var(--lift-edge);
+  pointer-events: none;
+}
 .board-glass {
   position: absolute;
   box-sizing: content-box;
@@ -46,6 +55,7 @@
 .gate .opened, .gate[data-open='true'] .closed { opacity: 0; }
 .gate[data-open='true'] .opened { opacity: 1; }
 .parcel[hidden] { display: none; }
+.parcel, .crate { will-change: transform; }
 
 /* A lit strip along the lane of the magnet under the pointer or focus. */
 .lane {
@@ -189,7 +199,16 @@
   0%, 100% { transform: translate(22%, 26%); }
   35%, 50% { transform: translate(6%, 8%) scale(0.92); }
 }
-@keyframes guide-ring { to { transform: scale(1.06); opacity: 0.5; } }
+@keyframes guide-ring { to { transform: scale(1.07); opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
   .hint-magnet::after, .tutorial-magnet::after, .hand { animation: none; }
+}
+
+.magnet.blocked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--focus);
+  border-radius: calc(var(--cell) * 0.18);
+  pointer-events: none;
 }

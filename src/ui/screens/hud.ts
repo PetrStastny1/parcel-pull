@@ -1,6 +1,7 @@
 import type { Copy } from '../../game/render/board.ts'
 import type { Parcel } from '../../game/logic/game.ts'
-import { icon, iconButton } from '../icons.ts'
+import { icon } from '../icons.ts'
+import type { IconName } from '../icons.ts'
 import { glassLook } from '../images.ts'
 
 export type HudActions = {
@@ -11,10 +12,9 @@ export type HudActions = {
   pause: () => void
 }
 
-// What the panel shows: the moves, the goals, the stars a win would earn now and one gauge cell per move up to the third star.
+// What the HUD shows: the moves, the goals, the stars a win would earn now and one gauge cell per move up to the third star.
 export type HudState = {
   moves: number
-  unit: string
   cargo: readonly { parcel: Parcel; delivered: boolean }[]
   remaining: number
   stars: number
@@ -23,7 +23,8 @@ export type HudState = {
   coins: number
   canUndo: boolean
   deadEnd: boolean
-  hint: { stock: number; price: number }
+  // The hint is paid from the stock first, then by a video when coins fall short, otherwise by coins.
+  hint: { stock: number; price: number; video: boolean }
   lesson: string | undefined
 }
 
@@ -40,48 +41,45 @@ function element<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className: s
   return created
 }
 
-// Everything around the board: the pills, the numbers, the tools and the lesson line.
-export function createHud(copy: Copy, actions: HudActions, calm: () => boolean) {
+// Nothing here has a panel: every group stands on the hall by itself. The groups are placed by hud.css.
+export function createHud(actions: HudActions, calm: () => boolean) {
   const root = element('section', 'game')
   root.hidden = true
-  root.innerHTML = `<div class="side">
-    <div class="logo"></div>
-    <div class="chips"><span class="pill level"></span><span class="pill purse"><span class="coin"></span><span class="purse-count"></span></span></div>
-    <div class="info glass">
-      <div class="moves"><span class="moves-count"></span><small class="moves-unit"></small></div>
-      <div class="cargo" role="img"></div>
-      <div class="score"><div class="stars"></div><div class="goal"></div></div>
-      <div class="gauge" aria-hidden="true"></div>
-    </div>
-    <div class="acts"></div>
-    <div class="nav"></div>
+  root.innerHTML = `<div class="pill chip level-label"></div>
+  <div class="pill chip purse"><span class="coin"></span><span class="purse-count num"></span></div>
+  <div class="tally">
+    <div class="moves"><small class="moves-label"></small><b class="moves-count num"></b></div>
+    <div class="score" role="img"><div class="stars"></div><div class="goal"></div></div>
+    <div class="gauge" aria-hidden="true"></div>
+    <div class="cargo" role="img"></div>
   </div>
   <div class="stage"></div>
   <p class="lesson"></p>
+  <div class="keys"><div class="acts"></div><div class="nav"></div></div>
   <div class="sr-only" role="status" aria-atomic="true"></div>`
   const part = (selector: string) => root.querySelector<HTMLElement>(selector)!
   const status = part('[role="status"]')
 
-  const tool = (name: 'undo' | 'restart' | 'hint', run: () => void) => {
-    const button = element('button', `tool act act-${name}`)
+  // A round steel key with a white cap; it has no label, the name sits on the button.
+  const key = (className: string, name: IconName, run: () => void) => {
+    const button = element('button', `key ${className}`)
     button.type = 'button'
+    const cap = element('span', 'cap')
+    cap.append(icon(name))
+    button.append(cap)
     button.addEventListener('click', run)
-    const face = element('span', 'act-face')
-    face.append(icon(name))
-    button.append(face, element('span', 'act-label'))
     return button
   }
-  const undoButton = tool('undo', actions.undo)
-  const restartButton = tool('restart', actions.restart)
-  const hintButton = tool('hint', actions.hint)
-  const hintCost = element('span', 'cost')
-  hintButton.querySelector('.act-face')!.append(hintCost)
-  part('.acts').append(undoButton, restartButton, hintButton)
-  const homeButton = iconButton('home', copy('home'), actions.home)
-  const pauseButton = iconButton('pause', copy('pause'), actions.pause)
-  homeButton.classList.add('nav-home')
-  pauseButton.classList.add('nav-pause')
-  part('.nav').append(homeButton, pauseButton)
+  const undoButton = key('act act-undo', 'undo', actions.undo)
+  const hintButton = key('act act-hint', 'hint', actions.hint)
+  const restartButton = key('act act-restart', 'restart', actions.restart)
+  const homeButton = key('nav-home', 'home', actions.home)
+  const pauseButton = key('nav-pause', 'pause', actions.pause)
+  const price = element('b', 'price num')
+  hintButton.append(price)
+  part('.acts').append(undoButton, hintButton, restartButton)
+  // Keyboard order is Undo, Hint, Restart, Pause, Home; the home key stands first in the row.
+  part('.nav').append(pauseButton, homeButton)
 
   let shownStars = 3
   const starImages = [1, 2, 3].map(() => {
@@ -92,27 +90,26 @@ export function createHud(copy: Copy, actions: HudActions, calm: () => boolean) 
   })
   part('.stars').append(...starImages)
 
+  function name(button: HTMLElement, label: string) {
+    button.setAttribute('aria-label', label)
+    button.title = label
+  }
+
   function translate(copy: Copy, level: number) {
-    part('.logo').textContent = copy('title')
-    part('.level').textContent = copy('level', { count: level })
-    for (const [button, key] of [[undoButton, 'undo'], [restartButton, 'restart'], [hintButton, 'hint']] as const) {
-      button.querySelector('.act-label')!.textContent = copy(key)
-      // The label is hidden in a low window, so the name sits on the button.
-      button.setAttribute('aria-label', copy(key))
-    }
-    for (const [button, key] of [[homeButton, 'home'], [pauseButton, 'pause']] as const) {
-      button.setAttribute('aria-label', copy(key))
-      button.title = copy(key)
-    }
+    part('.level-label').textContent = copy('level', { count: level })
+    part('.moves-label').textContent = copy('movesLabel')
+    name(undoButton, copy('undo'))
+    name(restartButton, copy('restart'))
+    name(homeButton, copy('home'))
+    name(pauseButton, copy('pause'))
   }
 
   function show(copy: Copy, state: HudState) {
     part('.moves-count').textContent = String(state.moves)
-    part('.moves-unit').textContent = state.unit
+    part('.moves-count').classList.toggle('long', state.moves > 99)
     part('.goal').textContent = state.goal
     part('.purse-count').textContent = String(state.coins)
     part('.purse').setAttribute('aria-label', `${copy('coins')}: ${state.coins}`)
-    part('.score').setAttribute('role', 'img')
     part('.score').setAttribute('aria-label', copy('starsNow', { count: state.stars }))
     starImages.forEach((image, index) => {
       image.src = glassLook.star(index < state.stars)
@@ -125,10 +122,10 @@ export function createHud(copy: Copy, actions: HudActions, calm: () => boolean) 
     const goals = part('.cargo')
     goals.setAttribute('aria-label', copy('remaining', { count: state.remaining }))
     goals.replaceChildren(...state.cargo.map(({ parcel, delivered }) => {
-      const mark = element('b', delivered ? 'goal-mark delivered' : 'goal-mark')
-      mark.dataset.parcel = parcel
-      mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${symbols[parcel]}</svg>`
-      return mark
+      const socket = element('b', delivered ? 'goal-mark delivered' : 'goal-mark')
+      socket.dataset.parcel = parcel
+      socket.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${symbols[parcel]}</svg>`
+      return socket
     }))
     part('.gauge').replaceChildren(...Array.from({ length: state.gauge.total }, (_, index) => {
       const cell = element('i', index < state.gauge.used ? 'used' : '')
@@ -137,9 +134,17 @@ export function createHud(copy: Copy, actions: HudActions, calm: () => boolean) 
     }))
     undoButton.disabled = !state.canUndo
     undoButton.toggleAttribute('data-suggested', state.deadEnd)
-    if (state.hint.stock > 0) hintButton.setAttribute('aria-label', `${copy('hint')}, ${copy('hintStock', { count: state.hint.stock })}`)
-    else hintButton.setAttribute('aria-label', copy('hint'))
-    hintCost.replaceChildren(...state.hint.stock > 0 ? [`${state.hint.stock}×`] : [element('span', 'coin'), String(state.hint.price)])
+    const { stock, price: cost, video } = state.hint
+    if (stock > 0) {
+      name(hintButton, `${copy('hint')}, ${copy('hintStock', { count: stock })}`)
+      price.replaceChildren(`${stock}×`)
+    } else if (video) {
+      name(hintButton, `${copy('hint')}, ${copy('hintForVideo')}`)
+      price.replaceChildren(icon('video'))
+    } else {
+      name(hintButton, `${copy('hint')}, ${copy('buyHint', { count: cost })}`)
+      price.replaceChildren(element('span', 'coin'), String(cost))
+    }
     part('.lesson').textContent = state.lesson ?? ''
     part('.lesson').hidden = !state.lesson
   }

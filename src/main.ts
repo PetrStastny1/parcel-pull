@@ -2,7 +2,7 @@ import { GameAudio } from './game/audio.ts'
 import { dailyOffer, dailyRewards, localDate } from './game/daily.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
 import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
-import { createBoard } from './game/render/board.ts'
+import { boardPictures, createBoard, loadPictures } from './game/render/board.ts'
 import type { Copy, TutorialFeature } from './game/render/board.ts'
 import { freshRun, moveRun, undoRun } from './game/run.ts'
 import { canWatchHintVideo, hintVideoPauseMs, nextReward } from './game/rewards.ts'
@@ -18,10 +18,10 @@ import { levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, showToast } from './ui/dialog.ts'
-import { setBackground, worldOf } from './ui/images.ts'
+import { glassLook, setBackground, worldOf } from './ui/images.ts'
 import { boardLook } from './ui/looks.ts'
 import type { Pane } from './ui/dialog.ts'
-import { boardFit, sceneRect } from './ui/scene.ts'
+import { boardFit } from './ui/scene.ts'
 import { renderLeave, renderNewGame } from './ui/screens/confirm.ts'
 import { renderDaily } from './ui/screens/daily.ts'
 import { renderHint } from './ui/screens/hint.ts'
@@ -132,25 +132,27 @@ let hintTimer: number | undefined
 // Focus moved by the game shows its ring only after keyboard input, so a click does not outshine the board.
 let keyboardInput = false
 
-const hud = createHud(copy, { undo, restart, hint: openHint, home: requestHome, pause: () => pause() }, isCalm)
+const hud = createHud({ undo, restart, hint: openHint, home: requestHome, pause: () => pause() }, isCalm)
 const { element: game, stage, lesson } = hud
 const dialog = document.createElement('dialog')
 dialog.className = 'game-dialog'
 dialog.setAttribute('aria-labelledby', 'dialog-title')
 const title = createTitleScreen()
 const levelsScreen = createLevelsScreen()
-const backdrop = document.createElement('div')
-backdrop.className = 'backdrop'
-const scenery = document.createElement('div')
-scenery.className = 'scenery'
-for (const layer of [backdrop, scenery]) layer.setAttribute('aria-hidden', 'true')
-app.append(backdrop, scenery, title.element, levelsScreen.element, game, dialog)
+const hall = document.createElement('div')
+hall.id = 'hall'
+hall.setAttribute('aria-hidden', 'true')
+app.append(hall, title.element, levelsScreen.element, game, dialog)
+// The hall shifts against the mouse by 8 px at most; touch and reduced motion keep it still.
+window.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse' || isCalm()) return
+  hall.style.transform = `translate(${(event.clientX / window.innerWidth - 0.5) * -16}px, ${(event.clientY / window.innerHeight - 0.5) * -16}px)`
+})
 const portraitScreen = () => window.innerHeight > window.innerWidth * 1.05
 const wornLook = () => boardLook(progress.equipped.parcel, progress.equipped.board)
 const newBoard = () => createBoard(level, activate, { look: wornLook(), flipped: portraitScreen() })
 applyMotion()
 systemReducedMotion.addEventListener('change', applyMotion)
-setBackground(worldOf(level.id))
 let board = newBoard()
 stage.append(board.element)
 
@@ -183,14 +185,16 @@ function showLooks() {
   document.documentElement.dataset.board = progress.equipped.board
 }
 
-function layoutScene() {
+// The hall behind everything follows the orientation of the window.
+let hallWorld = worldOf(level.id)
+function showHall(world = hallWorld) {
+  hallWorld = world
+  setBackground(world, portraitScreen())
+}
+
+function layoutGame() {
   const { innerWidth: width, innerHeight: height } = window
-  const scene = sceneRect(width, height)
-  document.documentElement.dataset.scene = scene.kind
-  document.documentElement.style.setProperty('--scene-x', `${scene.x}px`)
-  document.documentElement.style.setProperty('--scene-width', `${scene.width}px`)
-  document.documentElement.style.setProperty('--scene-y', `${scene.y}px`)
-  document.documentElement.style.setProperty('--scene-height', `${scene.height}px`)
+  showHall()
   if (game.hidden) return
   // The mirrored board turns with the screen; the state is the same.
   if (board.flipped !== portraitScreen()) {
@@ -200,18 +204,18 @@ function layoutScene() {
     refreshBoard()
   }
   const fit = boardFit(width, height, board.columns, board.rows, lessonKeys[level.id] !== undefined)
-  const root = document.documentElement.style
-  document.documentElement.dataset.layout = fit.layout
-  root.setProperty('--m', `${fit.margin}px`)
-  root.setProperty('--side', `${fit.panel}px`)
+  const root = document.documentElement
+  root.dataset.orient = fit.layout === 'portrait' ? 'portrait' : 'land'
+  root.dataset.layout = fit.layout
+  root.toggleAttribute('data-snug', fit.snug)
+  root.style.setProperty('--wing', `${fit.wing}px`)
+  root.style.setProperty('--big', `${fit.big}px`)
   stage.style.left = `${fit.x}px`
   stage.style.top = `${fit.y}px`
   stage.style.width = `${fit.width}px`
   stage.style.height = `${fit.height}px`
   stage.style.setProperty('--cell', `${fit.cell}px`)
-  lesson.style.left = `${fit.lesson.x}px`
-  lesson.style.top = `${fit.lesson.y}px`
-  lesson.style.width = `${fit.lesson.width}px`
+  lesson.style.top = `${fit.lesson.top}px`
   lesson.style.height = `${fit.lesson.height}px`
 }
 
@@ -642,7 +646,6 @@ function showHud(remaining: number, deadEnd: boolean) {
   const lessonKey = lessonKeys[level.id]
   hud.show(copy, {
     moves,
-    unit: copy(countedKey(language, 'movesUnit', moves)),
     cargo: parcels.filter((parcel) => level.initial[parcel] >= 0).map((parcel) => ({ parcel, delivered: run.positions[parcel] < 0 })),
     remaining,
     stars: earned,
@@ -651,7 +654,7 @@ function showHud(remaining: number, deadEnd: boolean) {
     coins: progress.coins,
     canUndo: moves > 0,
     deadEnd,
-    hint: { stock: progress.hints, price: hintPrice },
+    hint: { stock: progress.hints, price: hintPrice, video: progress.hints === 0 && progress.coins < hintPrice && canWatchVideo() },
     lesson: lessonKey && copy(lessonKey),
   })
 }
@@ -745,7 +748,7 @@ function renderLevelsScreen() {
     })),
     stars: earnedStars(),
     starTotal: maximum * 3,
-  }, { back, enter: (id) => void enter(id), showWorld: setBackground })
+  }, { back, enter: (id) => void enter(id), showWorld: showHall })
 }
 
 // The whole campaign is done and this win is its last board.
@@ -855,15 +858,15 @@ function renderDialog(focus = true) {
   game.hidden = visible !== game
   if (changed) enterScreen(visible)
   audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
-  layoutScene()
+  layoutGame()
   updatePreview()
-  if (screen !== 'levels') setBackground(worldOf(onTitle ? upcomingLevel() : level.id))
   if (screen === 'levels') {
     if (dialog.open) dialog.close()
     renderLevelsScreen()
     if (focus) levelsScreen.focus()
     return
   }
+  showHall(worldOf(onTitle ? upcomingLevel() : level.id))
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) {
       fadeOutDialog()
@@ -927,7 +930,7 @@ function openLevels(from: LevelPickerSource, opener: MessageKey = 'levels') {
   returnTo = from
   returnAction = opener
   screen = 'levels'
-  setBackground(levelsScreen.show(upcomingLevel()))
+  showHall(levelsScreen.show(upcomingLevel()))
   renderDialog()
 }
 
@@ -1086,9 +1089,10 @@ async function enter(id: number, reset = false) {
     updateAudio()
     renderDialog()
   }, 200)
-  let table: DistanceTable
+  let loaded: [DistanceTable, string[]]
+  const pictures = boardPictures(entered, wornLook())
   try {
-    table = await loadTable(entered)
+    loaded = await Promise.all([loadTable(entered), loadPictures([glassLook.background(worldOf(entered.id), portraitScreen()), ...pictures.first])])
   } catch (error) {
     window.clearTimeout(slowLoad)
     failedEntry = { id, reset }
@@ -1101,6 +1105,10 @@ async function enter(id: number, reset = false) {
   }
   window.clearTimeout(slowLoad)
   failedEntry = undefined
+  const [table, missing] = loaded
+  if (missing.length) reportError(new Error(`Pictures failed to load: ${missing.join(', ')}`))
+  // The rest of the pictures come while the player looks at the first board.
+  void loadPictures([...pictures.later, glassLook.star(true), glassLook.star(false)])
   if (!afterAd) exitLevel()
   clearHint()
   dialogReturnFocus = undefined
@@ -1109,7 +1117,7 @@ async function enter(id: number, reset = false) {
   run = !reset && progress.run?.level === id && !progress.run.won ? progress.run : freshRun(level)
   const saved = save({ run })
   board.cancelDockAfterglows()
-  setBackground(worldOf(level.id))
+  showHall(worldOf(level.id))
   board = newBoard()
   stage.replaceChildren(board.element)
   updateCopy()
@@ -1398,7 +1406,7 @@ window.addEventListener('storage', (event) => {
   if (screen === 'hint' || screen === 'shop' || screen === 'won') refreshDialog()
 })
 
-window.addEventListener('resize', layoutScene)
+window.addEventListener('resize', layoutGame)
 window.addEventListener('resize', updatePreview)
 
 updateCopy()

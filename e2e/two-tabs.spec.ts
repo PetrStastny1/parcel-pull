@@ -29,15 +29,15 @@ async function holdLock(page: Page) {
 }
 
 test('two tabs buying a hint at the same moment pay once and only one shows it', async ({ page, context }) => {
-  const results = Object.fromEntries(levels.slice(0, 3).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  const results = Object.fromEntries(levels.slice(0, 4).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.goto('/')
   await seed(page, { version: 5, sound: false, hints: 0, results, streak: 0, coins: 25 })
   const other = await context.newPage()
   for (const tab of [page, other]) {
     await tab.goto('/')
     await tab.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expect(tab.locator('.level-label')).toHaveText('Level 4')
-    await tab.getByRole('button', { name: 'Hint', exact: true }).click()
+    await expect(tab.locator('.level-label')).toHaveText('Level 5')
+    await tab.locator('.act-hint').click()
     await expect(tab.getByRole('button', { name: 'Show for 20' })).toBeVisible()
   }
 

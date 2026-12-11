@@ -9,7 +9,7 @@ export type ShopImage = `parcel-${ParcelSkin}` | `board-${BoardSkin}`
 const at = (file: string) => `img/${file}.webp`
 
 export const glassLook = {
-  background: (world: World) => at(`bg-${world}`),
+  background: (world: World, tall: boolean) => at(tall ? `bg-${world}-tall` : `bg-${world}`),
   board: (skin: BoardSkin) => at(`board-${skin}`),
   parcel: (skin: ParcelSkin, kind: Kind) => at(`parcel-${skin}-${kind}`),
   dock: (kind: Kind, side: Side) => at(`dock-${kind}-${side}`),
@@ -28,6 +28,7 @@ export function worldOf(levelId: number): World {
   return Math.min(5, Math.max(1, Math.ceil(levelId / 20))) as World
 }
 
-export function setBackground(world: World) {
-  document.documentElement.style.setProperty('--bg-image', `url("${glassLook.background(world)}")`)
+export function setBackground(world: World, tall: boolean) {
+  // The property is read in the stylesheet, so a relative path would be resolved against the built CSS file, not the page.
+  document.documentElement.style.setProperty('--bg-image', `url("${new URL(glassLook.background(world, tall), document.baseURI).href}")`)
 }
