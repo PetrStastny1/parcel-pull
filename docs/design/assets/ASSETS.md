@@ -34,7 +34,7 @@ Jeden obrázek pro všechny rozměry mřížky, obě orientace a všechny světy
   border-image: var(--img-board) 304 fill / calc(var(--s) * 1.52) round;
   pointer-events: none;
 }
-.board-glass::before {               /* odlesk přes celou desku */
+.board-glass::before {               /* odlesk přes celou desku: linear-gradient(150deg, #ffffff6b, #ffffff2e 45%, #ffffff57) */
   content: ""; position: absolute; inset: calc(var(--s) * -0.72);
   border-radius: calc(var(--s) * 0.5); background: var(--board-sheen);
 }
@@ -86,3 +86,24 @@ Vzhledy: zásilky 1 Sklo, 2 Opál, 3 Led, 4 Jantar, 5 Obsidián; deska 1 Čiré 
 2. **Hned potom na pozadí:** zbylé doky, `crate`, `switch`, `gate-*`, `star`, `star-empty`.
 3. **Až při otevření:** `shop-*` v obchodě, `chest*` u truhly a denní odměny, jiný vzhled při nasazení, pozadí dalšího světa při jeho první úrovni.
 
+## Obaly a ikona
+
+V `docs/design/covers/`, do buildu jde jen ikona.
+
+| Soubor | Px | Kam |
+|---|---|---|
+| `crazygames-1920x1080.png`, `crazygames-800x1200.png`, `crazygames-800x800.png` | podle názvu | CrazyGames, s názvem hry, levý horní roh volný |
+| `poki-1024.png` | 1024 × 1024 | Poki, bez textu, bez rámečku |
+| `icon-512.png` | 512 × 512 | ikona hry, `apple-touch-icon` |
+| `favicon.svg` | – | `<link rel="icon">` |
+
+Název je písmem Rubik 850 (OFL) zapečený do obrázku, písmo se nepřibaluje.
+
+## Výroba
+
+Vše ve složce `docs/design/prototype/render/`, v prostředí s `pip install bpy pillow numpy`:
+
+1. `pearl.py <dir>` pozadí světů
+2. `render.py <dir>` dílky, doky, magnety a desky; `skins.py <dir>` zásilky z obchodu, hvězdy, truhla
+3. deska: `finish.py <dir> <vzhled>`, `node bake.mjs <dir> <vzhled>`, `slice.py <dir>/baked-<vzhled>.png board-N.webp`
+4. `previews.py <dir>` náhledy do obchodu, `FONT=… covers.py <dir> wide tall square poki icon` obaly
