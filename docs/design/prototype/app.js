@@ -83,20 +83,25 @@ function build(){
  const low=!portrait&&H<560
  body.toggle('portrait',portrait);body.toggle('land',!portrait);body.toggle('low',low)
  ;[board,state]=parse();history=[];moves=0
- const m=portrait?0:low?8:Math.round(Math.min(28,H*.032)),side=portrait?0:low?180:Math.round(Math.max(236,Math.min(300,W*.2)))
- const x0=m+side,say=lessons[id]?portrait?64:low?42:64:0,y0=(portrait?188:low?0:0)+say,room=[W-x0-(portrait?4:low?16:32),H-y0-(portrait?104:low?6:16)]
+ const say=lessons[id]?portrait?60:low?40:64:0,clamp=(a,x,b)=>Math.max(a,Math.min(x,b))
+ const big=portrait?Math.round(clamp(66,H*.125,W<600?112:136)):0                       // the move number on a phone
+ const top=portrait?12+(W<600?68:86)+big*.72+(W<600?38:48):low?6:14,foot=portrait?W<600?102:124:low?6:14 // what the HUD takes above and below the board
+ const wing=portrait?0:low?108:196                                           // free width each side of the board at least
+ const room=[W-2*Math.max(wing,2),H-top-say-foot]
  s=Math.floor(Math.min(room[0]/(board.w+2*RIM+2*OUT),room[1]/(board.h+2*RIM+.5),190))
- const bw=s*board.w,bh=s*board.h,bx=Math.round(x0+(W-x0-bw)/2),by=Math.round(y0+(H-y0-(portrait?104:0)-s*(board.h+2*RIM+.46))/2+(RIM+.18)*s)
+ const bw=s*board.w,bh=s*board.h,bx=Math.round((W-bw)/2),by=Math.round(top+say+(room[1]-s*(board.h+2*RIM+.46))/2+(RIM+.18)*s)
+ const side=Math.round(bx-(RIM+OUT)*s)
+ body.toggle('snug',!portrait&&side<(low?190:210))
  const root=document.documentElement.style
- root.setProperty('--s',s+'px');root.setProperty('--side',side+'px');root.setProperty('--m',m+'px')
+ root.setProperty('--s',s+'px');root.setProperty('--wing',side+'px')
+ root.setProperty('--big',(portrait?big:Math.round(clamp(58,Math.min(H*(low?.21:.18),side*.64),210)))+'px')
+ const video=!store.hints&&store.coins<20&&store.video
+ const key=(i,n,label,extra='')=>`<button class="key" id="${i}" aria-label="${label}" title="${label}"><span>${svg(n)}</span>${extra}</button>`
  game.innerHTML=`
- <div id="side"><div class="logo">Parcel Pull</div>
- <div id="chips"><div class="glass chip" id="lvl">Úroveň <span class="num">${id}</span></div><div class="glass chip" id="purse">${coin}<span class="num">${store.coins}</span></div></div>
- <div id="info" class="glass"></div>
- <div id="acts"><button class="glass" id="undo" aria-label="Krok zpět">${svg(I.undo)}<span class="lab">Krok zpět</span></button><button class="glass" id="again" aria-label="Od začátku">${svg(I.restart)}<span class="lab">Od začátku</span></button>
- <button class="glass" id="hint" aria-label="${store.hints?`Nápověda, máš ${store.hints}`:'Nápověda za 20 mincí'}"><span class="ic">${svg(I.bulb)}<span class="price">${store.hints?`${store.hints}×`:`${coin}20`}</span></span><span class="lab">Nápověda</span></button></div>
- <div id="nav"><button class="glass sq" id="home" aria-label="Domů">${svg(I.home)}</button><button class="glass sq" id="pause" aria-label="Pauza">${svg(I.pause)}</button></div></div>
- <div id="board" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px">${slab(board.w,board.h,s)}<svg id="path" aria-hidden="true"></svg></div>${say?`<p id="say" style="left:${x0+12}px;width:${W-x0-24}px;top:${portrait?180:low?6:10}px;height:${say}px">${lessons[id].text}</p>`:''}`
+ <div id="lvl" class="glass chip">Úroveň <span class="num">${id}</span></div><div id="purse" class="glass chip">${coin}<span class="num">${store.coins}</span></div>
+ <div id="tally"></div>
+ <div id="keys"><div id="nav">${key('home',I.home,'Domů')}${key('pause',I.pause,'Pauza')}</div><div id="acts">${key('undo',I.undo,'Krok zpět')}${key('hint',I.bulb,store.hints?`Nápověda, máš ${store.hints}`:video?'Nápověda za video':'Nápověda za 20 mincí',`<b class="price num">${store.hints?`${store.hints}×`:video?svg(I.film):`${coin}20`}</b>`)}${key('again',I.restart,'Od začátku')}</div></div>
+ <div id="board" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px"><div class="lift"></div>${slab(board.w,board.h,s)}<svg id="path" aria-hidden="true"></svg></div>${say?`<p id="say" style="top:${portrait?top+2:low?4:12}px;height:${say}px">${lessons[id].text}</p>`:''}`
  game.inert=false
  const bd=game.querySelector('#board');nodes={mags:{}}
  const put=(src,c,z)=>{const e=el('p',`<img class="sp" src="${src}" alt="">`),[x,y]=px(c);e.style.transform=`translate(${x}px,${y}px)`;e.style.zIndex=z;bd.append(e);return e}
@@ -160,10 +165,10 @@ const upTo=(n)=>`do ${n} ${n===1?'tahu':'tahů'}`
 function hud(){
  const left=moves<=level.three?3:moves<=level.two?2:1
  const goal=left===3?upTo(level.three):left===2?upTo(level.two):'bez limitu'
- game.querySelector('#info').innerHTML=`<div id="moves"><span class="num">${moves}</span><small><span>${moves===1?'tah':moves>1&&moves<5?'tahy':'tahů'}</span></small></div>
- <div id="cargo" aria-label="Doručeno ${kinds().filter(k=>state[k]===-1).length} z ${kinds().length}">${kinds().map(k=>`<b class="${state[k]===-1?'in':''}" style="--k:var(--${k.toLowerCase()})"><svg viewBox="0 0 24 24">${mark[k]}</svg></b>`).join('')}</div>
+ game.querySelector('#tally').innerHTML=`<div id="moves"><small>Tahy</small><b class="num${moves>99?' long':''}">${moves}</b></div>
  <div id="score"><div class="stars">${[1,2,3].map(n=>star(n<=left)).join('')}</div><div id="goal">${goal}</div></div>
- <div id="gauge">${Array.from({length:level.two},(_,n)=>`<i class="${n<moves?'x':''}${n===level.three?' t':''}"></i>`).join('')}</div>`
+ <div id="gauge">${Array.from({length:level.two},(_,n)=>`<i class="${n<moves?'x':''}${n===level.three?' t':''}"></i>`).join('')}</div>
+ <div id="cargo" aria-label="Doručeno ${kinds().filter(k=>state[k]===-1).length} z ${kinds().length}">${kinds().map(k=>`<b class="${state[k]===-1?'in':''}" style="--k:var(--${k.toLowerCase()})"><svg viewBox="0 0 24 24">${mark[k]}</svg></b>`).join('')}</div>`
  const undo=game.querySelector('#undo');undo.disabled=!history.length
  undo.classList.toggle('call',history.length>0&&!won(state)&&!solve(state))
 }
@@ -185,6 +190,7 @@ async function press(m){
   if(out)setTimeout(()=>{b.classList.add('got');setTimeout(()=>b.classList.remove('got'),600)},dur*.7)
  }
  await Promise.all(jobs)
+ if(!calm())game.querySelector('#board').animate([{},{transform:`translate(${dx*2}px,${dy*2}px)`,offset:.3},{}],{duration:200,easing:'ease-out'})
  state=next;paint();hud();busy=false;unroute();teach()
  if(b.matches(':hover'))route(m);else lane.classList.remove('on')
  if(won(state)){busy=true;game.querySelector('#board').classList.add('lit');setTimeout(()=>{result();busy=false},calm()?0:750)}

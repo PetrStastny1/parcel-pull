@@ -10,7 +10,7 @@ test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
 const level = levels[6]
 const hint = (page: Page) => page.getByRole('button', { name: en.hint, exact: true })
-const coinHint = (page: Page) => page.getByRole('button', { name: 'Hint for 20 coins' })
+const coinHint = (page: Page) => page.getByRole('button', { name: 'Show for 20' })
 const marked = (page: Page) => page.locator('.hint-magnet')
 
 async function openLevel(page: Page, saved: object) {
@@ -33,8 +33,8 @@ test('coins pay for a hint', async ({ page }) => {
 test('a finished video pays for a hint when the coins do not', async ({ page }) => {
   await openLevel(page, { coins: 19 })
   await hint(page).click()
-  await expect(coinHint(page)).toBeDisabled()
-  await page.getByRole('button', { name: en.watchAd }).click()
+  await expect(coinHint(page)).toHaveCount(0)
+  await page.getByRole('button', { name: en.hintForVideo }).click()
   await finishAd(page, 'completed')
   await expect(marked(page)).toHaveAttribute('data-magnet', hintedMagnet(level).id)
   expect(await stored(page)).toMatchObject({ coins: 19 })

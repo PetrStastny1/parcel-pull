@@ -115,7 +115,7 @@ test.describe('title navigation', () => {
     await button(page, en.settings).click()
     const settings = page.getByRole('dialog', { name: en.settings })
     await expect(settings).toBeVisible()
-    await settings.getByRole('combobox').selectOption('cs')
+    await settings.getByRole('button', { name: cs.languageCzech, exact: true }).click()
     await expect(titleScreen(page).getByRole('button', { name: cs.play, exact: true })).toBeAttached()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -132,7 +132,7 @@ test.describe('title navigation', () => {
     await expect(page.locator('[data-magnet="W1A"]')).toBeVisible()
 
     await button(page, cs.pause).click()
-    await button(page, cs.menu).click()
+    await page.getByRole('dialog').getByRole('button', { name: cs.home, exact: true }).click()
     await expect(titleScreen(page)).toBeVisible()
     await expect(page.locator('.game')).toBeHidden()
     await expect(button(page, cs.continue)).toBeFocused()

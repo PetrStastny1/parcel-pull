@@ -37,8 +37,8 @@ function cellOf(level: Level, index: number) {
   return { column: String(index % level.width + 1), row: String(Math.floor(index / level.width) + 1) }
 }
 
-function action(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
+function action(page: Page, name: string | RegExp) {
+  return page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name })
 }
 
 function magnet(page: Page, id: string) {
@@ -342,7 +342,7 @@ for (const { feature, level } of [
     test('recommends a hinted magnet that brings the board one move closer', async ({ page }) => {
       await openLevel(page, level, { hints: 1 })
       await action(page, en.hint).click()
-      await action(page, en.useHint).click()
+      await action(page, /^Use a hint/).click()
       await expect(page.locator('.magnet.hint-magnet')).toHaveAttribute('data-magnet', hintedMagnet(level).id)
       await magnet(page, hintedMagnet(level).id).click()
       await moves(page, 1)

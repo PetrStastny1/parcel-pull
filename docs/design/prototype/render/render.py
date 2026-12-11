@@ -371,7 +371,6 @@ BOARDS = {
     'clear': dict(color=(0.45, 0.72, 0.9), density=0.36),
     'rose': dict(color=(0.93, 0.42, 0.56), density=0.75),
     'smoke': dict(color=(0.42, 0.44, 0.56), density=1.1),
-    'gold': dict(color=(0.45, 0.72, 0.9), density=0.36),
 }
 MARGIN = 0.8      # room for the shadow around the board
 BOARD_PPC = 200
@@ -385,11 +384,6 @@ def flat_floor(color):
     p.inputs['Emission Strength'].default_value = 0.5
     f.location.z = -THICK - BOARD_LIFT
     return f
-
-
-def band(mat, w, h, r, wide, z0, z1):
-    ring = slab(mat, w, h, r, z0, z1, 0.015, segments=4)
-    return cut(ring, [slab(None, w - 2 * wide, h - 2 * wide, r - wide, z0 - 1, z1 + 1, 0.002, segments=1)])
 
 
 def render_board(skin):
@@ -417,15 +411,11 @@ def render_board(skin):
         absorb(g, v['color'], v['density'])
         b = slab(g, 3 + 2 * RIM, 3 + 2 * RIM, 0.5, -THICK, 0, 0.13, segments=10)
         cut(b, [join([slab(None, 0.93, 0.93, 0.2, -0.085, 0.3, 0.08, c - 1, 1 - r, segments=5) for r in range(3) for c in range(3)])])
-        extra = []
-        if skin == 'gold':
-            metal = principled('gold', Base_Color=(1.0, 0.62, 0.16), Metallic=1.0, Roughness=0.22)
-            extra.append(band(metal, 3 + 2 * RIM - 0.1, 3 + 2 * RIM - 0.1, 0.45, 0.085, -0.03, 0.02))
         full = shot(320)[..., :3]
         views.append(full)
         floors.append(empty)
         if mask is None:
-            mats = {o: list(o.data.materials) for o in [b] + extra}
+            mats = {o: list(o.data.materials) for o in [b]}
             for o in mats:
                 o.data.materials.clear()
                 o.data.materials.append(FLAT)

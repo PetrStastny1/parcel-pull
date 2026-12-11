@@ -174,6 +174,14 @@ test('reads the vibration choice from its shared key and keeps it out of the old
   assert.equal(saved.has('parcel-pull.campaign'), false)
 })
 
+test('keeps the reduced motion choice in its own key and leaves it unset by default', async () => {
+  saved.clear()
+  assert.equal(readProgress(levels).progress.reduceMotion, undefined)
+  assert.equal(writePreference('reduceMotion', false), true)
+  assert.equal(saved.get(`${legacyKey}.reduceMotion`), 'false')
+  assert.equal(readProgress(levels).progress.reduceMotion, false)
+})
+
 test('never writes the older keys', async () => {
   saved.clear()
   saved.set(v4Key, 'profile')

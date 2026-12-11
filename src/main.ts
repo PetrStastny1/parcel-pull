@@ -17,7 +17,7 @@ import type { Language, MessageKey } from './i18n/index.ts'
 import { levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
-import { actionButton, dialogContent } from './ui/dialog.ts'
+import { actionButton, dialogContent, showToast } from './ui/dialog.ts'
 import { glassLook, setBackground, worldOf } from './ui/images.ts'
 import type { BoardSkin, Kind, ParcelSkin, Side as LookSide } from './ui/images.ts'
 import type { Pane } from './ui/dialog.ts'
@@ -58,7 +58,7 @@ const dialogDismissals: Partial<Record<Screen, () => void>> = {
   leave: stay,
   newGame: cancelNewGame,
 }
-const menuScreens: readonly Screen[] = ['pause', 'settings', 'levels', 'won']
+const menuScreens: readonly Screen[] = ['levels', 'won']
 // Desktop Chrome has vibrate() without a motor, so the switch appears only on touch devices that offer the call.
 const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches
 
@@ -71,8 +71,7 @@ let storageAvailable = loaded.available && canWriteProgress()
 let language = progress.language ?? browserLanguage(navigator.languages, navigator.language)
 const copy: Copy = (key, values) => translate(language, key, values)
 const audio = new GameAudio(import.meta.env.BASE_URL)
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const calm = () => reducedMotion.matches || document.documentElement.hasAttribute('data-calm')
+const systemReducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const maximum = levels.length
 let run = progress.run ?? freshRun(levels[0])
 let level = levels[run.level - 1]
@@ -83,6 +82,7 @@ let onTitle = true
 // Settings can also open over the board; the level picker always opens over the title or another window.
 let returnTo: LevelPickerSource | 'game' = 'menu'
 let leaveFrom: Screen = 'game'
+let newGameFrom: 'menu' | 'settings' = 'menu'
 let returnAction: MessageKey = 'levels'
 let dialogReturnFocus: HTMLElement | undefined
 let animationTimer: number | undefined
@@ -127,7 +127,7 @@ let hintTimer: number | undefined
 // Focus moved by the game shows its ring only after keyboard input, so a click does not outshine the board.
 let keyboardInput = false
 
-const hud = createHud(copy, { undo, restart, hint: openHint, home: requestHome, pause: () => pause() }, calm)
+const hud = createHud(copy, { undo, restart, hint: openHint, home: requestHome, pause: () => pause() }, isCalm)
 const { element: game, stage, lesson } = hud
 const dialog = document.createElement('dialog')
 dialog.className = 'game-dialog'
@@ -158,6 +158,8 @@ function boardLook(): BoardLook {
   }
 }
 const newBoard = () => createBoard(level, activate, { look: boardLook(), flipped: portraitScreen() })
+applyMotion()
+systemReducedMotion.addEventListener('change', applyMotion)
 setBackground(worldOf(level.id))
 let board = newBoard()
 stage.append(board.element)
@@ -258,6 +260,21 @@ function setVibration(enabled: boolean) {
   vibrate(20)
 }
 
+// The saved choice wins; with none, the system setting decides.
+function isCalm() {
+  return progress.reduceMotion ?? systemReducedMotion.matches
+}
+
+function applyMotion() {
+  document.documentElement.toggleAttribute('data-calm', isCalm())
+}
+
+function setReduceMotion(enabled: boolean) {
+  progress.reduceMotion = enabled
+  applyMotion()
+  if (storageAvailable) storageAvailable = writePreference('reduceMotion', enabled)
+}
+
 function setLanguage(selected: Language) {
   language = selected
   progress.language = selected
@@ -265,7 +282,7 @@ function setLanguage(selected: Language) {
   updateCopy()
   refreshBoard()
   renderDialog(false)
-  dialog.querySelector('select')?.focus()
+  dialog.querySelector<HTMLElement>('.segments [aria-pressed="true"]')?.focus()
 }
 
 // The bar's speaker is a quick mute for both: off while anything plays, otherwise music and sounds come back together.
@@ -278,7 +295,7 @@ function toggleSound() {
 
 // A short buzz backs up the sound on phones that can vibrate; reduced motion keeps the device still too.
 function vibrate(pattern: number | number[]) {
-  if (canVibrate && progress.vibration && !calm()) navigator.vibrate(pattern)
+  if (canVibrate && progress.vibration && !isCalm()) navigator.vibrate(pattern)
 }
 
 function eventContext() {
@@ -491,6 +508,7 @@ async function doubleDaily() {
     return
   }
   dailyAdFailed = true
+  showToast(copy('videoUnavailable'))
   updateAudio()
   renderDialog()
 }
@@ -499,7 +517,7 @@ function flyCoins(source: DOMRect | undefined) {
   const counter = title.element.querySelector<HTMLElement>('.title-coins dd')
   if (!counter) return
   const pulse = () => counter.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' })
-  if (calm()) return
+  if (isCalm()) return
   const target = counter.getBoundingClientRect()
   const from = source ?? new DOMRect(innerWidth / 2, innerHeight / 2, 0, 0)
   const dx = target.left + target.width / 2 - (from.left + from.width / 2)
@@ -549,12 +567,14 @@ async function watchVideo() {
   if (screen !== 'hint' || claimingHint || document.hidden || !canWatchVideo()) return
   const magnet = findHint()
   if (!magnet) return
-  startHintVideoPause()
   const outcome = await playAd('rewarded')
+  // The pause between hint videos runs from the end of the video, not from its request.
+  startHintVideoPause()
   if (outcome === 'completed') {
     rewardHint(magnet, 'rewarded')
   } else {
     videoUnavailable = true
+    showToast(copy('videoUnavailable'))
     screen = 'hint'
     updateAudio()
     updateHintButton()
@@ -681,7 +701,7 @@ function renderTitle(focus: boolean) {
     notice: screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable'),
   }, {
     play: unlessSaving(continueGame),
-    newGame: unlessSaving(requestNewGame),
+    newGame: unlessSaving(() => requestNewGame('menu')),
     levels: unlessSaving(() => openLevels('menu')),
     settings: unlessSaving(() => openSettings('menu')),
     shop: unlessSaving(() => openShop('menu')),
@@ -703,21 +723,22 @@ function renderScreen(pane: Pane) {
       price: hintPrice,
       canUseStock: canUseFreeHint(),
       canBuy: canBuyHint(),
-      canWatch: canWatchVideo(),
-      videoFailed: videoUnavailable,
+      canWatch: canWatchVideo() && !videoUnavailable,
     }, { useStock: () => void useFreeHint(), buy: () => void buyHint(), watch: () => void watchVideo(), resume, undo: undoFromHint })
     case 'daily': return renderDaily(pane, {
       today: dailyOffer(progress.daily, dailyShownFor).day,
       rewards: dailyRewards,
       canDouble: platform.supportsAd('rewarded') && !dailyAdFailed,
-      adFailed: dailyAdFailed,
     }, { claim: () => void claimDaily(false), double: () => void doubleDaily() })
-    case 'pause': return renderPause(pane, { resume, levels: () => openLevels('pause'), settings: () => openSettings('pause') })
+    case 'pause': return renderPause(pane, { music: progress.music, sound: progress.sound }, {
+      resume, levels: () => openLevels('pause'), home: requestHome, settings: () => openSettings('pause'), setMusic, setSound,
+    })
     case 'leave': return renderLeave(pane, { leave: () => void leaveLevel(), stay })
     case 'newGame': return renderNewGame(pane, { startOver: () => void startOver(), cancel: cancelNewGame })
     case 'settings': return renderSettings(pane, {
-      music: progress.music, sound: progress.sound, vibration: canVibrate ? progress.vibration : undefined, language,
-    }, { setMusic, setSound, setVibration, setLanguage, close: back })
+      music: progress.music, sound: progress.sound, vibration: canVibrate ? progress.vibration : undefined,
+      reduceMotion: isCalm(), language,
+    }, { setMusic, setSound, setVibration, setReduceMotion, setLanguage, newGame: () => requestNewGame('settings') })
     case 'levels': {
       const unlocked = unlockedLevel(progress, maximum)
       const upcoming = levels.find(({ id }) => id <= unlocked && !progress.results[id])
@@ -729,7 +750,7 @@ function renderScreen(pane: Pane) {
       })), (id) => void enter(id))
     }
     case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id), close: back })
-    case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, levels: () => openLevels('loadFailed') })
+    case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, home: openMenu })
     case 'won': {
       const final = isFinal()
       const completed = Object.keys(progress.results).length
@@ -747,7 +768,7 @@ function renderScreen(pane: Pane) {
         chestCoins: chestJustOpened ? chestCoins : undefined,
         levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
         hasNext: !final && level.id < unlockedLevel(progress, maximum),
-        confetti: celebrate && !calm(),
+        confetti: celebrate && !isCalm(),
       }, {
         next: () => void nextLevel(),
         replay: () => void enter(level.id, true),
@@ -759,13 +780,48 @@ function renderScreen(pane: Pane) {
   }
 }
 
+const swapDuration = 160
+
+// The closing window fades out as a copy, so the real one is gone at once and input is free from the first frame.
+function fadeOutDialog() {
+  if (isCalm()) return
+  const ghost = dialog.cloneNode(true) as HTMLDialogElement
+  ghost.className = 'game-dialog dialog-ghost'
+  ghost.removeAttribute('aria-labelledby')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  for (const element of ghost.querySelectorAll('[id]')) element.removeAttribute('id')
+  const veil = document.createElement('div')
+  veil.className = 'veil-ghost'
+  veil.setAttribute('aria-hidden', 'true')
+  document.body.append(veil, ghost)
+  window.setTimeout(() => {
+    ghost.remove()
+    veil.remove()
+  }, swapDuration)
+}
+
+// The old screen goes at once and the new one fades in and rises 8 px.
+function enterScreen(element: HTMLElement) {
+  if (isCalm()) return
+  element.animate(
+    [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 200, easing: 'cubic-bezier(.22, .8, .26, 1)' },
+  )
+}
+
 function renderDialog(focus = true) {
+  const changed = title.element.hidden === onTitle
   title.element.hidden = !onTitle
   game.hidden = onTitle
+  if (changed) enterScreen(onTitle ? title.element : game)
   audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
   layoutScene()
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
-    if (dialog.open) dialog.close()
+    if (dialog.open) {
+      fadeOutDialog()
+      dialog.close()
+    }
     if (onTitle) renderTitle(focus)
     return
   }
@@ -775,11 +831,12 @@ function renderDialog(focus = true) {
     levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
     shop: 'shop',
   }
+  const swapping = dialog.open && dialog.dataset.screen !== screen
   dialog.dataset.screen = screen
   const { details, actions: buttons } = dialogContent(dialog, copy, screenTitle[screen], { count: level.id }, {
     dismiss: dialogDismissals[screen] ? dismissDialog : undefined,
     // The arrow names the step back when another window waits underneath; over the board or the title the cross is enough.
-    back: (screen === 'settings' || screen === 'levels' || screen === 'shop') && returnTo !== 'menu' && returnTo !== 'game' ? back : undefined,
+    back: (screen === 'levels' || screen === 'shop') && returnTo !== 'menu' && returnTo !== 'game' ? back : undefined,
   })
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), unlessSaving(handler), primary)
@@ -788,13 +845,17 @@ function renderDialog(focus = true) {
     return button
   }
   dialog.toggleAttribute('data-celebrate', screen === 'won' && celebrate)
-  renderScreen({ copy, details, add })
+  renderScreen({ copy, details, actions: buttons, add })
   if (menuScreens.includes(screen)) add('menu', requestHome)
 
   celebrate = false
   // An empty container would keep the heading's bottom margin and pad the card below its last line.
   for (const container of [details, buttons]) if (!container.hasChildNodes()) container.remove()
   if (!dialog.open) dialog.showModal()
+  if (swapping) {
+    dialog.dataset.swap = ''
+    window.setTimeout(() => delete dialog.dataset.swap, swapDuration)
+  }
   const upcoming = dialog.querySelector<HTMLElement>('.upcoming-level')
   if (focus && upcoming) {
     // A long picker opens on the level to play next rather than on level 1.
@@ -802,7 +863,7 @@ function renderDialog(focus = true) {
     upcoming.focus({ preventScroll: true, focusVisible: keyboardInput })
   } else if (focus) {
     const action = dialog.querySelector<HTMLElement>('.primary') ??
-      dialog.querySelector<HTMLElement>('.level-grid button:enabled, .dialog-actions button')
+      dialog.querySelector<HTMLElement>('.level-grid button:enabled, .dialog-actions button, .switch-row')
     const target = action ?? dialog.querySelector('h1')
     if (target && !action) target.tabIndex = -1
     target?.focus()
@@ -883,7 +944,7 @@ function stay() {
   }
   screen = leaveFrom
   renderDialog(false)
-  dialog.querySelector<HTMLButtonElement>('[data-action="menu"]')?.focus()
+  dialog.querySelector<HTMLButtonElement>('[data-action="menu"], [data-action="home"]')?.focus()
 }
 
 async function leaveLevel() {
@@ -899,17 +960,19 @@ async function leaveLevel() {
   openMenu()
 }
 
-function requestNewGame() {
-  if (screen !== 'menu') return
+function requestNewGame(from: 'menu' | 'settings') {
+  if (screen !== from) return
+  newGameFrom = from
   screen = 'newGame'
   renderDialog()
 }
 
 function cancelNewGame() {
   if (screen !== 'newGame') return
-  screen = 'menu'
+  screen = newGameFrom
   renderDialog(false)
-  title.element.querySelector<HTMLButtonElement>('[data-action="newGame"]')?.focus()
+  const source = screen === 'menu' ? title.element : dialog
+  source.querySelector<HTMLButtonElement>('[data-action="newGame"]')?.focus()
 }
 
 async function startOver() {
@@ -1056,7 +1119,7 @@ function finishAnimation(playWin = true) {
     for (let index = 0; index < earned; index++) audio.play('star', 0.75 + 0.15 + index * 0.16)
     vibrate([15, 60, 15])
     if (chestJustOpened) audio.play('chest', 0.7)
-    if (!calm()) {
+    if (!isCalm()) {
       winFlashing = true
       board.flash(750)
       animationTimer = window.setTimeout(finishAnimation, 750)
@@ -1085,8 +1148,8 @@ async function activate(magnet: Magnet) {
   const positions = movedRun.positions
   const blocked = movedRun === run
   if (blocked) {
-    const movementTime = calm() ? 0 : 220
-    board.pulse(magnet, true, movementTime || 120, mismatch, calm())
+    const movementTime = isCalm() ? 0 : 220
+    board.pulse(magnet, true, movementTime || 120, mismatch, isCalm())
     audio.play('blocked')
     vibrate([8, 40, 8])
     refreshBoard(undefined, undefined, undefined, copy('noMove'))
@@ -1129,9 +1192,9 @@ async function activate(magnet: Magnet) {
     positions.crate !== previous.crate ? copy('crateMoved') : '',
     gateOpen === isGateOpen(level, previous) ? '' : copy(gateOpen ? 'gateOpened' : 'gateClosed'),
   ].filter(Boolean).join(' ')
-  const { busy, docked } = refreshBoard(previous, magnet, animate && !calm() ? 'ride' : undefined, announcement)
+  const { busy, docked } = refreshBoard(previous, magnet, animate && !isCalm() ? 'ride' : undefined, announcement)
   if (animate) {
-    board.pulse(magnet, false, busy || 120, mismatch, calm())
+    board.pulse(magnet, false, busy || 120, mismatch, isCalm())
     audio.play('move')
     // The delivery sound has its own 120 ms of lead, so it starts that much earlier than the parcel enters the dock.
     if (delivered) audio.play('delivery', Math.max(0, (docked ?? 0) - 120) / 1000)
@@ -1149,7 +1212,7 @@ async function restore(restoredRun: SavedRun, animate: boolean, duration = 120) 
   run = restoredRun
   await save({ run })
   updatingRun = false
-  const glide = screen === 'game' && animate && !calm() ? duration : 0
+  const glide = screen === 'game' && animate && !isCalm() ? duration : 0
   const { busy } = refreshBoard(previous, undefined, glide, copy('restored'))
   lock(busy)
 }

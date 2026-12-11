@@ -1,4 +1,4 @@
-import { addVideoIcon, alertText, paragraph } from '../dialog.ts'
+import { addCost, addVideoIcon, paragraph } from '../dialog.ts'
 import type { Pane } from '../dialog.ts'
 
 export type HintOffer = {
@@ -10,27 +10,30 @@ export type HintOffer = {
   canUseStock: boolean
   canBuy: boolean
   canWatch: boolean
-  videoFailed: boolean
 }
 
 export type HintActions = { useStock: () => void; buy: () => void; watch: () => void; resume: () => void; undo: () => void }
 
-export function renderHint({ copy, details, add }: Pane, offer: HintOffer, actions: HintActions) {
+export function renderHint({ copy, details, add }: Pane, offer: HintOffer, handlers: HintActions) {
   if (offer.deadEnd) {
     details.append(paragraph(copy('deadEnd')))
-    add('undo', actions.undo, true)
-    add('resume', actions.resume)
+    add('undo', handlers.undo, true)
+    add('resume', handlers.resume)
     return
   }
-  if (offer.videoFailed) details.append(alertText(copy('videoUnavailable')))
+  details.append(paragraph(copy('hintDetail')))
   if (offer.canUseStock) {
-    details.append(paragraph(copy('hintStock', { count: offer.stock })))
-    add('useHint', actions.useStock, true)
+    add('hintUse', handlers.useStock, true).textContent = copy('hintUse', { count: offer.stock })
+    return
   }
-  details.append(paragraph(copy('coinBalance', { count: offer.coins }), 'hint-wallet'))
-  const purchase = add('buyHint', actions.buy, !offer.canUseStock && offer.canBuy)
-  purchase.textContent = copy('buyHint', { count: offer.price })
-  purchase.disabled = !offer.canBuy
-  if (offer.canWatch) addVideoIcon(add('watchAd', actions.watch))
-  add('resume', actions.resume)
+  if (offer.canBuy) {
+    const purchase = add('hintForCoins', handlers.buy, true)
+    purchase.textContent = copy('hintForCoins', { count: '' }).trimEnd()
+    addCost(purchase, offer.price)
+  } else {
+    details.append(paragraph(copy('hintShort', { count: offer.coins, price: offer.price })))
+  }
+  if (offer.canWatch) {
+    addVideoIcon(add('hintForVideo', handlers.watch))
+  }
 }
