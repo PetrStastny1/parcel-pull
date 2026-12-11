@@ -122,15 +122,18 @@ def ball(mat, x, y, z, r):
 
 
 def amber_block(k):
-    """A jewel set in honey: an amber rim with air bubbles, the colour in the middle."""
+    """A jewel in an amber collar with air bubbles; the sides keep the colour, only warmed."""
     tint, inner, _ = COLORS[k]
-    honey = slab(clear_glass((1.0, 0.62, 0.12), 3.0, name='honey'), 0.88, 0.88, 0.22, 0.012, TALL - 0.22, 0.08, segments=20)
-    glow = base(emissive((1.0, 0.45, 0.03), 0.85, 1.35), 0.84)
-    jewel = slab(clear_glass(tint, 2.6), 0.7, 0.7, 0.16, TALL - 0.218, TALL, 0.07, segments=20, puff=0.02)
-    light = slab(emissive(inner, 0.75, 1.2), 0.67, 0.67, 0.14, TALL - 0.214, TALL - 0.204, 0.003, segments=2)
+    warm = mix(inner, (1.0, 0.45, 0.03), 0.1)
+    side = slab(clear_glass(tint, 2.4), 0.88, 0.88, 0.22, 0.012, TALL - 0.15, 0.06, segments=20)
+    glow = base(emissive(warm, 0.8, 1.25), 0.84)
+    honey = slab(clear_glass((1.0, 0.62, 0.12), 2.0, name='honey'), 0.9, 0.9, 0.23, TALL - 0.195, TALL - 0.1, 0.04, segments=20)
+    gold = slab(emissive((1.0, 0.45, 0.03), 0.95, 1.35), 0.87, 0.87, 0.22, TALL - 0.192, TALL - 0.184, 0.003, segments=2)
+    jewel = slab(clear_glass(tint, 2.6), 0.76, 0.76, 0.17, TALL - 0.18, TALL, 0.07, segments=20, puff=0.02)
+    light = slab(emissive(inner, 0.75, 1.2), 0.73, 0.73, 0.15, TALL - 0.176, TALL - 0.168, 0.003, segments=2)
     air = principled('air', Base_Color=WHITE, Transmission_Weight=1.0, IOR=0.69, Roughness=0)
     bubbles = [ball(air, x, y, TALL - 0.08, r) for x, y, r in BUBBLES]
-    return [honey, glow, jewel, light] + bubbles + symbol(k, 0.18, TALL + 0.012)
+    return [side, glow, honey, gold, jewel, light] + bubbles + symbol(k, 0.18, TALL + 0.012)
 
 
 def obsidian_block(k):

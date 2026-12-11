@@ -8,7 +8,7 @@ const { chromium } = createRequire(path.resolve('package.json'))('playwright')
 const [dir, ...skins] = process.argv.slice(2)
 const look = {
   clear: {},
-  rose: { neon: '#ff7ac8', band: '#ffe3f09e', face: ['#ffd3e8cc', '#f08fc4b3', '#ffc0e2d9'], well: ['#b0386a38', '#b0386a1c', '#d05a8a1c'], wellShade: '#8a1f4f', outline: '#c0507f4d', shadow: '#7a2a5a80', rings: [['#fff5f9', 0.028], ['#ffffff80', 0.05]] },
+  rose: { neon: '#ff7ac8', band: '#ffe3f09e', face: ['#ffd3e8cc', '#f08fc4b3', '#ffc0e2d9'], well: ['#fff3f9cc', '#fff5fabf', '#fffafdcc'], wellShade: '#a83a72', outline: '#c0507f4d', shadow: '#7a2a5a80', rings: [['#fff5f9', 0.028], ['#ffffff80', 0.05]] },
   smoke: { neon: '#55c8ff', band: '#8d97c84d', face: ['#5b659ccc', '#2c3568cc', '#5aa0e0d9'], well: ['#1b1e4a4d', '#1b1e4a2e', '#2a2e5a2a'], wellShade: '#0d0f2e', outline: '#2a2e5a66', shadow: '#1a1d4599', rings: [['#ffffffd9', 0.024], ['#ffffff4d', 0.04]], glow: '#ffffff59' },
   gold: { from: 'clear', neon: '#ffc53d', outline: '#8a5600', line: '#e9ab2ecc', rings: [['#b87408', 0.01], ['#e8a823', 0.022], ['#ffd65c', 0.034], ['#fff3c4', 0.044], ['#ffd65c', 0.056], ['#dc991a', 0.07], ['#a66a05', 0.08]] },
 }
