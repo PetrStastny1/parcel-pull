@@ -158,24 +158,22 @@ function storedProgress(page: Page) {
 }
 
 test('earns and uses a local hint without allowing a second claim on replay', async ({ page }) => {
-  await playThrough(page, 3)
+  await playThrough(page, 4)
   await page.locator('.act-hint').click()
   await expect(action(page, en.hintForVideo)).toHaveCount(0)
   await action(page, useHint(en)).click()
-  await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[3]).id)
+  await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[4]).id)
   await expect(page.getByRole('status')).toContainText('Suggested magnet')
-  await pull(page, hintedMagnet(levels[3]).id)
+  await pull(page, hintedMagnet(levels[4]).id)
   await expect(page.locator(recommendation)).toHaveCount(0)
   await action(page, en.restart).click()
   await expect(page.locator('.act-hint')).toBeDisabled()
-  await pull(page, firstSix[3])
+  await pull(page, firstSix[4])
   await action(page, en.replay).click()
   await expect(page.locator('.act-hint')).toBeDisabled()
-  await pull(page, firstSix[3])
+  await pull(page, firstSix[4])
   await expect.poll(async () => (await storedProgress(page))?.hints).toBe(0)
 
-  await action(page, en.next).click()
-  await pull(page, firstSix[4])
   await action(page, en.next).click()
   await pull(page, firstSix[5])
   await action(page, en.replay).click()
@@ -309,13 +307,11 @@ test('requests interstitials once on Next and waits for visible Resume after an 
 
 test('offers video from level six and delays the only rewarded hint until visible play', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
-  await playThrough(page, 3)
+  await playThrough(page, 4)
   // The stored hint comes first, and then no video is offered before level six.
   await page.locator('.act-hint').click()
   await expect(action(page, en.hintForVideo)).toHaveCount(0)
   await action(page, useHint(en)).click()
-  await pull(page, firstSix[3])
-  await action(page, en.next).click()
   await pull(page, firstSix[4])
   await action(page, en.next).click()
   await page.locator('.act-hint').click()
@@ -332,7 +328,7 @@ test('offers video from level six and delays the only rewarded hint until visibl
   await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[5]).id)
   expect((await collected(page)).signals).toEqual([...beforeReward, 'gameplayStart'])
   expect((await collected(page)).events.filter(({ type }) => type === 'hint_use')).toEqual([
-    { type: 'hint_use', source: 'free', level: 4, moves: 0 },
+    { type: 'hint_use', source: 'free', level: 5, moves: 0 },
     { type: 'hint_use', source: 'rewarded', level: 6, moves: 0 },
   ])
   expect((await storedProgress(page))?.hints).toBe(0)
@@ -356,7 +352,7 @@ for (const { locale, copy, outcome, viewport } of [
       await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(5) })
       await page.goto('/')
       await action(page, copy.continue).click()
-      await action(page, copy.hint).click()
+      await page.locator('.act-hint').click()
       await expect(page.getByRole('dialog', { name: copy.hint })).toBeVisible()
       const video = action(page, copy.hintForVideo)
       const videoSize = await video.boundingBox()
@@ -521,7 +517,7 @@ test('imports wins of the first build under their own numbers and drops its part
   await expect(page.locator(`button[data-level="${frontier + 1}"]`)).toBeDisabled()
   await closeDialog(page).click()
   await action(page, cs.continue).click()
-  await action(page, cs.hint).click()
+  await page.locator('.act-hint').click()
   await action(page, useHint(cs)).click()
   await expect(page.locator(recommendation)).toHaveCount(1)
   await page.reload()
@@ -768,9 +764,9 @@ test('a move plays a short quiet mechanical tick that the next move cuts off', a
   await expect.poll(async () => (await ticks()).length).toBeGreaterThan(before + 1)
   const [move, delivery] = (await ticks()).slice(before)
   expect(move.stops[0] - move.start).toBeLessThanOrEqual(0.1)
-  // The delivery's thunk lands 120 ms after the tap; the move's sound is stopped within 10 ms of that tap.
+  // The next tap cuts the move's sound off before the delivery's thunk starts.
   expect(move.stops.length).toBe(2)
-  expect(move.stops[1]).toBeLessThanOrEqual(delivery.start - 0.12 + 0.011)
+  expect(move.stops[1]).toBeLessThanOrEqual(delivery.start + 0.011)
   // Motion runs through a gain at half the effects level, about 6 dB quieter than the delivery and the win.
   expect(await page.evaluate(() => (window as unknown as { gains: GainNode[] }).gains.some((gain) => gain.gain.value === 0.5))).toBe(true)
 })

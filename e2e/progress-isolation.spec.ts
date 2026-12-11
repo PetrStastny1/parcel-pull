@@ -35,7 +35,7 @@ test('an older tab writing the legacy key never touches levels 41+ or the curren
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.locator('.level-label')).toHaveText('Level 41')
   await pull(page, routeOf(41))
-  await expect(page.getByRole('heading', { name: 'Level 41 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 41 done' })).toBeVisible()
   await page.getByRole('button', { name: 'Next level' }).click()
   await expect(page.locator('.level-label')).toHaveText('Level 42')
   const route = routeOf(42)

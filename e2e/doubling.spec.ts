@@ -6,8 +6,8 @@ import { completed, seed, stored } from './saves.ts'
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
-const double = (page: Page) => page.getByRole('button', { name: 'Double: +15 coins' })
-const result = (page: Page) => page.getByRole('dialog', { name: 'Level 1 complete' })
+const double = (page: Page) => page.getByRole('button', { name: 'Double coins +15' })
+const result = (page: Page) => page.getByRole('dialog', { name: 'Level 1 done' })
 
 async function winLevelOne(page: Page) {
   await page.goto('/')
@@ -59,7 +59,7 @@ test('a video that ends after a newer win in another tab pays nothing and keeps 
   await other.getByRole('button', { name: en.continue, exact: true }).click()
   await other.locator('[data-magnet="W1"]').click()
   await other.locator('[data-magnet="S1A"]').click()
-  await expect(other.getByRole('dialog', { name: 'Level 2 complete' })).toBeVisible()
+  await expect(other.getByRole('dialog', { name: 'Level 2 done' })).toBeVisible()
   const newer = await stored(other)
   expect(newer).toMatchObject({ coins: 30, doubling: { level: 2 } })
 
