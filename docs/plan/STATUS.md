@@ -9,15 +9,8 @@ Oprávnění: push, PR a `gh pr merge` po zeleném CI a kontrole celku bez block
 - WP-R (pravidla jízdy, 100 úrovní, 0 z 92 triviálních) a WP-S (uložení v5, odměny v logice) zkontrolované a sloučené. WP-F (průběh hry, rozdělení obrazovek) zkontrolovaný a sloučený; placená nápověda v návodu (major) a měření výkonu se opravuje ve V1. CI na Linuxu zelené (3 min).
 - Design Skla: STYLE, FEEL, approved/, deska a dílky. Schválil manažer.
 
-## Běží (11. 12., 12:00)
-Vzhled Skla i opravy první části kontroly celku jsou v `release/redesign` (CI nad 89578b8 zelené, 2,8 min). Agenti (pokračovat přes SendMessage, nespouštět nové):
-- Opravy 2. část `ae6de67d71a2d4cd7` (opus), `wp/release-review` (`.worktrees/review-fix/.handoff/TASK.md`): okno nápovědy, gameplayStart, ztlumení reklam, klávesa P, úklid.
-- QA `af2b8ba0796633be8` (sonnet) nad 7da3b02 ve `.worktrees/qa`; Codex nad 89578b8...7da3b02 tamtéž.
-- Designér buildu `a9eae701888b349fa` (opus): zbývající obrazovky. Reviewer `a50f42371e5c53c30` (opus): zbývá ověřit opravy.
-- D2 `a7258e1e32b49f2e3` (opus), `wp/design`: komprese obrázků; pak `cp docs/design/assets/game/*.webp public/img/`.
-
-- Varianty podle nové předlohy (souběžně, stavbu nemění): `design/variants-v3`, `.worktrees/variants3/docs/design/variants4/{usvit,pristav}`, zadání `.handoff/TASK2.md` tamtéž. První pokus (terminal, potrubi) Petr odmítl. Po kontrole proti předloze poslat řediteli na „main“.
-- Agenti variant: usvit `a7aa5c9b2374a7318`, pristav `a0f77c6c59b5c599a` (opus). Hra na desktopu u obou schválená proti předloze.
+## Běží (11. 12., 12:50)
+Kontrola celku je hotová, bez blockeru a majoru v kódu (reviewer, QA, Codex, designér). Zbývá padlý e2e test `board-elements:527` na CI: opravuje `ae6de67d71a2d4cd7` (opus) v `wp/release-review`. Videa pro CrazyGames dělá `a23384f3b6a9ad3cd` (sonnet).
 
 ## Pro Petrův souhrn
 - Zastavení limitem: 2 (11. 12. asi 0:03–0:40, navázáno 7:52; 11. 12. asi 10:16–11:20, navázáno 11:41).
@@ -25,10 +18,10 @@ Vzhled Skla i opravy první části kontroly celku jsou v `release/redesign` (CI
 - Varianty (obě odeslané řediteli 11. 12. 11:45, čekají na Petrův výběr): `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
 
 ## Potom
-1. Opravy z kontroly celku a obrázky D2 do `release/redesign`, zelené CI na `backup/release-redesign`.
-2. Odstranit hotové worktree.
-3. Kontrola celku (reviewer opus, QA, Codex, designér, výkon), PR s tabulkou `docs/game/DIFFICULTY.md`, CI, merge, Pages.
-4. Balíček pro CrazyGames do `../parcel-pull-balicky/`, `REPORT.md`.
+1. Sloučit `wp/release-review`, zelené CI na `backup/release-redesign`.
+2. PR do `main` (popis s tabulkou DIFFICULTY), zelené CI, `gh pr merge`, ověřit Pages.
+3. Z `main` balíček pro CrazyGames do `../parcel-pull-balicky/` (videa nad finálním buildem).
+4. Odstranit hotové worktree.
 
 ## Otevřené body
 - Vzhled „Noční sklad“ (tmavá varianta Bonbon) jako nejdražší položka obchodu v první aktualizaci; „vláček“ (víc zásilek od barvy) později.
