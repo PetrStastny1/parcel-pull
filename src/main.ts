@@ -1372,6 +1372,10 @@ document.addEventListener('keydown', () => { keyboardInput = true }, true)
 // The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.
 // It listens after the target's own handler, so a tap that leaves the title has already picked the gameplay loop.
 for (const type of ['click', 'keydown'] as const) document.addEventListener(type, () => audio.unlock(true))
+// Safari sends no click for a tap on a spot without a control, so there the end of the touch is the gesture.
+document.addEventListener('touchend', (event) => {
+  if (event.target instanceof Element && !event.target.closest('button:enabled, select, input')) audio.unlock(true)
+})
 document.addEventListener('click', (event) => {
   if (event.target instanceof Element && event.target.closest('button:not(.magnet), select, input')) audio.play('click')
 })
