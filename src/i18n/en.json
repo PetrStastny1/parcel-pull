@@ -163,6 +163,7 @@
   "gameWonDetail": "You finished the campaign",
   "fillStars": "Get more stars",
   "pickLevel": "Pick a level",
+  "ofTotal": "of {total}",
   "levelsDone": "{count} of 100 done",
   "world-1": "Morning",
   "world-2": "Noon",

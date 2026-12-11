@@ -12,7 +12,6 @@ const toast = (page: Page) => page.locator('.toast')
 
 async function winLevelOne(page: Page) {
   await page.goto('/')
-  await page.getByRole('button', { name: en.play, exact: true }).click()
   await page.locator('[data-magnet="W1A"]').click()
   await expect(result(page)).toBeVisible()
 }

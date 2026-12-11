@@ -163,6 +163,7 @@
   "gameWonDetail": "Kampaň máš celou",
   "fillStars": "Doplnit hvězdy",
   "pickLevel": "Vybrat úroveň",
+  "ofTotal": "z {total}",
   "levelsDone": "{count} ze 100 hotových",
   "world-1": "Ráno",
   "world-2": "Poledne",

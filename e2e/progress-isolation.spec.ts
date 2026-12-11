@@ -79,7 +79,7 @@ test('a tab of the previous 100-level build writing version 3 never touches the 
   }, { key: campaignKey, saved: seeded })
 
   await page.goto('/')
-  await expect(page.locator('.title-coins dd')).toHaveText('100')
+  await expect(page.locator('.title-pills .coins-pill')).toHaveText('100')
   const imported = JSON.parse((await stored(page, saveKey)) ?? 'null')
   expect(imported).toMatchObject({ version: 5, coins: 100, streak: 0, hints: 1 })
   expect(Object.keys(imported.results)).toHaveLength(12)
@@ -89,7 +89,7 @@ test('a tab of the previous 100-level build writing version 3 never touches the 
   await page.evaluate(({ key }) => localStorage.setItem(key, JSON.stringify({ version: 3, sound: true, hints: 0, results: {} })),
     { key: campaignKey })
   await page.reload()
-  await expect(page.locator('.title-coins dd')).toHaveText('100')
+  await expect(page.locator('.title-pills .coins-pill')).toHaveText('100')
   expect(JSON.parse((await stored(page, saveKey)) ?? 'null')).toEqual(imported)
 })
 
@@ -104,7 +104,7 @@ test('a tab of the previous build writing version 4 never touches the imported s
   }, { key: profileKey, saved: seeded })
 
   await page.goto('/')
-  await expect(page.locator('.title-coins dd')).toHaveText('130')
+  await expect(page.locator('.title-pills .coins-pill')).toHaveText('130')
   expect(JSON.parse((await stored(page, saveKey)) ?? 'null')).toMatchObject({ version: 5, ...kept })
   expect(await stored(page, profileKey)).toBe(seeded)
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
@@ -122,7 +122,7 @@ test('a tab of the previous build writing version 4 never touches the imported s
   await otherTab.close()
 
   await page.reload()
-  await expect(page.locator('.title-coins dd')).toHaveText('130')
+  await expect(page.locator('.title-pills .coins-pill')).toHaveText('130')
   expect(JSON.parse((await stored(page, saveKey)) ?? 'null')).toEqual(played)
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.locator('.level-label')).toHaveText('Level 13')

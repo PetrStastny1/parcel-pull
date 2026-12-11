@@ -2,6 +2,7 @@ import { expect, test } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import { boards } from '../src/levels/boards.ts'
 import { solution } from './routes.ts'
+import { seed } from './saves.ts'
 
 const routes = boards.map(({ id }) => solution(id))
 
@@ -25,7 +26,6 @@ async function pull(page: Page, route: string) {
 
 async function start(page: Page) {
   await page.goto('/')
-  await action(page, 'Play').click()
 }
 
 async function checkFit(page: Page) {
@@ -179,6 +179,7 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }
 }
 
 test('completes levels one and two with the keyboard and visible focus', async ({ page }) => {
+  await seed(page, {})
   await page.goto('/')
   await action(page, 'Play').press('Enter')
 

@@ -28,7 +28,7 @@ function stored(page: Page) {
 }
 
 function coins(page: Page) {
-  return page.locator('.title-coins dd')
+  return page.locator('.title-pills .coins-pill')
 }
 
 function daily(page: Page) {
@@ -48,15 +48,14 @@ async function expectRow(page: Page, today: number) {
   await expect(page.locator('.daily-day[aria-current="date"]')).toHaveCount(1)
 }
 
-test('a clean profile skips the window on its first day, goes from Play straight into the game and gets day 1 on a later day', async ({ page }) => {
+test('a clean profile goes straight into the game without the window on its first day and gets day 1 on a later day', async ({ page }) => {
   await page.clock.install({ time: at('2026-12-07T10:00:00') })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: en.play, exact: true })).toBeFocused()
+  await expect(page.locator('.game .board')).toBeVisible()
+  await expect(page.locator('.title-screen')).toBeHidden()
   await expect(daily(page)).toHaveCount(0)
-  expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', coins: 0 })
+  expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', coins: 0, run: { level: 1 } })
   expect((await stored(page)).daily).toBeUndefined()
-  await page.getByRole('button', { name: en.play, exact: true }).click()
-  await expect(page.locator('.level-label')).toHaveText('Level 1')
   await page.getByRole('button', { name: en.home, exact: true }).click()
   await expect(daily(page)).toHaveCount(0)
 

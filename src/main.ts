@@ -21,12 +21,12 @@ import { actionButton, dialogContent, showToast } from './ui/dialog.ts'
 import { setBackground, worldOf } from './ui/images.ts'
 import { boardLook } from './ui/looks.ts'
 import type { Pane } from './ui/dialog.ts'
-import { boardFit, panelRect, sceneRect } from './ui/scene.ts'
+import { boardFit, sceneRect } from './ui/scene.ts'
 import { renderLeave, renderNewGame } from './ui/screens/confirm.ts'
 import { renderDaily } from './ui/screens/daily.ts'
 import { renderHint } from './ui/screens/hint.ts'
 import { createHud } from './ui/screens/hud.ts'
-import { renderLevels } from './ui/screens/levels.ts'
+import { createLevelsScreen } from './ui/screens/levels.ts'
 import { renderPause } from './ui/screens/pause.ts'
 import { renderSettings } from './ui/screens/settings.ts'
 import { renderShop, resetShopPick } from './ui/screens/shop.ts'
@@ -59,7 +59,6 @@ const dialogDismissals: Partial<Record<Screen, () => void>> = {
   leave: stay,
   newGame: cancelNewGame,
 }
-const menuScreens: readonly Screen[] = ['levels']
 // Desktop Chrome has vibrate() without a motor, so the switch appears only on touch devices that offer the call.
 const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches
 
@@ -138,13 +137,14 @@ const { element: game, stage, lesson } = hud
 const dialog = document.createElement('dialog')
 dialog.className = 'game-dialog'
 dialog.setAttribute('aria-labelledby', 'dialog-title')
-const title = createTitleScreen(copy, toggleSound)
+const title = createTitleScreen()
+const levelsScreen = createLevelsScreen()
 const backdrop = document.createElement('div')
 backdrop.className = 'backdrop'
 const scenery = document.createElement('div')
 scenery.className = 'scenery'
 for (const layer of [backdrop, scenery]) layer.setAttribute('aria-hidden', 'true')
-app.append(backdrop, scenery, title.element, game, dialog)
+app.append(backdrop, scenery, title.element, levelsScreen.element, game, dialog)
 const portraitScreen = () => window.innerHeight > window.innerWidth * 1.05
 const wornLook = () => boardLook(progress.equipped.parcel, progress.equipped.board)
 const newBoard = () => createBoard(level, activate, { look: wornLook(), flipped: portraitScreen() })
@@ -191,14 +191,6 @@ function layoutScene() {
   document.documentElement.style.setProperty('--scene-width', `${scene.width}px`)
   document.documentElement.style.setProperty('--scene-y', `${scene.y}px`)
   document.documentElement.style.setProperty('--scene-height', `${scene.height}px`)
-  // The title card sits on the middle of the artwork's panel, which on portrait artwork is above the window's middle,
-  // but moves only as far as the room around it allows, so the title never scrolls.
-  const panel = panelRect(width, height)
-  // The side padding is the title screen's own margin; the top and bottom ones also carry the shift.
-  const margin = parseFloat(getComputedStyle(title.element).paddingLeft)
-  const room = Math.max(0, (height - title.card.offsetHeight) / 2 - margin)
-  const offset = Math.min(Math.max(panel.y + panel.height / 2 - height / 2, -room), room)
-  document.documentElement.style.setProperty('--title-shift', `${2 * offset}px`)
   if (game.hidden) return
   // The mirrored board turns with the screen; the state is the same.
   if (board.flipped !== portraitScreen()) {
@@ -226,8 +218,6 @@ function layoutScene() {
 // Portals ask for silence during ads and in hidden tabs; their own mute switch silences the game as well.
 function updateAudio() {
   audio.update(progress.sound, progress.music, !platformMuted && !document.hidden && screen !== 'ad')
-  const audible = progress.sound || progress.music
-  title.showSound(audible)
 }
 
 function setSound(enabled: boolean) {
@@ -273,14 +263,6 @@ function setLanguage(selected: Language) {
   refreshBoard()
   renderDialog(false)
   dialog.querySelector<HTMLElement>('.segments [aria-pressed="true"]')?.focus()
-}
-
-// The bar's speaker is a quick mute for both: off while anything plays, otherwise music and sounds come back together.
-function toggleSound() {
-  if (screen !== 'game' && screen !== 'menu') return
-  const enabled = !(progress.sound || progress.music)
-  setSound(enabled)
-  setMusic(enabled)
 }
 
 // A short buzz backs up the sound on phones that can vibrate; reduced motion keeps the device still too.
@@ -504,7 +486,7 @@ async function doubleDaily() {
 }
 
 function flyCoins(source: DOMRect | undefined) {
-  const counter = title.element.querySelector<HTMLElement>('.title-coins dd')
+  const counter = title.coinsPill()
   if (!counter) return
   const pulse = () => counter.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' })
   if (isCalm()) return
@@ -649,7 +631,6 @@ function updateCopy() {
   document.documentElement.lang = language
   document.title = copy('title')
   hud.translate(copy, level.id)
-  title.translate(copy)
 }
 
 function showHud(remaining: number, deadEnd: boolean) {
@@ -714,20 +695,57 @@ function renderTitle(focus: boolean) {
   title.render(copy, {
     loading: screen === 'loading',
     started: Boolean(progress.run) || completed > 0,
-    completed,
-    levelCount: maximum,
+    nextLevel: levels.find((candidate) => !progress.results[candidate.id])?.id,
     stars: earnedStars(),
+    starTotal: maximum * 3,
     streak: progress.streak,
     coins: progress.coins,
-    notice: screen === 'loading' ? copy('loading') : storageAvailable ? '' : copy('progressUnavailable'),
+    levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
+    nextLook: nextReward(progress.owned),
+    notice: storageAvailable ? '' : copy('progressUnavailable'),
   }, {
     play: unlessSaving(continueGame),
-    newGame: unlessSaving(() => requestNewGame('menu')),
     levels: unlessSaving(() => openLevels('menu')),
     settings: unlessSaving(() => openSettings('menu')),
     shop: unlessSaving(() => openShop('menu')),
   })
-  if (focus) title.focus()
+  if (focus) title.focus(keyboardInput)
+}
+
+// The title's small board is drawn again only when a look, the turn of the screen or the motion setting changes it.
+let previewKey = ''
+function updatePreview() {
+  if (screen === 'loading' || title.element.hidden) {
+    title.hidePreview()
+    previewKey = ''
+    return
+  }
+  const flipped = portraitScreen()
+  const still = isCalm()
+  const key = [progress.equipped.parcel, progress.equipped.board, flipped, still].join()
+  if (key === previewKey) return
+  previewKey = key
+  title.showPreview(wornLook(), flipped, still)
+}
+
+// The first level not finished yet; the last one once the campaign is done.
+function upcomingLevel() {
+  return levels.find((candidate) => !progress.results[candidate.id])?.id ?? maximum
+}
+
+function renderLevelsScreen() {
+  const unlocked = unlockedLevel(progress, maximum)
+  const upcoming = levels.find(({ id }) => id <= unlocked && !progress.results[id])
+  levelsScreen.render(copy, {
+    entries: levels.map((candidate) => ({
+      id: candidate.id,
+      stars: progress.results[candidate.id]?.stars ?? 0,
+      open: isOpenLevel(progress, candidate.id, maximum),
+      upcoming: candidate === upcoming,
+    })),
+    stars: earnedStars(),
+    starTotal: maximum * 3,
+  }, { back, enter: (id) => void enter(id), showWorld: setBackground })
 }
 
 // The whole campaign is done and this win is its last board.
@@ -760,16 +778,6 @@ function renderScreen(pane: Pane) {
       music: progress.music, sound: progress.sound, vibration: canVibrate ? progress.vibration : undefined,
       reduceMotion: isCalm(), language,
     }, { setMusic, setSound, setVibration, setReduceMotion, setLanguage, newGame: () => requestNewGame('settings') })
-    case 'levels': {
-      const unlocked = unlockedLevel(progress, maximum)
-      const upcoming = levels.find(({ id }) => id <= unlocked && !progress.results[id])
-      return renderLevels(pane, levels.map((candidate) => ({
-        id: candidate.id,
-        stars: progress.results[candidate.id]?.stars ?? 0,
-        open: isOpenLevel(progress, candidate.id, maximum),
-        upcoming: candidate === upcoming,
-      })), (id) => void enter(id))
-    }
     case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id) })
     case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, home: openMenu })
     case 'won': {
@@ -840,12 +848,22 @@ function enterScreen(element: HTMLElement) {
 }
 
 function renderDialog(focus = true) {
-  const changed = title.element.hidden === onTitle
-  title.element.hidden = !onTitle
-  game.hidden = onTitle
-  if (changed) enterScreen(onTitle ? title.element : game)
+  const visible = screen === 'levels' ? levelsScreen.element : onTitle ? title.element : game
+  const changed = visible.hidden
+  title.element.hidden = visible !== title.element
+  levelsScreen.element.hidden = visible !== levelsScreen.element
+  game.hidden = visible !== game
+  if (changed) enterScreen(visible)
   audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
   layoutScene()
+  updatePreview()
+  if (screen !== 'levels') setBackground(worldOf(onTitle ? upcomingLevel() : level.id))
+  if (screen === 'levels') {
+    if (dialog.open) dialog.close()
+    renderLevelsScreen()
+    if (focus) levelsScreen.focus()
+    return
+  }
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {
     if (dialog.open) {
       fadeOutDialog()
@@ -855,8 +873,8 @@ function renderDialog(focus = true) {
     return
   }
   if (onTitle) renderTitle(false)
-  const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
-    pause: 'pause', settings: 'settings', levels: 'levels', won: wonView === 'final' ? 'gameWon' : wonView === 'chest' ? 'chestTitle' : 'levelWon', hint: 'hint', ad: 'adWaiting',
+  const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading' | 'levels'>, MessageKey> = {
+    pause: 'pause', settings: 'settings', won: wonView === 'final' ? 'gameWon' : wonView === 'chest' ? 'chestTitle' : 'levelWon', hint: 'hint', ad: 'adWaiting',
     levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
     shop: 'shop',
   }
@@ -865,7 +883,7 @@ function renderDialog(focus = true) {
   const { details, actions: buttons } = dialogContent(dialog, copy, screenTitle[screen], { count: level.id }, {
     dismiss: dialogDismissals[screen] ? dismissDialog : undefined,
     // The arrow names the step back when another window waits underneath; over the board or the title the cross is enough.
-    back: screen === 'shop' || (screen === 'levels' && returnTo !== 'menu' && returnTo !== 'game') ? back : undefined,
+    back: screen === 'shop' ? back : undefined,
   })
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), unlessSaving(handler), primary)
@@ -875,7 +893,6 @@ function renderDialog(focus = true) {
   }
   dialog.toggleAttribute('data-celebrate', screen === 'won' && celebrate)
   renderScreen({ copy, details, actions: buttons, add })
-  if (menuScreens.includes(screen)) add('menu', requestHome)
 
   celebrate = false
   // An empty container would keep the heading's bottom margin and pad the card below its last line.
@@ -910,6 +927,7 @@ function openLevels(from: LevelPickerSource, opener: MessageKey = 'levels') {
   returnTo = from
   returnAction = opener
   screen = 'levels'
+  setBackground(levelsScreen.show(upcomingLevel()))
   renderDialog()
 }
 
@@ -1063,6 +1081,7 @@ async function enter(id: number, reset = false) {
   const entered = levels[id - 1]
   // A fast table load keeps the previous screen; only a slow one shows the loading dialog.
   const slowLoad = window.setTimeout(() => {
+    if (screen === 'loading') return
     screen = 'levelLoading'
     updateAudio()
     renderDialog()
@@ -1321,6 +1340,9 @@ game.addEventListener('keydown', (event) => {
   }
 })
 
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && screen === 'levels' && !event.repeat) escape()
+})
 document.addEventListener('keydown', () => { keyboardInput = true }, true)
 // The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.
 // It listens after the target's own handler, so a tap that leaves the title has already picked the gameplay loop.
@@ -1373,8 +1395,7 @@ window.addEventListener('storage', (event) => {
 })
 
 window.addEventListener('resize', layoutScene)
-const sceneObserver = new ResizeObserver(layoutScene)
-sceneObserver.observe(title.card)
+window.addEventListener('resize', updatePreview)
 
 updateCopy()
 renderDialog()
@@ -1405,7 +1426,13 @@ platform.watchMuted?.((muted) => {
 if (loaded.converted && storageAvailable) await save({})
 if (loaded.fresh && storageAvailable) await save({ firstVisit: today() })
 reportCompletion()
-screen = 'menu'
 updateAudio()
 refreshBoard()
-if (!offerDaily()) renderDialog()
+if (loaded.fresh && storageAvailable) {
+  // A new player has nothing to choose from: the first level opens at once, and the loading screen stays until it is ready.
+  // Without a place to save, the title comes first, because it is where the notice about it is.
+  await enter(1)
+} else {
+  screen = 'menu'
+  if (!offerDaily()) renderDialog()
+}
