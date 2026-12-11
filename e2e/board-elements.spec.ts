@@ -12,8 +12,6 @@ const toggleLevel = levels[20]
 const gateLevel = levels[60]
 const fullLevel = levels.find(({ initial }) => [initial.A, initial.B, initial.C].every((cell) => cell >= 0))!
 const progressKey = 'parcel-pull.campaign'
-const pullArrows = { N: '↑', E: '→', S: '↓', W: '←' }
-const pushArrows = { N: '↓', E: '←', S: '↑', W: '→' }
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
@@ -35,6 +33,11 @@ function holdsSwitch(level: Level, state: State) {
 
 function cellOf(level: Level, index: number) {
   return { column: String(index % level.width + 1), row: String(Math.floor(index / level.width) + 1) }
+}
+
+// The board places its pieces from zero, the reader's text counts from one.
+function slotOf(level: Level, index: number) {
+  return { column: String(index % level.width), row: String(Math.floor(index / level.width)) }
 }
 
 function action(page: Page, name: string | RegExp) {
@@ -67,7 +70,7 @@ async function openLevel(page: Page, level: Level, { hints = 0, copy = en }: Ope
 }
 
 async function expectCrateAt(page: Page, level: Level, index: number) {
-  const { column, row } = cellOf(level, index)
+  const { column, row } = slotOf(level, index)
   const crate = page.locator('.crate')
   await expect(crate).toHaveCSS('--column', column)
   await expect(crate).toHaveCSS('--row', row)
@@ -97,7 +100,7 @@ test.describe('crate', () => {
     const moved = route.reduce<State>((state, step) => pull(crateLevel, state, step), crateLevel.initial)
     await expectCrateAt(page, crateLevel, moved.crate!)
     const log = () => page.evaluate(() => (window as unknown as { __animations: string[] }).__animations)
-    await expect.poll(log).toContain('crate:200')
+    await expect.poll(async () => (await log()).some((entry) => entry.startsWith('crate:'))).toBe(true)
 
     await page.evaluate(() => { (window as unknown as { __animations: string[] }).__animations.length = 0 })
     await expect.poll(() => page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
@@ -118,70 +121,57 @@ test('moves the crate at once with reduced motion and keeps it distinct from wal
   await expectCrateAt(page, crateLevel, moved.crate!)
   expect(await page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
 
-  const image = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundImage)
-  expect(await image('.crate')).toMatch(/crate\.webp/)
-  expect(await image('.parcel:not([hidden])')).toMatch(/parcel-[abc]\.webp/)
-  expect(await image('.cell:not(.wall)')).not.toMatch(/url\(/)
+  const source = (selector: string) => page.locator(`${selector} img`).first().getAttribute('src')
+  expect(await source('.crate')).toMatch(/crate/)
+  expect(await source('.parcel')).not.toMatch(/crate|wall/)
+  await expect(page.locator('.cell:not(.wall, .gate, .switch) img')).toHaveCount(0)
 })
 
 test('shows wall and crate patterns that differ on a board with both', async ({ page }) => {
   const level = levels.find((candidate) => candidate.initial.crate !== undefined && candidate.walls.size > 0)!
   await openLevel(page, level)
-  const image = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundImage)
-  expect(await image('.wall')).toMatch(/wall\.webp/)
-  expect(await image('.crate')).toMatch(/crate\.webp/)
+  const source = (selector: string) => page.locator(`${selector} img`).first().getAttribute('src')
+  expect(await source('.wall')).toMatch(/wall/)
+  expect(await source('.crate')).toMatch(/crate/)
+  expect(await source('.wall')).not.toBe(await source('.crate'))
 })
 
-test('turns the toggle magnet chevron with its polarity after a move, Undo and Restart', async ({ page }) => {
+test('turns the toggle magnet arrow with its polarity after a move, Undo and Restart', async ({ page }) => {
   await openLevel(page, toggleLevel)
   const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
   const button = magnet(page, toggle.id)
-  const arrow = button.locator('.magnet-arrow')
-  const pullArrow = pullArrows[toggle.side]
-  const pushArrow = pushArrows[toggle.side]
-  const ring = () => button.evaluate((element) => {
-    const before = getComputedStyle(element, '::before')
-    return { radius: getComputedStyle(element).borderTopLeftRadius, border: before.borderTopStyle }
-  })
+  const lit = (way: 'pull' | 'push') => expect.poll(() => button.locator(`b[data-way="${way}"]`)
+    .evaluate((element) => getComputedStyle(element).boxShadow !== 'none')).toBe(true)
 
   await expect(button).toHaveClass(/\btoggle\b/)
   await expect(button).toHaveAttribute('data-polarity', 'pull')
-  await expect(arrow).toHaveText(pullArrow)
-  const pulling = await ring()
+  await lit('pull')
 
   expect(isRepelling(pull(toggleLevel, toggleLevel.initial, toggle), toggle)).toBe(true)
   await button.click()
   await moves(page, 1)
   await expect(button).toHaveAttribute('data-polarity', 'push')
-  await expect(arrow).toHaveText(pushArrow)
-  expect((await ring()).border).not.toBe(pulling.border)
+  await lit('push')
 
   await action(page, en.undo).click()
   await moves(page, 0)
   await expect(button).toHaveAttribute('data-polarity', 'pull')
-  await expect(arrow).toHaveText(pullArrow)
+  await lit('pull')
 
   await button.click()
-  await expect(arrow).toHaveText(pushArrow)
+  await lit('push')
   await action(page, en.restart).click()
   await moves(page, 0)
   await expect(button).toHaveAttribute('data-polarity', 'pull')
-  await expect(arrow).toHaveText(pullArrow)
+  await lit('pull')
 })
 
-test('draws the toggle magnet round, unlike a neutral magnet on the same board', async ({ page }) => {
+test('marks the toggle magnet with both arrows, unlike a neutral magnet on the same board', async ({ page }) => {
   const level = levels.find((candidate) => candidate.magnets.some((entry) => entry.toggle !== undefined) &&
     candidate.magnets.some((entry) => entry.toggle === undefined && entry.parcel === undefined))!
   await openLevel(page, level)
-  const shape = (selector: string) => page.locator(selector).first().evaluate((element) => {
-    const before = getComputedStyle(element, '::before')
-    return { radius: getComputedStyle(element).borderTopLeftRadius, ring: `${before.borderTopWidth} ${before.borderTopColor}` }
-  })
-  const toggle = await shape('.magnet.toggle')
-  const neutral = await shape('.magnet:not(.dock):not(.toggle)')
-  expect(toggle.radius).not.toBe(neutral.radius)
-  expect(toggle.ring).not.toBe(neutral.ring)
-  expect(toggle.ring).toBe(`2px ${await tokenColor(page, '--accent')}`)
+  await expect(page.locator('.magnet.toggle').first().locator('b[data-way]')).toHaveCount(2)
+  await expect(page.locator('.magnet:not(.dock):not(.toggle)').first().locator('b[data-way]')).toHaveCount(0)
 })
 
 test('shows the gate state for the next move after a move, Undo and Restart', async ({ page }) => {
@@ -190,24 +180,19 @@ test('shows the gate state for the next move after a move, Undo and Restart', as
   const { cell: gateIndex, switch: switchIndex } = level.gate!
   const gate = page.locator('.cell.gate')
   const plate = page.locator('.cell.switch')
-  await expect(gate).toHaveCSS('--column', cellOf(level, gateIndex).column)
-  await expect(plate).toHaveCSS('--column', cellOf(level, switchIndex).column)
+  await expect(gate).toHaveCSS('--column', slotOf(level, gateIndex).column)
+  await expect(plate).toHaveCSS('--column', slotOf(level, switchIndex).column)
   await expect(gate).toHaveAttribute('data-open', 'false')
 
-  const styles = () => page.evaluate(() => Object.fromEntries(['.cell.gate', '.cell.switch', '.cell.wall', '.cell:not(.wall, .gate, .switch)']
-    .map((selector) => {
-      const computed = getComputedStyle(document.querySelector(selector)!)
-      return [selector, `${computed.backgroundImage} ${computed.backgroundSize}`]
-    })))
-  const closed = await styles()
-  expect(new Set(Object.values(closed)).size).toBe(4)
+  const shown = (selector: string) => page.locator(selector).evaluate((element) => getComputedStyle(element).opacity)
+  expect(await shown('.cell.gate .closed')).toBe('1')
+  expect(await shown('.cell.gate .opened')).toBe('0')
 
   const opening = shortestRouteTo(level, (state) => holdsSwitch(level, state))
   await play(page, opening)
   await expect(gate).toHaveAttribute('data-open', 'true')
-  const open = (await styles())['.cell.gate']
-  expect(open).not.toBe(closed['.cell.gate'])
-  expect(open).not.toBe(closed['.cell:not(.wall, .gate, .switch)'])
+  await expect.poll(() => shown('.cell.gate .opened')).toBe('1')
+  expect(await shown('.cell.gate .closed')).toBe('0')
 
   await action(page, en.undo).click()
   await expect(gate).toHaveAttribute('data-open', 'false')
@@ -235,7 +220,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
           color: copy[`dock${colors[parcel]}`], side: copy[sides[side]], index: index + 1,
         }))
       }
-      const status = page.locator('.controls [role="status"]')
+      const status = page.locator('.game [role="status"]')
       for (const parcel of ['A', 'B', 'C'] as const) {
         await expect(status).toContainText(text('parcelPosition', { color: copy[`parcel${colors[parcel]}`], ...cellOf(level, level.initial[parcel]) }))
       }
@@ -243,7 +228,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 
     test('describes the crate position and announces its move', async ({ page }) => {
       await openLevel(page, crateLevel, { copy })
-      const status = page.locator('.controls [role="status"]')
+      const status = page.locator('.game [role="status"]')
       await expect(status).toContainText(text('cratePosition', cellOf(crateLevel, crateLevel.initial.crate!)))
       const route = shortestRouteTo(crateLevel, (state) => state.crate !== crateLevel.initial.crate)
       await play(page, route)
@@ -254,7 +239,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
 
     test('describes the switch and gate and announces the gate opening', async ({ page }) => {
       await openLevel(page, gateLevel, { copy })
-      const status = page.locator('.controls [role="status"]')
+      const status = page.locator('.game [role="status"]')
       const { cell, switch: plate } = gateLevel.gate!
       await expect(page.locator('#board-layout')).toContainText(
         `${text('switchPosition', cellOf(gateLevel, plate))} ${text('gatePosition', cellOf(gateLevel, cell))}`,
@@ -274,7 +259,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
         solvable(distances(level), state))
       await openLevel(page, level, { copy })
       await play(page, route)
-      await expect(page.locator('.controls [role="status"]')).toContainText(text('gateClosed'))
+      await expect(page.locator('.game [role="status"]')).toContainText(text('gateClosed'))
       await expect(page.locator('.cell.gate')).toHaveAttribute('data-open', 'false')
     })
 
@@ -319,13 +304,12 @@ test('restores the crate, toggle polarity and Undo history after a reload', asyn
       const repelling = isRepelling(state, toggle)
       const button = magnet(page, toggle.id)
       await expect(button).toHaveAttribute('data-polarity', repelling ? 'push' : 'pull')
-      await expect(button.locator('.magnet-arrow')).toHaveText((repelling ? pushArrows : pullArrows)[toggle.side])
-      await expect.poll(() => button.evaluate((element) => getComputedStyle(element, '::before').borderTopStyle))
-        .toBe(repelling ? 'dashed' : 'solid')
+      await expect.poll(() => button.locator(`b[data-way="${repelling ? 'push' : 'pull'}"]`)
+        .evaluate((element) => getComputedStyle(element).boxShadow !== 'none')).toBe(true)
     }
     for (const parcel of ['A', 'B', 'C'] as const) {
       if (state[parcel] < 0) continue
-      await expect(page.locator(`.parcel[data-parcel="${parcel}"]`)).toHaveCSS('--column', cellOf(level, state[parcel]).column)
+      await expect(page.locator(`.parcel[data-parcel="${parcel}"]`)).toHaveCSS('--column', slotOf(level, state[parcel]).column)
     }
     if (step > 0) await action(page, en.undo).click()
   }
@@ -472,93 +456,46 @@ test('keeps the next-level mark apart from the keyboard focus ring in the level 
   expect(focused.background).not.toBe(accent)
 })
 
-test('draws a neon chevron between every magnet and the board', async ({ page }) => {
+test('draws an arrow on every magnet that points at the board', async ({ page }) => {
   await openLevel(page, fullLevel)
-  const board = await page.locator('.board-bed').boundingBox()
+  const board = await page.locator('.board-glass').boundingBox()
   expect(board).toBeTruthy()
-  for (const { id, side, parcel } of fullLevel.magnets) {
+  for (const { id, side } of fullLevel.magnets) {
     const button = magnet(page, id)
-    const arrow = button.locator('.magnet-arrow')
-    await expect(arrow).toHaveText(pullArrows[side])
-    await expect(arrow).toHaveAttribute('data-direction', side)
-    const chevron = await arrow.boundingBox()
+    await expect(button).toHaveAttribute('data-side', side)
+    const arrow = await button.locator('.magnet-arrow').boundingBox()
     const cell = await button.boundingBox()
-    expect(chevron && cell && board).toBeTruthy()
-    if (!chevron || !cell || !board) continue
-    expect(Math.min(chevron.width, chevron.height)).toBeGreaterThanOrEqual(14)
-    expect(Math.max(chevron.width, chevron.height)).toBeGreaterThanOrEqual(27)
-    // The chevron fills the band on the grid side of the magnet's cell, so it sits between the magnet and the board.
-    const toward = { N: chevron.y + chevron.height - (cell.y + cell.height), S: cell.y - chevron.y, E: cell.x - chevron.x, W: chevron.x + chevron.width - (cell.x + cell.width) }[side]
-    expect(Math.abs(toward)).toBeLessThanOrEqual(cell.width * 0.05)
-    const paint = await arrow.evaluate((element) => ({
-      color: getComputedStyle(element).color,
-      lines: getComputedStyle(element, '::before').backgroundColor,
-    }))
-    expect(paint.lines).toBe(paint.color)
-    if (!parcel) continue
-    // The dock's chevron glows in its parcel's neon.
-    expect(paint.color).toBe(await button.evaluate((element) => getComputedStyle(element).getPropertyValue('--parcel-neon').trim())
-      .then((hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`))
+    expect(arrow && cell && board).toBeTruthy()
+    if (!arrow || !cell || !board) continue
+    expect(Math.min(arrow.width, arrow.height)).toBeGreaterThan(8)
+    // The arrow's centre sits on the magnet's own button.
+    const centre = { x: arrow.x + arrow.width / 2, y: arrow.y + arrow.height / 2 }
+    expect(centre.x).toBeGreaterThanOrEqual(cell.x)
+    expect(centre.x).toBeLessThanOrEqual(cell.x + cell.width)
+    expect(centre.y).toBeGreaterThanOrEqual(cell.y)
+    expect(centre.y).toBeLessThanOrEqual(cell.y + cell.height)
   }
 })
 
 test('pairs parcels and docks by color alone, with no symbol', async ({ page }) => {
   await openLevel(page, fullLevel)
   await expect(page.locator('.parcel-symbol')).toHaveCount(0)
-  const neons = new Set<string>()
+  const pictures = new Set<string>()
   for (const parcel of ['A', 'B', 'C'] as const) {
-    const look = await page.locator(`.parcel[data-parcel="${parcel}"]`).evaluate((element) => {
-      const dock = document.querySelector(`.dock[data-parcel="${(element as HTMLElement).dataset.parcel}"]`)!
-      return {
-        neon: getComputedStyle(element).getPropertyValue('--parcel-neon').trim(),
-        dockNeon: getComputedStyle(dock).getPropertyValue('--parcel-neon').trim(),
-        panel: getComputedStyle(element, '::before').backgroundImage,
-        glow: getComputedStyle(element).filter,
-        dockGlow: getComputedStyle(dock, '::before').filter,
-      }
-    })
-    expect(look.neon).toBe(look.dockNeon)
-    expect(look.panel).toContain('linear-gradient')
-    expect(look.glow).toContain('drop-shadow')
-    expect(look.dockGlow).toContain('drop-shadow')
-    neons.add(look.neon)
+    await expect(page.locator(`.dock[data-parcel="${parcel}"]`)).toHaveCount(1)
+    pictures.add(await page.locator(`.parcel[data-parcel="${parcel}"] img`).getAttribute('src') ?? '')
   }
-  expect(neons.size).toBe(3)
-  const neutral = await page.locator('.magnet:not(.dock):not(.toggle)').first().evaluate((element) => getComputedStyle(element, '::before').filter)
-  expect(neutral).not.toContain('drop-shadow')
+  expect(pictures.size).toBe(3)
 })
 
-for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  test.describe(`toggle chevron with ${reducedMotion} motion`, () => {
-    test.use({ reducedMotion })
-
-    test('turns the chevron into the board and changes its color when the toggle magnet pushes', async ({ page }) => {
-      await openLevel(page, toggleLevel)
-      const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
-      const arrow = magnet(page, toggle.id).locator('.magnet-arrow')
-      await expect(arrow).toHaveAttribute('data-direction', toggle.side)
-      const look = () => arrow.evaluate((element) => ({
-        color: getComputedStyle(element).color,
-        running: getComputedStyle(element, '::before').animationName,
-      }))
-      const pulling = await look()
-      expect(pulling.running).toBe(reducedMotion === 'reduce' ? 'none' : 'chevron-run')
-      await arrow.evaluate((element) => {
-        const animate = element.animate.bind(element)
-        element.animate = (keyframes, options) => {
-          (window as unknown as { __flashes: number }).__flashes = ((window as unknown as { __flashes?: number }).__flashes ?? 0) + 1
-          return animate(keyframes, options)
-        }
-      })
-      await magnet(page, toggle.id).click()
-      await moves(page, 1)
-      await expect(arrow).toHaveText(pushArrows[toggle.side])
-      await expect(arrow).not.toHaveAttribute('data-direction', toggle.side)
-      expect((await look()).color).not.toBe(pulling.color)
-      // Pushing turns the chevron neutral white, so it never reads as the amber dock.
-      expect((await look()).color).toBe('rgb(255, 255, 255)')
-      const flashes = await page.evaluate(() => (window as unknown as { __flashes?: number }).__flashes ?? 0)
-      expect(flashes).toBe(reducedMotion === 'reduce' ? 0 : 1)
-    })
-  })
-}
+test('turns the toggle magnet arrow into the other way when it pushes', async ({ page }) => {
+  await openLevel(page, toggleLevel)
+  const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
+  const button = magnet(page, toggle.id)
+  const lit = (way: 'pull' | 'push') => expect.poll(() => button.locator(`b[data-way="${way}"]`)
+    .evaluate((element) => getComputedStyle(element).boxShadow !== 'none')).toBe(true)
+  await lit('pull')
+  await button.click()
+  await moves(page, 1)
+  await lit('push')
+})

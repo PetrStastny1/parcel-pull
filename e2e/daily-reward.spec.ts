@@ -280,10 +280,10 @@ test.describe('coins buy a hint', () => {
   test.use({ dailyReward: false })
 
   test('a hint for 20 coins shows the next move and takes the coins', async ({ page }) => {
-    await seed(page, profile({ results: completed(3), coins: 25 }))
+    await seed(page, profile({ results: completed(4), coins: 25 }))
     await page.goto('/')
     await page.getByRole('button', { name: en.continue, exact: true }).click()
-    await expect(page.locator('.level-label')).toHaveText('Level 4')
+    await expect(page.locator('.level-label')).toHaveText('Level 5')
     await page.locator('.act-hint').click()
     const dialog = page.getByRole('dialog', { name: en.hint })
     await expect(dialog.getByText(en.hintDetail)).toBeVisible()
@@ -295,15 +295,15 @@ test.describe('coins buy a hint', () => {
   })
 
   test('without free hints, videos or 20 coins the hint stays unavailable', async ({ page }) => {
-    await seed(page, profile({ results: completed(3), coins: 19 }))
+    await seed(page, profile({ results: completed(4), coins: 19 }))
     await page.goto('/')
     await page.getByRole('button', { name: en.continue, exact: true }).click()
-    await expect(page.locator('.level-label')).toHaveText('Level 4')
+    await expect(page.locator('.level-label')).toHaveText('Level 5')
     await expect(page.locator('.act-hint')).toBeDisabled()
   })
 
   test('with a free hint the window offers the free hint and no coin hint', async ({ page }) => {
-    await seed(page, profile({ results: completed(3), coins: 10, hints: 1 }))
+    await seed(page, profile({ results: completed(4), coins: 10, hints: 1 }))
     await page.goto('/')
     await page.getByRole('button', { name: en.continue, exact: true }).click()
     await page.locator('.act-hint').click()
