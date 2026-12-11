@@ -16,6 +16,10 @@
   color: var(--ink);
 }
 .game-dialog[open] { display: grid; gap: 14px; animation: dialog-in .32s var(--ease); }
+/* A long list scrolls in the middle while the actions stay in reach. */
+.game-dialog[data-dismissible][open] { display: flex; flex-direction: column; overflow: hidden; }
+.game-dialog[data-dismissible] .dialog-header, .game-dialog[data-dismissible] .dialog-actions { flex: none; }
+.game-dialog[data-dismissible] .dialog-details { min-height: 0; overflow: auto; }
 .game-dialog::backdrop { background: var(--veil); animation: veil-in .32s var(--ease); }
 .game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: dialog-out .16s var(--ease) forwards; }
 .veil-ghost { position: fixed; inset: 0; z-index: 39; background: var(--veil); pointer-events: none; animation: veil-out .16s var(--ease) forwards; }
@@ -119,7 +123,8 @@
 /* The waiting windows: a sentence over a wheel, nothing to press. */
 .game-dialog:is([data-screen='ad'], [data-screen='levelLoading']) { inset: 0; width: min(320px, calc(100% - 20px)); margin: auto; text-align: center; }
 .game-dialog:is([data-screen='ad'], [data-screen='levelLoading']) h1 { font-size: 22px; letter-spacing: -.02em; }
-.spinner {
+.game-dialog:is([data-screen='ad'], [data-screen='levelLoading'])::after {
+  content: '';
   justify-self: center;
   width: 44px;
   height: 44px;
@@ -147,6 +152,7 @@
   .rows > * + * { border-top: 0; }
   .rows > *:nth-child(even) { border-left: 1px solid var(--line); }
   .rows > *:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .rows > .rows-danger { grid-column: 1 / -1; border-left: 0; }
   .daily-row { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
   .daily-day { min-height: 76px; border-radius: 16px; font-size: 13px; gap: 6px; }
   .daily-amount { font-size: 17px; }

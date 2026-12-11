@@ -29,7 +29,7 @@ import { renderLevels } from './ui/screens/levels.ts'
 import { renderPause } from './ui/screens/pause.ts'
 import { renderSettings } from './ui/screens/settings.ts'
 import { renderShop } from './ui/screens/shop.ts'
-import { renderLoadFailed, renderWaiting } from './ui/screens/status.ts'
+import { renderLoadFailed } from './ui/screens/status.ts'
 import { createTitleScreen } from './ui/screens/title.ts'
 import { renderWon } from './ui/screens/won.ts'
 import './styles/tokens.css'
@@ -688,8 +688,6 @@ function renderScreen(pane: Pane) {
         upcoming: candidate === upcoming,
       })), (id) => void enter(id))
     }
-    case 'ad':
-    case 'levelLoading': return renderWaiting(pane)
     case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id), close: back })
     case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, home: openMenu })
     case 'won': {
@@ -742,9 +740,20 @@ function fadeOutDialog() {
   }, swapDuration)
 }
 
+// The old screen goes at once and the new one fades in and rises 8 px.
+function enterScreen(element: HTMLElement) {
+  if (isCalm()) return
+  element.animate(
+    [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 200, easing: 'cubic-bezier(.22, .8, .26, 1)' },
+  )
+}
+
 function renderDialog(focus = true) {
+  const changed = title.element.hidden === onTitle
   title.element.hidden = !onTitle
   game.hidden = onTitle
+  if (changed) enterScreen(onTitle ? title.element : game)
   audio.setTrack(onTitle && screen !== 'levelLoading' ? 'menu' : 'gameplay')
   layoutScene()
   if (screen === 'game' || screen === 'menu' || screen === 'loading') {

@@ -55,7 +55,7 @@ export function switchRow(label: string, checked: boolean, change: (checked: boo
   const text = document.createElement('span')
   text.textContent = label
   const knob = document.createElement('span')
-  knob.className = 'switch'
+  knob.className = 'switch-track'
   row.append(text, knob)
   return row
 }
@@ -194,6 +194,7 @@ export function dialogContent(
     if (dismiss) {
       const close = iconButton('close', copy('close'), dismiss)
       close.classList.add('dialog-close')
+      close.dataset.action = 'close'
       header.append(close)
     }
     dialog.replaceChildren(header, details, actions)
