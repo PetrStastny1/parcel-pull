@@ -1,0 +1,231 @@
+/* The board's origin is the top left corner of its first cell; --cell is the whole-pixel cell size. */
+.board {
+  --deep: max(44px, calc(var(--cell) * 0.82));
+  position: relative;
+  width: calc(var(--columns) * var(--cell));
+  height: calc(var(--rows) * var(--cell));
+  user-select: none;
+  isolation: isolate;
+}
+.board-glass {
+  position: absolute;
+  box-sizing: content-box;
+  left: calc(var(--cell) * -1.52);
+  top: calc(var(--cell) * -1.52);
+  width: calc(var(--cell) * var(--columns));
+  height: calc(var(--cell) * var(--rows));
+  border: calc(var(--cell) * 1.52) solid transparent;
+  border-image: var(--img-board) 304 fill / calc(var(--cell) * 1.52) round;
+  pointer-events: none;
+}
+/* The win's flash: a white layer of its own over everything on the board. */
+.board-flash {
+  position: absolute;
+  z-index: 90;
+  inset: calc(var(--cell) * -0.72);
+  border-radius: calc(var(--cell) * 0.5);
+  background: var(--flash);
+  opacity: 0;
+  pointer-events: none;
+}
+.cell, .parcel, .crate {
+  position: absolute;
+  left: calc(var(--column) * var(--cell));
+  top: calc(var(--row) * var(--cell));
+  width: var(--cell);
+  height: var(--cell);
+  pointer-events: none;
+}
+.sprite {
+  position: absolute;
+  max-width: none;
+  width: calc(var(--cell) * 1.8);
+  left: calc(var(--cell) * -0.4);
+  top: calc(var(--cell) * -0.34);
+  pointer-events: none;
+}
+.gate { z-index: 5; }
+.gate[data-open='true'] { z-index: 2; }
+/* The shut and the open gate trade places by a fade. */
+.gate .sprite { transition: opacity 0.18s; }
+.gate .opened, .gate[data-open='true'] .closed { opacity: 0; }
+.gate[data-open='true'] .opened { opacity: 1; }
+.parcel[hidden] { display: none; }
+.parcel, .crate { will-change: transform; }
+
+/* A lit strip along the lane of the magnet under the pointer or focus. */
+.lane {
+  position: absolute;
+  z-index: 3;
+  border-radius: calc(var(--cell) * 0.24);
+  opacity: 0;
+  pointer-events: none;
+  --paint: var(--lane-neutral);
+  background: linear-gradient(var(--to), var(--lane-from), var(--lane-to));
+  box-shadow: var(--lane-edge);
+}
+.lane[data-parcel='A'] { --paint: var(--a); }
+.lane[data-parcel='B'] { --paint: var(--b); }
+.lane[data-parcel='C'] { --paint: var(--c); }
+.lane[data-parcel] { background: linear-gradient(var(--to), var(--lane-from), color-mix(in srgb, var(--paint) 30%, var(--lane-to))); }
+.lane.on { opacity: 1; }
+.lane[data-side='N'], .lane[data-side='S'] {
+  left: calc(var(--column) * var(--cell) + 2px);
+  top: 2px;
+  width: calc(var(--cell) - 4px);
+  height: calc(var(--rows) * var(--cell) - 4px);
+}
+.lane[data-side='W'], .lane[data-side='E'] {
+  left: 2px;
+  top: calc(var(--row) * var(--cell) + 2px);
+  width: calc(var(--columns) * var(--cell) - 4px);
+  height: calc(var(--cell) - 4px);
+}
+.lane[data-side='N'] { --to: to top; }
+.lane[data-side='S'] { --to: to bottom; }
+.lane[data-side='W'] { --to: to left; }
+.lane[data-side='E'] { --to: to right; }
+
+.route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
+.route .dot { stroke: var(--path-edge); stroke-width: 0.014; }
+.route .head { stroke: var(--path-edge); stroke-width: 0.03; stroke-linejoin: round; paint-order: stroke; }
+.route .target { fill: none; stroke-width: 0.03; stroke-dasharray: 0.09 0.075; opacity: 0.75; }
+
+/* Docks and magnets: the button is the touch target; the lair is 0.36 cells behind the edge of the last cell. */
+.magnet {
+  position: absolute;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  --reach: 0.035;
+  --seat: 0;
+  /* How far the arrow stands above the middle of the lair, and how far a press sinks it (STYLE "Tlačítka na okraji"). */
+  --stand: 0.1;
+  --sink: 0;
+}
+.magnet.dock { --reach: 0.32; --seat: 0.04; --stand: 0.05; }
+.magnet[data-side='N'] { left: calc(var(--column) * var(--cell)); top: calc(var(--deep) * -1); width: var(--cell); height: var(--deep); --lx: 50%; --ly: calc(var(--deep) - var(--cell) * 0.36); --dx: 0; --dy: -1; }
+.magnet[data-side='S'] { left: calc(var(--column) * var(--cell)); top: calc(var(--rows) * var(--cell)); width: var(--cell); height: var(--deep); --lx: 50%; --ly: calc(var(--cell) * 0.36); --dx: 0; --dy: 1; }
+.magnet[data-side='W'] { left: calc(var(--deep) * -1); top: calc(var(--row) * var(--cell)); width: var(--deep); height: var(--cell); --lx: calc(var(--deep) - var(--cell) * 0.36); --ly: 50%; --dx: -1; --dy: 0; }
+.magnet[data-side='E'] { left: calc(var(--columns) * var(--cell)); top: calc(var(--row) * var(--cell)); width: var(--deep); height: var(--cell); --lx: calc(var(--cell) * 0.36); --ly: 50%; --dx: 1; --dy: 0; }
+.magnet .sprite {
+  width: calc(var(--cell) * 1.5);
+  left: calc(var(--lx) - var(--dx) * var(--cell) * var(--seat) - var(--cell) * 0.75);
+  top: calc(var(--ly) - var(--dy) * var(--cell) * var(--seat) - var(--cell) * 0.75);
+  transition: transform 0.12s var(--ease);
+}
+/* The light behind a dock, lit only while it takes a parcel; it lies under every magnet. */
+.dock-glow {
+  position: absolute;
+  z-index: 5;
+  left: calc((var(--column) - 0.35) * var(--cell));
+  top: calc((var(--row) - 0.35) * var(--cell));
+  width: calc(var(--cell) * 1.7);
+  height: calc(var(--cell) * 1.7);
+  background: radial-gradient(closest-side, var(--lamp) 40%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.dock-glow[data-parcel='A'] { --lamp: var(--a); }
+.dock-glow[data-parcel='B'] { --lamp: var(--b); }
+.dock-glow[data-parcel='C'] { --lamp: var(--c); }
+/* The pressed picture of a holder lies on the resting one and shows while the key is down. */
+.magnet .sprite.down { opacity: 0; transition: opacity 0.12s; }
+.magnet-arrow {
+  position: absolute;
+  left: calc(var(--lx) + var(--dx) * var(--cell) * var(--reach));
+  top: calc(var(--ly) + var(--dy) * var(--cell) * var(--reach) - var(--cell) * (var(--stand) - var(--sink)));
+  width: calc(var(--cell) * 0.38);
+  height: calc(var(--cell) * 0.38);
+  translate: -50% -50%;
+  color: var(--ink);
+  pointer-events: none;
+  transition: top 0.12s var(--ease);
+}
+.magnet.dock .magnet-arrow { width: calc(var(--cell) * 0.46); height: calc(var(--cell) * 0.46); }
+.magnet-arrow svg { display: block; width: 100%; height: 100%; stroke-width: 2.8; transition: transform 0.28s var(--spring); }
+.magnet.dock .magnet-arrow svg { stroke-width: 3.4; }
+.magnet:hover .sprite, .magnet:focus-visible .sprite { filter: brightness(1.06); }
+.magnet:hover .magnet-arrow svg { transform: translate(calc(var(--dx) * 8%), calc(var(--dy) * 8%)) scale(1.1); }
+.magnet:not(.dock):active { --sink: 0.05; }
+.magnet:not(.dock):active .sprite.down { opacity: 1; transition-duration: 0s; }
+.magnet:not(.dock):active .magnet-arrow { transition-duration: 0s; }
+.magnet.dock:active { --sink: 0.03; }
+.magnet.dock:active .sprite { transform: translateY(calc(var(--cell) * 0.03)) scale(0.97); }
+.magnet.dock:active :is(.sprite, .magnet-arrow) { transition-duration: 0.08s; }
+.magnet:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: calc(var(--cell) * 0.18); }
+
+/* A toggle magnet draws both directions in a small rocker; the one it works toward now is raised. */
+.magnet.toggle .magnet-arrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: calc(var(--cell) * 0.62);
+  height: calc(var(--cell) * 0.5);
+  border-radius: calc(var(--cell) * 0.11);
+  background: var(--rocker);
+  box-shadow: inset 0 2px 4px var(--shade);
+}
+.magnet.toggle[data-side='W'] .magnet-arrow, .magnet.toggle[data-side='E'] .magnet-arrow {
+  grid-template-columns: none;
+  grid-template-rows: 1fr 1fr;
+  width: calc(var(--cell) * 0.5);
+  height: calc(var(--cell) * 0.62);
+}
+.magnet-arrow b { position: relative; display: grid; place-items: center; border-radius: calc(var(--cell) * 0.1); color: var(--rocker-off); }
+.magnet-arrow b svg { width: calc(var(--cell) * 0.24); height: calc(var(--cell) * 0.24); stroke-width: 3; }
+/* The raised face of a direction lies over its sunken one and fades in and out. */
+.magnet-arrow .lit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.15s;
+  color: var(--on-color);
+  background: var(--rocker-on);
+  box-shadow: var(--rocker-edge), 0 2px 5px var(--shade);
+}
+.magnet.toggle:not([data-polarity='push']) b[data-way='pull'] .lit, .magnet.toggle[data-polarity='push'] b[data-way='push'] .lit { opacity: 1; }
+
+.parcel.mismatch { outline: 3px solid var(--danger); border-radius: calc(var(--cell) * 0.2); }
+
+/* Hints and the guide: a ring that pulses outside the magnet, and a quiet halo on new elements. */
+.hint-magnet::after, .tutorial-magnet::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--cell) * 0.26);
+  border: 4px solid var(--focus);
+  /* The light rim keeps the ring in sight on the smoked board. */
+  box-shadow: 0 0 0 3px var(--focus-rim);
+  pointer-events: none;
+  animation: guide-ring 0.9s ease-in-out infinite alternate;
+}
+.tutorial-feature { outline: 3px dashed var(--focus); outline-offset: 3px; border-radius: calc(var(--cell) * 0.2); }
+.hand {
+  position: absolute;
+  z-index: 80;
+  left: var(--lx);
+  top: var(--ly);
+  width: calc(var(--cell) * 0.56);
+  height: calc(var(--cell) * 0.56);
+  pointer-events: none;
+  animation: tap 1.4s var(--ease) infinite;
+}
+.hand svg { width: 100%; height: 100%; overflow: visible; fill: var(--on-color); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes tap {
+  0%, 100% { transform: translate(22%, 26%); }
+  35%, 50% { transform: translate(6%, 8%) scale(0.92); }
+}
+@keyframes guide-ring { to { transform: scale(1.07); opacity: 0.45; } }
+
+.magnet.blocked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--focus);
+  border-radius: calc(var(--cell) * 0.18);
+  pointer-events: none;
+}

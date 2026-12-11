@@ -1,6 +1,5 @@
 import { devices, type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import en from '../src/i18n/en.json' with { type: 'json' }
 
 // Safari's engine on an iPhone profile: the closest check of the audio path that runs without a device.
 test.use({ ...devices['iPhone 13'], browserName: 'webkit', locale: 'en-US' })
@@ -44,13 +43,13 @@ for (const withoutOgg of [false, true]) {
   test(`plays the gameplay loop and synthesised effects after a tap${withoutOgg ? ' with M4A when Ogg Opus is missing' : ''}`, async ({ page }) => {
     const { problems, requested } = await probe(page, withoutOgg)
     await page.goto('/')
-    await expect(page.getByRole('button', { name: en.play, exact: true })).toBeVisible()
+    await expect(page.locator('.game .board')).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(requested).toEqual([])
     const extension = withoutOgg
       ? 'm4a'
       : await page.evaluate(() => new Audio().canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'm4a')
-    await page.getByRole('button', { name: en.play, exact: true }).tap()
+    await page.touchscreen.tap(5, 5)
     await expect.poll(() => page.evaluate(() => window.__audioProbe.played)).toContain(`gameplay-loop.${extension}`)
     expect(requested.every((name) => name.endsWith(`.${extension}`))).toBe(true)
     expect(requested.every((name) => name.includes('-loop'))).toBe(true)

@@ -137,6 +137,7 @@ const moveEvents: ReadonlySet<SoundEvent> = new Set(['move', 'delivery', 'blocke
 
 export class GameAudio {
   private output: Output | undefined
+  private heardInput = false
   private motionVoices: Voice[] = []
   private effectsOn = true
   private musicOn = true
@@ -151,8 +152,9 @@ export class GameAudio {
   }
 
   // Called from user input: the first call creates the context and only then fetches the music, so start-up stays light.
-  unlock(): void {
+  unlock(fromInput = false): void {
     if (typeof AudioContext !== 'function') return
+    if (fromInput) this.heardInput = true
 
     if (!this.output || this.output.context.state === 'closed') {
       this.output = this.connect(new AudioContext())
@@ -271,7 +273,8 @@ export class GameAudio {
   // Only the current loop plays, and only while music is on and the game is heard; a muted tab or an ad pauses it.
   private syncMusic() {
     const output = this.output
-    if (!output) return
+    // The first board of a new player opens without a tap; the music files wait for one.
+    if (!output || !this.heardInput) return
     const current = this.musicOn && this.audible ? this.track : undefined
     for (const [track, element] of Object.entries(output.players)) {
       if (track !== current) element.pause()

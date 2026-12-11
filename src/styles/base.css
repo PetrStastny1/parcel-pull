@@ -1,0 +1,290 @@
+/* Shared parts of the look "Glass" (docs/design/STYLE.md, "Komponenty"). Colors come from tokens.css only. */
+html {
+  font-family: var(--font-sans);
+  font-size: 100%;
+  line-height: var(--leading-normal);
+  color: var(--ink);
+  background: var(--bg) var(--bg-image) center / cover no-repeat;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-body);
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+h1, h2, h3 {
+  margin: 0;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-title);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, select { font: inherit; }
+button { color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+button:focus-visible, select:focus-visible { z-index: 4; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#app { min-height: 100svh; display: grid; place-items: center; }
+
+/* The old hall pictures are gone; the background is the page itself. */
+
+/* Surfaces. No backdrop blur: the soft picture behind is enough. */
+.glass { background: var(--glass); box-shadow: var(--glass-edge); }
+
+/* Icons: Lucide, stroke 2, sized by the component that holds them. */
+.icon {
+  flex: none;
+  display: block;
+  width: var(--icon-size, 24px);
+  height: var(--icon-size, 24px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Buttons. Motion is transform only; the lighter hover is a plain switch of brightness. */
+.action, .tool, .icon-button {
+  border: 0;
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -.01em;
+  transition: transform .28s var(--spring);
+}
+.action, .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 26px;
+  font-size: 17px;
+}
+@media (hover: hover) {
+  .action:hover:enabled, .tool:hover:enabled, .icon-button:hover:enabled {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+}
+.action:active:enabled, .tool:active:enabled, .icon-button:active:enabled {
+  transform: scale(.95);
+  filter: brightness(.96);
+  transition-duration: .09s;
+}
+.action:disabled, .tool:disabled, .icon-button:disabled { color: var(--ink-off); }
+
+/* The main button: the one green thing on a screen. */
+.action.primary {
+  min-height: 66px;
+  border-radius: 33px;
+  background: var(--go);
+  box-shadow: var(--go-edge);
+  color: var(--on-go);
+  font-size: 22px;
+  font-weight: 700;
+}
+.action.primary .icon[data-icon='play'] { fill: currentColor; }
+@media (hover: hover) {
+  .action.primary:hover:enabled { filter: brightness(1.07); }
+}
+.action.primary:active:enabled { transform: scale(.97); filter: none; }
+
+/* The price or the reward inside a button. */
+.cost { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+
+/* "For a video": a glass button with the clapperboard, always below the green one. */
+.btn-video .icon { --icon-size: 23px; }
+
+/* A tool: a glass tile, icon above the label. */
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 80px;
+  padding: 0 8px;
+  border-radius: 26px;
+  font-size: 15px;
+}
+.tool .icon { --icon-size: 26px; }
+
+/* The round button: back at the top left, the cross at the top right. */
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+.icon-button .icon { --icon-size: 21px; }
+.icon-button[aria-pressed='false'] { color: var(--ink-off); }
+
+/* A pill with a figure: neither clickable nor reactive. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pill .icon { --icon-size: 21px; }
+
+.coin {
+  flex: none;
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, var(--coin-1), var(--coin-2) 55%, var(--coin-3));
+  box-shadow: inset 0 0 0 2px var(--coin-edge);
+  position: relative;
+}
+/* The inner ring of a coin (the approved coin has a rim and a second ring inside it). */
+.coin::after {
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background: var(--coin-ring);
+  box-shadow: inset 0 0 0 1.3px color-mix(in srgb, var(--coin-edge) 70%, transparent);
+}
+
+/* The switch: a whole 54 px row is its target; the track inside is only its picture. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 5px 10px 5px 18px;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 550;
+  text-align: start;
+}
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 58px;
+  height: 34px;
+  border-radius: 17px;
+  background: var(--track);
+  box-shadow: var(--track-edge);
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--raised);
+  box-shadow: 0 2px 5px var(--shade);
+  transition: transform .28s var(--spring);
+}
+[aria-checked='true'] > .switch-track { background: var(--go-solid); }
+[aria-checked='true'] > .switch-track::after { transform: translateX(24px); }
+
+/* Segments: the track is quiet, the chosen one is raised. */
+.segments { display: flex; padding: 3px; border-radius: 22px; background: var(--track); }
+.segments button {
+  position: relative;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform .28s var(--spring);
+}
+.segments button[aria-pressed='true'] { background: var(--raised); box-shadow: var(--raised-edge); color: var(--ink); }
+
+/* The meter fills through scaleX. */
+.meter { height: 9px; margin-top: 9px; overflow: hidden; border-radius: 5px; background: var(--track); box-shadow: var(--track-edge); }
+.meter > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--gold-fill);
+  transform-origin: left;
+  transform: scaleX(var(--part, 0));
+  transition: transform .9s var(--ease);
+}
+
+/* The short message: an ink pill 130 px above the bottom, 2.4 s. */
+.toast {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  left: 50%;
+  bottom: calc(130px + env(safe-area-inset-bottom));
+  z-index: 50;
+  max-width: calc(100vw - 24px);
+  padding: 14px 22px;
+  border-radius: 26px;
+  background: var(--ink);
+  color: var(--on-color);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: toast-in .24s var(--ease);
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+
+.coin-flight {
+  position: fixed;
+  z-index: 20;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, var(--coin-1), var(--coin-2) 55%, var(--coin-3));
+  box-shadow: inset 0 0 0 2px var(--coin-edge);
+}
+
+/* Reduced motion: main.ts sets data-calm from the saved choice, or from the system when none is saved. */
+html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after, html[data-calm] *::backdrop { animation: none !important; transition: none !important; }

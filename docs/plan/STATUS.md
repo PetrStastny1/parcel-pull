@@ -1,35 +1,31 @@
-# Stav projektu: 100 úrovní a nové překážky
+# Stav projektu: předělávka vzhledu, pocitu a odměn
 
-Integrační větev: `release/hundred-levels` (z `main` 19caedf). Zatím bez commitu.
+Předchozí stav (100 úrovní) je v historii gitu. Plán: [PLAN.md](PLAN.md), rozhodnutí: [LOG.md](../decisions/LOG.md).
+
+Integrační větev `release/redesign` (`.worktrees/release`). Vzhled: **Sklo** (Petr, 10. 12.). Varianty zůstávají na `design/redesign-variants`, do `main` nejdou.
+Oprávnění: push, PR a `gh pr merge` po zeleném CI a kontrole celku bez blockeru a majoru; bez force.
 
 ## Hotovo
-- Průzkum kódu a podkladů (BRIEF, LOG, solver, uložení, layout).
-- Arbitr rozhodl otázky 1–4 (bedna jako pohyblivá překážka, pole zůstává 5 × 4, úrovně 1–40 beze změny + 41–100 s rezervou 1, výuková deska s neverbálním zvýrazněním). Zapsáno v `docs/decisions/LOG.md` (otázka 1 zatím ne, protože ji Petrovo doplnění otevřelo znovu).
+- WP-R (pravidla jízdy, 100 úrovní, 0 z 92 triviálních) a WP-S (uložení v5, odměny v logice) zkontrolované a sloučené. WP-F (průběh hry, rozdělení obrazovek) zkontrolovaný a sloučený; placená nápověda v návodu (major) a měření výkonu se opravuje ve V1. CI na Linuxu zelené (3 min).
+- Design Skla: STYLE, FEEL, approved/, deska a dílky. Schválil manažer.
 
-- Otázka 6 rozhodnuta: tabulky vzdáleností po deskách, dynamický import, minima v manifestu (LOG).
-- Otázka 1 zapsána v LOG (bedna).
-- Otázka 5, první kolo: arbitr zvolil A (bedna + přepínací magnet, nejvýše 2 na desku, polarita se mění jen po účinném tahu, odpuzování pruh vyhodnocuje od protějšího okraje, nic nevypadne; fáze 41–60 bedna, 61–80 přepínací magnet, 81–100 kombinace). Do LOG zatím nezapsáno, protože běží druhé kolo.
+## Běží (11. 12., 12:50)
+Kontrola celku je hotová, bez blockeru a majoru v kódu (reviewer, QA, Codex, designér). Zbývá padlý e2e test `board-elements:527` na CI: opravuje `ae6de67d71a2d4cd7` (opus) v `wp/release-review`. Videa pro CrazyGames dělá `a23384f3b6a9ad3cd` (sonnet).
 
-- Otázka 5 rozhodnuta (druhé kolo): bedna, přepínací magnet, spínač a brána. V LOG.
-- PLAN.md schválen arbitrem (druhé kolo). V LOG.
+## Pro Petrův souhrn
+- Zastavení limitem: 2 (11. 12. asi 0:03–0:40, navázáno 7:52; 11. 12. asi 10:16–11:20, navázáno 11:41).
+- Co změnily herní skilly (game-ui-ux, game-feel, create-game-assets, puzzle): doplnit podle hlášení agentů.
+- Varianty (obě odeslané řediteli 11. 12. 11:45, čekají na Petrův výběr): `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
 
-- WP1 `engine` zkontrolován (PM kontroly, reviewer bez blocker/major) a mergnut do release (c499ac4). Codex nedostupný (limit do 3. 12. 2026) – druhý názor čeká.
+## Potom
+1. Sloučit `wp/release-review`, zelené CI na `backup/release-redesign`.
+2. PR do `main` (popis s tabulkou DIFFICULTY), zelené CI, `gh pr merge`, ověřit Pages.
+3. Z `main` balíček pro CrazyGames do `../parcel-pull-balicky/` (videa nad finálním buildem).
+4. Odstranit hotové worktree.
 
-- WP2 `campaign` zkontrolován (PM kontroly, reviewer 2 kola: major opraven, blocker měření desky 92 přesunut do WP3 podle LOG) a mergnut (a524131).
-
-- WP3 `presentation` zkontrolován (PM kontroly, reviewer 3 kola, vizuální kontrola 2 kola, arbitr schválil obrazovky ve 2. kole) a mergnut (759b4f5). Na release: lint, typecheck, 63 unit, build, 95 e2e prošly.
-
-- Kontrola celku hotová: reviewer, QA a vizuální kontrola bez blockerů a majorů. Opravný balíček `release-polish` (časový limit načtení, test rozpočtu, měření, dokumentace Retry) zkontrolován a mergnut.
-- `docs/plan/REPORT.md` napsaný. Číslo PR a výsledek CI se doplní.
-
-- PR #10 otevřený, CI zelené (aecb234). Hotovo, čeká na Petrovo schválení PR. Nemergovat.
-
-- 30. 11. 2026: Petr potvrdil 4 body „k potvrzení“ („ok pokračuj“). Zapsáno v LOG a REPORT.
-- 1. 12. 2026: ověřen WebKit (macOS) a Firefox (Linux, kontejner Playwright). Žádná chyba hry, výsledky a otevřené body jsou v REPORT. Doplněn popis Retry po poškozené odpovědi (BRIEF §14, API.md).
-
-## Běží
-- Nic. PR #10 má zelené CI na b820f52 (běhy 46547403983 a 46547411652).
-
-## Čeká
-- Codex (limit do 3. 12. 2026), Firefox na macOS, živé portály. Příkazy a podrobnosti jsou v REPORT.
-- PR #10 mergne Petr sám. Nemergovat a nenasazovat.
+## Otevřené body
+- Vzhled „Noční sklad“ (tmavá varianta Bonbon) jako nejdražší položka obchodu v první aktualizaci; „vláček“ (víc zásilek od barvy) později.
+- Minor WP-S: pauza 60 s mezi videi běží od žádosti o video, ne od jeho konce.
+- Minor WP-R: test prvků světa 61–80 je méně přesný, než by mohl být.
+- Přiměřenost úrovní 6–10 pro lidi a plynulost na slabém Chromebooku nejsou ověřené.
+- Minor z review vzhledu: předčítání pozadí jiného světa a náhledu v obchodě, mrtvý kód (`returnTo` game, `loadFailed`, `data-parcel`/`data-board`, nepoužité prvky v `dialog.ts` a `base.css`), duplicitní `countedKey` v `chestCard`, ikona hlasitosti v pauze, pozadí kreslené vícekrát, jedna barva mimo tokeny.

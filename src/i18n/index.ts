@@ -27,3 +27,11 @@ export function translate(
     Object.hasOwn(values, name) ? String(values[name]) : placeholder,
   )
 }
+
+export type CountedKey = 'movesUnit' | 'starsUpTo' | 'threeStarsAt' | 'chestIn'
+
+// Czech has three forms (1, 2 to 4, 5 and more), English two; the keys carry the suffixes One and Few.
+export function countedKey(language: Language, key: CountedKey, count: number): MessageKey {
+  if (count === 1) return `${key}One`
+  return language === 'cs' && count >= 2 && count <= 4 ? `${key}Few` : key
+}

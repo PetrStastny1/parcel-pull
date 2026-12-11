@@ -1,162 +1,66 @@
 /*
- * Design tokens: the only source of colors, type, spacing, radii and motion in the project.
- * The game is always dark; its palette is the Parcel Pull block at the end of this file.
+ * Design tokens: the only source of colors, type and motion curves in the project.
+ * Colors belong to a look: the block below.
  */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Typography: SF Pro on Apple devices, self-hosted Inter elsewhere */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Inter', 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --text-large-title: 2.125rem; /* 34px */
-  --text-title-1: 1.75rem;      /* 28px */
-  --text-title-2: 1.375rem;     /* 22px */
-  --text-title-3: 1.25rem;      /* 20px */
   --text-body: 1.0625rem;       /* 17px */
-  --text-callout: 1rem;         /* 16px */
-  --text-subhead: 0.9375rem;    /* 15px */
-  --text-footnote: 0.8125rem;   /* 13px */
-  --text-caption: 0.75rem;      /* 12px */
-
-  --weight-regular: 400;
-  --weight-medium: 500;
-  --weight-semibold: 600;
-  --weight-bold: 700;
 
   --leading-tight: 1.2;
   --leading-normal: 1.47;
   --tracking-title: -0.02em;
-
-  /* Spacing: 4px grid */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
-
-  /* Radii */
-  --radius-sm: 8px;   /* inputs, small buttons */
-  --radius-md: 12px;  /* buttons, grouped lists */
-  --radius-lg: 20px;  /* sheets, modals */
-  --radius-full: 999px;
-
-  /* Sizes */
-  --hit-target: 44px;
-  --sidebar-width: 260px;
-  --content-max: 1080px;
-
-  /* Motion */
-  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --duration-fast: 150ms;
-  --duration: 250ms;
-
-  /* Base colors, overridden by the Parcel Pull palette below */
-  --accent: #007aff;
-  --accent-contrast: #ffffff;
-  --accent-tint: rgb(0 122 255 / 0.12);
-
-  --bg: #ffffff;
-  --bg-grouped: #f2f2f7;
-  --surface: #ffffff;           /* rows and blocks on --bg-grouped */
-  --fill: rgb(120 120 128 / 0.12);
-
-  --label: #000000;
-  --label-secondary: rgb(60 60 67 / 0.6);
-  --label-tertiary: rgb(60 60 67 / 0.3);
-  --separator: rgb(60 60 67 / 0.29);
-
-  --success: #34c759;
-  --warning: #ff9500;
-  --danger: #ff3b30;
-
-  --material-bar: rgb(255 255 255 / 0.72);
-  --material-blur: saturate(180%) blur(20px);
-  --shadow-overlay: 0 8px 32px rgb(0 0 0 / 0.12); /* only modals and popovers */
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --duration-fast: 0ms;
-    --duration: 0ms;
-  }
+/* The look "Glass": one block per look. A second look adds [data-theme="night"] with the same names and nothing else changes. */
+:root,[data-theme="glass"]{
+ /* text */
+ --ink:#16173a; --ink-2:#45496f; --ink-off:#5a5f84; --danger:#a81e2b; --flame:#c2410c;
+ /* background */
+ --bg:#b6d6fb; --veil:#dbe4ffd9;
+ --glow:radial-gradient(70% 70% at 50% 42%,#ffffffb3,#fff0 100%);
+ --haze:linear-gradient(#eaf3ff8c,#eaf3ffb3 30%,#eaf3ffd1); --haze-low:linear-gradient(#eaf3ff26,#eaf3ff40 45%,#eaf3ffc9 78%,#eaf3ffe6);
+ --pool:radial-gradient(closest-side,#f4f9ffb3,#f4f9ff73 55%,#f4f9ff00);
+ /* surfaces */
+ --glass:linear-gradient(150deg,#ffffffeb,#ffffffad 48%,#ffffffcc);
+ --glass-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 -1.5px 2px #ffffffd9,inset 0 -8px 14px -8px #6f86e040,0 0 0 1px #ffffff8c,0 14px 30px -12px #3a46a84d,0 2px 6px #3a46a81f;
+ --card:linear-gradient(155deg,#fffffffa,#f4f4fff2 45%,#effbfff5);
+ --raised:linear-gradient(#fff,#f3f5ff); --raised-edge:inset 0 1px 1px #fff,0 0 0 1px #ffffffb3,0 6px 14px -6px #3a46a85c;
+ --well:#ffffffb3; --line:#16173a1a; --track:#16173a1f; --track-edge:inset 0 1px 2px #16173a26; --shade:#16173a54;
+ /* HUD on the hall: steel like the magnets, white caps, a light halo under free text */
+ --halo:0 0 2px #fff,0 0 8px #fffffff2,0 0 22px #ffffffcc,0 0 44px #ffffff99;
+ --metal:conic-gradient(from 215deg,#e9ebf2,#b4bac9 14%,#dfe2ea 27%,#979eb0 44%,#ccd1dd 58%,#a1a8ba 72%,#f4f5f9 88%,#e9ebf2);
+ --metal-edge:inset 0 1px 1px #fff,inset 0 -2px 3px #5a628466,0 0 0 1px #7d86a659;
+ --key-drop:0 3px 0 #98a0b6,0 4px 0 #7f88a2,0 16px 22px -8px #2f3da873,0 5px 8px #2f3da833;
+ --cap-face:radial-gradient(120% 90% at 35% 8%,#fff 30%,#eef2ff 68%,#d9e1fb); --cap-off:linear-gradient(#e9edf8,#dde3f4);
+ --cap-edge:inset 0 2px 1px #fff,inset 0 -5px 9px -3px #8b9be066,0 2px 4px #2c35704d,0 0 0 1px #6a739426;
+ --socket:linear-gradient(#fff,#eef2ff); --socket-edge:inset 0 2px 4px #2c35704d; --lamp-edge:inset 0 2px 2px #ffffff8c,inset 0 -3px 5px #16173a3d;
+ --rail:#ffffff8c; --rail-edge:0 0 0 1px #ffffffb3,0 4px 10px -4px #3a46a84d;
+ /* main action */
+ --go:linear-gradient(#0f9e5e,#067a45); --on-go:#fff; --go-solid:#067a45;
+ --go-edge:inset 0 1.5px 1px #a5f3cfcc,inset 0 -8px 14px -8px #04502dcc,0 14px 26px -10px #067a4599;
+ /* rewards */
+ --gold:#f5a300; --gold-fill:linear-gradient(#ffd36b,#f5a300); --gold-edge:inset 0 1px 1px #ffffffb0,0 1px 4px #f5a30066; --gold-ring:#f5a300b0;
+ --gold-tile:linear-gradient(155deg,#fff3cd,#ffd76a 55%,#f9b62a); --gold-tile-edge:inset 0 1.5px 1px #fffbe9,inset 0 -8px 14px -8px #b8740066,0 0 0 1px #ffffff8c,0 12px 24px -10px #b8740080; --on-gold:#5b3600;
+ --star:#ffb41f; --star-edge:#d08400; --star-glow:#f5a30080; --star-off:#16173a14; --star-off-edge:#16173a2e;
+ --rays:#fff; --halo-1:#fffbe6; --halo-2:#ffe08ad9; --halo-3:#ffd05e73; --halo-4:#ffd05e00; --star-shadow:#c97f0059;
+ --coin-1:#ffe08a; --coin-2:#ffbe2e; --coin-3:#ee9a05; --coin-edge:#b87400; --coin-ring:#ffffff2e;
+ /* pieces: the CSS side of the images, used for goals, dotted paths and glows */
+ --a:#1e3bff; --b:#ff8a00; --c:#16c784; --x:#5f667c; --on-color:#fff;
+ /* board */
+ --lane-from:#ffffff40; --lane-to:#ffffffd9; --lane-edge:0 0 calc(var(--s)*.2) #fffc,inset 0 0 0 2px #fff; --lane-neutral:#3f5c92;
+ --flash:#ffffff; --path-edge:#fff;
+ --rocker:#c9cede; --rocker-off:#16173a8c; --rocker-on:linear-gradient(160deg,#4c5088,#16173a); --rocker-edge:inset 0 1px 1px #aab0e8b3;
+ --focus:#16173a; --focus-rim:#fff;
 }
 
-/* Base */
-html {
-  font-family: var(--font-sans);
-  font-size: 100%;
-  line-height: var(--leading-normal);
-  color: var(--label);
-  background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  margin: 0;
-  font-size: var(--text-body);
-}
-
-h1, h2, h3 {
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-title);
-}
-
-:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
-  outline-offset: 2px;
-}
-
-/* Parcel Pull: an industrial neon sorting hall. Always dark: blackened steel, cyan and amber neon. */
+/* Not part of a look: motion curves and the layout unit the board sets on :root. */
 :root {
-  --accent: #2ee6ff;
-  --accent-contrast: #021219;
-  --accent-tint: rgb(46 230 255 / 0.14);
-  --amber: #ffb627;
-  --magenta: #ff4fd8;
-  --focus: #ffffff;
-  --glow-accent: 0 0 6px rgb(46 230 255 / 0.85), 0 0 18px rgb(46 230 255 / 0.45);
-  --glow-amber: 0 0 6px rgb(255 182 39 / 0.85), 0 0 18px rgb(255 182 39 / 0.4);
-
-  --bg: #05090f;
-  --bg-grouped: #05090f;
-  --surface: #0d1622;
-  --surface-glass: rgb(9 16 26 / 0.86);
-  --steel: linear-gradient(180deg, #1c2a3b, #111b28);
-  --steel-raised: linear-gradient(180deg, #24364b, #16222f);
-  --fill: rgb(150 180 210 / 0.14);
-
-  --label: #eef6ff;
-  --label-secondary: #a8bdd2;
-  --label-tertiary: #6f859b;
-  --separator: #2a3d54;
-  --edge-neon: rgb(46 230 255 / 0.55);
-
-  --success: #4ff08a;
-  --warning: #ffb627;
-  --danger: #ff5c6c;
-
-  --stage: #031627;
-  --cell-bg: #172433;
-  --cell-seam: #060c14;
-  --wall: #48596b;
-  --magnet-bg: #1b2938;
-  --lane-pulse: #1d6b80;
-  --blocked-pulse: #6e2a35;
-  --parcel-a: #1fcbd5;
-  --parcel-b: #ffad1f;
-  --parcel-c: #d634d8;
-  --neon-a: #2ee6ff;
-  --neon-b: #ffb627;
-  --neon-c: #f04dff;
-  --star: #ffc53d;
-  --star-empty: #6f859b;
-  --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
+  --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.5%, 1.09 26%, 1.084 30%, 1.02 42%, .996 52%, 1);
+  --ease: cubic-bezier(.22, .8, .26, 1);
+  --s: 60px;
 }

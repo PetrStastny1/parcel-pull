@@ -46,7 +46,7 @@ function adFailure(cause: unknown): AdOutcome {
 // The module throws dataModuleDisabled until a submission selects Progress Save; the game then keeps localStorage.
 function dataModule(sdk: CrazyGamesSdk) {
   try {
-    sdk.data.getItem('parcel-pull.profile')
+    sdk.data.getItem('parcel-pull.save')
     return sdk.data
   } catch (cause) {
     if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'dataModuleDisabled') return undefined
@@ -58,13 +58,13 @@ export function createCrazyGamesPlatform(sdk: CrazyGamesSdk, basicLaunch: boolea
   return {
     store: dataModule(sdk),
     supportsAd: () => !basicLaunch,
-    requestAd: async (kind) => {
+    requestAd: async (kind, onStarted) => {
       if (basicLaunch) return 'unavailable'
 
       return new Promise<AdOutcome>((resolve) => {
         try {
           void sdk.ad.requestAd(kind === 'interstitial' ? 'midgame' : 'rewarded', {
-            adStarted: () => undefined,
+            adStarted: onStarted,
             adFinished: () => resolve('completed'),
             adError: (cause) => resolve(adFailure(cause)),
           }).catch((cause: unknown) => resolve(adFailure(cause)))

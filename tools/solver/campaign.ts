@@ -1,57 +1,106 @@
-import type { campaignCandidates, elementCampaignCandidates } from './candidates.ts'
+import type { Candidate, Element, Layout } from './candidates.ts'
+import { elementsOf, layoutKey } from './candidates.ts'
+import { isTrivial } from './difficulty.ts'
 
-const curatedAttempts = [
-  [6152, 13454, 21810, 18249],
-  [2223, 42661, 10369, 9892, 38851, 20509, 23880, 16012, 31080, 29350, 48597, 24612],
-  [39349, 6654, 37841, 13183, 15498, 112, 48093, 3432, 41337, 51188, 234011, 28061],
-]
-
-export function curateCampaign({ phases, legacy }: ReturnType<typeof campaignCandidates>) {
-  const legacyLevelIds: Record<number, number> = {}
-  let levelId = 12
-
-  const levels = curatedAttempts.flatMap((attempts, phaseIndex) => {
-    const phase = phases[phaseIndex]
-    return attempts.map((attempt) => {
-      const historical = phaseIndex === curatedAttempts.length - 1
-        ? legacy.find((candidate) => candidate.attempt === attempt)
-        : undefined
-      const candidate = historical ?? phase.accepted.find((entry) => entry.attempt === attempt)
-      if (!candidate) throw new Error(`Seed ${phase.seed} did not produce curated attempt ${attempt}`)
-
-      const id = ++levelId
-      if (historical) legacyLevelIds[historical.previousId] = id
-      return { ...candidate, id, seed: phase.seed }
-    })
-  })
-
-  return { levels, legacyLevelIds }
+export type World = {
+  first: number
+  seed: number
+  minimumWidth: number
+  minimumHeight: number
+  elements: readonly (readonly Element[])[]
+  // How many levels of each five have a toggle magnet, and in how many of them it must be a trap.
+  toggles: number
+  toggleTraps: readonly number[]
+  // The largest minimum worth solving for, the minimum of each generated level and how far the score aims above it.
+  maximum: number
+  minimums: readonly (readonly number[])[]
+  scoreAbove: number
 }
 
-// Hand-made tutorials open the crate, toggle and gate phases with one new element each.
+export const attemptsPerWorld = 4_000_000
+
+export const worlds: readonly World[] = [
+  {
+    first: 1, seed: 100_000_000, minimumWidth: 4, minimumHeight: 3, elements: [[]],
+    toggles: 0, toggleTraps: [0, 0, 0, 0], maximum: 7, scoreAbove: 7.5,
+    minimums: [[], [4, 4, 5, 5, 5], [5, 5, 6, 6, 6], [6, 6, 7, 7, 7]],
+  },
+  {
+    first: 21, seed: 200_000_000, minimumWidth: 5, minimumHeight: 4, elements: [['toggle']],
+    toggles: 5, toggleTraps: [1, 3, 3, 3], maximum: 9, scoreAbove: 9.5,
+    minimums: [[5, 6, 6, 6], [6, 6, 7, 7, 7], [7, 7, 7, 8, 8], [7, 8, 8, 8, 9]],
+  },
+  {
+    first: 41, seed: 300_000_000, minimumWidth: 5, minimumHeight: 4, elements: [['crate'], ['crate', 'toggle'], ['crate', 'toggle']],
+    toggles: 2, toggleTraps: [1, 1, 2, 2], maximum: 10, scoreAbove: 9.5,
+    minimums: [[6, 7, 7, 7], [7, 8, 8, 8, 8], [8, 8, 9, 9, 9], [9, 9, 10, 10, 10]],
+  },
+  {
+    first: 61, seed: 400_000_000, minimumWidth: 5, minimumHeight: 4,
+    elements: [['gate'], ['gate', 'crate'], ['gate', 'toggle'], ['gate', 'toggle'], ['gate', 'toggle']],
+    toggles: 2, toggleTraps: [1, 1, 1, 1], maximum: 11, scoreAbove: 10,
+    minimums: [[7, 8, 8, 8], [8, 9, 9, 9, 9], [9, 9, 10, 10, 10], [10, 10, 11, 11, 11]],
+  },
+  {
+    first: 81, seed: 500_000_000, minimumWidth: 5, minimumHeight: 4, elements: [['crate', 'toggle', 'gate']],
+    toggles: 5, toggleTraps: [2, 2, 3, 3], maximum: 14, scoreAbove: 10.5,
+    minimums: [[8, 9, 9, 9, 10], [10, 10, 10, 11, 11], [11, 11, 12, 12, 12], [12, 12, 13, 13, 14]],
+  },
+]
+
 export const tutorials = [
-  { id: 41, grid: ['AX.', '...'], docks: ['E1A', 'S3'] },
-  { id: 53, grid: ['A...', '.B..'], docks: ['N2A', 'N1B', 'E1T'] },
-  { id: 65, grid: ['+AG', '.#B'], docks: ['N2A', 'E1B', 'N3', 'W1'] },
+  { id: 1, grid: ['..A', '...'], docks: ['W1A'] },
+  { id: 2, grid: ['..A', '...'], docks: ['W1', 'S1A'] },
+  { id: 3, grid: ['...A', '....', 'B...'], docks: ['W1', 'S1A', 'E3B'] },
+  { id: 4, grid: ['B..A', '....', '....'], docks: ['W1', 'S2A', 'E1B'] },
+  { id: 5, grid: ['....', '....', 'A..B'], docks: ['E3', 'N3A', 'N4B'] },
+  { id: 21, grid: ['..A..', '.....', '.....'], docks: ['W1T', 'S5A'] },
+  { id: 41, grid: ['..X.', '...A', '....'], docks: ['N4', 'W1', 'S2A'] },
+  { id: 61, grid: ['.GA.', 'X...', '...+'], docks: ['W1A', 'E2', 'S4'] },
 ]
 
-// Attempts per element phase in campaign order, levels 42-52, 54-64, 66-76, 77-88 and 89-100.
-export const curatedElementAttempts: readonly (readonly number[])[] = [
-  [15050, 24897, 32763, 33267, 9031, 23466, 39766, 39853, 16807, 41701, 20959],
-  [2983, 33403, 68684, 102826, 14269, 76981, 64796, 53355, 91661, 109739, 35981],
-  [63682, 66826, 85786, 57338, 27686, 27530, 38640, 14590, 39842, 13054, 40545],
-  [118190, 120030, 120561, 37029, 195420, 101579, 80688, 121707, 29182, 63102, 172149, 106041],
-  [121114, 127382, 165423, 143433, 153656, 161022, 85708, 110232, 11410, 128567, 190606, 131615],
-]
+export type Selected = Layout & { id: number; attempt: number }
 
-export function curateElementCampaign(phases: Awaited<ReturnType<typeof elementCampaignCandidates>>) {
-  return phases.flatMap(({ seed, first, accepted }, phaseIndex) => {
-    const tutorial = tutorials.find(({ id }) => id === first - 1)
-    const curated = curatedElementAttempts[phaseIndex].map((attempt, offset) => {
-      const candidate = accepted.find((entry) => entry.attempt === attempt)
-      if (!candidate) throw new Error(`Seed ${seed} did not produce curated attempt ${attempt}`)
-      return { ...candidate, id: first + offset, seed }
-    })
-    return tutorial ? [tutorial, ...curated] : curated
-  })
+const hasToggle = (candidate: Candidate) => elementsOf(candidate).includes('toggle')
+const isTrap = ({ difficulty }: Candidate) => difficulty.toggleWrongMoves > 0
+
+export function selectWorld(world: World, candidates: readonly Candidate[], seen: Set<string>): Selected[] {
+  const fives = world.minimums.map((minimums, row) => ({
+    last: world.first + row * 5 + 4, traps: world.toggleTraps[row], open: [...minimums], chosen: [] as Candidate[],
+  }))
+
+  // Takes the candidate nearest to the score of any open place in the five.
+  function choose({ last, open, chosen }: (typeof fives)[number], fits: (candidate: Candidate) => boolean) {
+    const places = open.flatMap((minimum, place) => candidates
+      .filter(({ difficulty }) => difficulty.minimum === minimum)
+      // The whole five must suit its last and strictest level. The first generated five keeps to two parcels.
+      .filter(({ difficulty }) => last > 10 ? !isTrivial(last, difficulty) : difficulty.parcels === 2)
+      .filter((candidate) => fits(candidate) && !seen.has(layoutKey(candidate)))
+      .map((candidate) => ({ candidate, place, distance: Math.abs(candidate.difficulty.score - minimum - world.scoreAbove) })))
+    const [best] = places.sort((first, second) =>
+      first.distance - second.distance || first.candidate.attempt - second.candidate.attempt)
+    if (!best) throw new Error(`Levels up to ${last} have no candidate for the minimums ${open.join(', ')}`)
+    seen.add(layoutKey(best.candidate))
+    open.splice(best.place, 1)
+    chosen.push(best.candidate)
+  }
+
+  // The levels with a special task choose first, they have the fewest candidates.
+  for (const five of fives) {
+    while (five.chosen.length < five.traps) choose(five, isTrap)
+  }
+  for (const five of fives) {
+    const everywhere = world.toggles === 5
+    while (!everywhere && five.chosen.length < world.toggles) choose(five, hasToggle)
+    const allowed = (candidate: Candidate) => hasToggle(candidate) === everywhere
+    if (five.open.length > 0 && !five.chosen.some(({ difficulty }) => difficulty.stopper)) {
+      choose(five, (candidate) => allowed(candidate) && candidate.difficulty.stopper)
+    }
+    while (five.open.length > 0) choose(five, allowed)
+  }
+
+  return fives.flatMap(({ last, chosen }) => chosen
+    .sort((first, second) => first.difficulty.minimum - second.difficulty.minimum ||
+      first.difficulty.score - second.difficulty.score || first.attempt - second.attempt)
+    .map(({ grid, docks, attempt }, index) => ({ id: last + 1 - chosen.length + index, grid, docks, attempt })))
 }

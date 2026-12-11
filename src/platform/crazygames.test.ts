@@ -4,6 +4,8 @@ import { setImmediate } from 'node:timers/promises'
 import { createCrazyGamesPlatform } from './crazygames.ts'
 import type { CrazyGamesSdk } from './crazygames.ts'
 
+const ignoreStart = () => undefined
+
 function fakeSdk(requestAd: CrazyGamesSdk['ad']['requestAd'], signals: string[] = []): CrazyGamesSdk {
   return {
     init: async () => undefined,
@@ -31,7 +33,7 @@ test('CrazyGames forwards lifecycle signals but never requests ads in Basic Laun
   platform.gameplayStop()
   for (const kind of ['interstitial', 'rewarded'] as const) {
     equal(platform.supportsAd(kind), false)
-    equal(await platform.requestAd(kind), 'unavailable')
+    equal(await platform.requestAd(kind, ignoreStart), 'unavailable')
   }
   deepStrictEqual(signals, ['loadingStart', 'loadingStop', 'gameplayStart', 'gameplayStop'])
 })
@@ -52,8 +54,8 @@ test('CrazyGames reports the first terminal callback for each mapped ad placemen
 
   equal(platform.supportsAd('interstitial'), true)
   equal(platform.supportsAd('rewarded'), true)
-  equal(await platform.requestAd('interstitial'), 'completed')
-  equal(await platform.requestAd('rewarded'), 'cancelled')
+  equal(await platform.requestAd('interstitial', ignoreStart), 'completed')
+  equal(await platform.requestAd('rewarded', ignoreStart), 'cancelled')
   deepStrictEqual(placements, ['midgame', 'rewarded'])
 })
 
@@ -64,7 +66,7 @@ test('CrazyGames waits for ad completion after the rewarded request is accepted'
     finishedCallbacks.push(adFinished)
   }), false)
   const outcomes: string[] = []
-  const result = platform.requestAd('rewarded').then((outcome) => { outcomes.push(outcome) })
+  const result = platform.requestAd('rewarded', ignoreStart).then((outcome) => { outcomes.push(outcome) })
 
   await setImmediate()
   deepStrictEqual(outcomes, [])
@@ -88,9 +90,9 @@ test('CrazyGames distinguishes SDK unavailability, cancellation, and technical f
     const callback = createCrazyGamesPlatform(fakeSdk(async (_kind, { adError }) => adError(cause)), false)
     const rejected = createCrazyGamesPlatform(fakeSdk(async () => { throw cause }), false)
     const thrown = createCrazyGamesPlatform(fakeSdk(() => { throw cause }), false)
-    equal(await callback.requestAd('rewarded'), result)
-    equal(await rejected.requestAd('rewarded'), result)
-    equal(await thrown.requestAd('rewarded'), result)
+    equal(await callback.requestAd('rewarded', ignoreStart), result)
+    equal(await rejected.requestAd('rewarded', ignoreStart), result)
+    equal(await thrown.requestAd('rewarded', ignoreStart), result)
   }
 })
 
@@ -145,4 +147,20 @@ test('CrazyGames keeps saves in the data module, or leaves them to localStorage 
 
   const broken = { ...sdk, data: { ...sdk.data, getItem: () => { throw new Error('other') } } }
   throws(() => createCrazyGamesPlatform(broken, false), /other/)
+})
+
+test('CrazyGames says when an ad begins and stays quiet about one that never does', async () => {
+  const signals: string[] = []
+  const begin = () => { signals.push('started') }
+  const playing = createCrazyGamesPlatform(fakeSdk(async (_kind, { adStarted, adFinished }) => {
+    signals.push('requested')
+    adStarted()
+    adFinished()
+  }), false)
+  for (const kind of ['interstitial', 'rewarded'] as const) await playing.requestAd(kind, begin)
+  deepStrictEqual(signals, ['requested', 'started', 'requested', 'started'])
+
+  const unfilled = createCrazyGamesPlatform(fakeSdk(async (_kind, { adError }) => adError({ code: 'unfilled' })), false)
+  equal(await unfilled.requestAd('interstitial', begin), 'unavailable')
+  equal(signals.length, 4)
 })

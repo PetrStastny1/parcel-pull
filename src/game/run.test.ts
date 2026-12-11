@@ -1,75 +1,52 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { levels } from '../levels/index.ts'
 import { parseBoard } from '../levels/boards.ts'
-import { freshRun, grantBonus, isOutOfMoves, moveRun, movesLeft, requestBonus, undoRun } from './run.ts'
+import { freshRun, moveRun, undoRun } from './run.ts'
+
+const shuttle = { ...parseBoard(2, ['..A', '...'], ['W1', 'E1', 'S1A']), minimum: 2 }
+const [east, dock, west] = ['E1', 'S1A', 'W1'].map((id) => shuttle.magnets.find((magnet) => magnet.id === id)!)
 
 test('counts a simultaneous move as one turn and an ineffective move as none', () => {
-  const level = levels[2]
+  const level = { ...parseBoard(3, ['BA..', '....'], ['E1', 'S4A', 'S3B']), minimum: 3 }
   const initial = freshRun(level)
-  const northDock = level.magnets.find(({ id }) => id === 'N3A')!
-  const eastDock = level.magnets.find(({ id }) => id === 'E3B')!
+  const [pullEast, emptyDock] = ['E1', 'S4A'].map((id) => level.magnets.find((magnet) => magnet.id === id)!)
 
-  assert.equal(moveRun(level, initial, northDock), initial)
-  const next = moveRun(level, initial, eastDock)
-  assert.deepEqual(next.positions, { A: 8, B: 7, C: -1 })
+  assert.equal(moveRun(level, initial, emptyDock), initial)
+  const next = moveRun(level, initial, pullEast)
+  assert.deepEqual(next.positions, { A: 3, B: 2, C: -1 })
   assert.deepEqual(next.history, [initial.positions])
   assert.deepEqual(undoRun(next), initial)
   assert.equal(undoRun(initial), initial)
 })
 
 test('recognizes delivery as a win, undoes it and clears prior turns on restart', () => {
-  const level = levels[0]
-  const [dock] = level.magnets
-  const initial = freshRun(level)
-  const moved = moveRun(level, initial, dock)
-  const won = moveRun(level, moved, dock)
+  const initial = freshRun(shuttle)
+  const moved = moveRun(shuttle, initial, west)
+  const won = moveRun(shuttle, moved, dock)
 
   assert.equal(moved.won, false)
   assert.equal(won.won, true)
   assert.equal(won.history.length, 2)
   assert.deepEqual(undoRun(won), moved)
-  assert.deepEqual(freshRun(level), initial)
+  assert.deepEqual(freshRun(shuttle), initial)
 })
 
-test('stops at the move limit, returns a move on undo and extends the attempt once with the bonus', () => {
-  const level = levels[0]
-  const dock = level.magnets.find(({ id }) => id === 'W1A')!
-  const away = { ...dock, id: 'test-east', parcel: undefined, lane: [2, 1, 0] }
-  let run = freshRun(level)
-  assert.equal(movesLeft(level, run), 6)
-
-  for (let turn = 0; turn < 6; turn++) run = moveRun(level, run, turn % 2 ? dock : away)
-  assert.equal(run.history.length, 6)
-  assert.equal(movesLeft(level, run), 0)
-  assert.equal(isOutOfMoves(level, run), true)
-  assert.equal(moveRun(level, run, away), run)
-
-  const undone = undoRun(run)
-  assert.equal(movesLeft(level, undone), 1)
-  assert.equal(isOutOfMoves(level, undone), false)
-
-  const requested = requestBonus(run)
-  assert.equal(requested.bonusRequested, true)
-  assert.equal(movesLeft(level, requested), 0)
-  const extended = grantBonus(requested)
-  assert.equal(movesLeft(level, extended), 5)
-  assert.equal(movesLeft(level, undoRun(extended)), 6)
-  assert.equal(undoRun(extended).bonus, true)
-  assert.deepEqual([freshRun(level).bonus, freshRun(level).bonusRequested], [false, false])
+test('has no move limit: the run keeps counting turns far beyond the old limit and Undo returns each one', () => {
+  let run = freshRun(shuttle)
+  for (let turn = 0; turn < 40; turn++) run = moveRun(shuttle, run, turn % 2 ? east : west)
+  assert.equal(run.history.length, 40)
+  assert.equal(run.won, false)
+  assert.deepEqual(Object.keys(run).sort(), ['history', 'level', 'positions', 'won'])
+  assert.equal(undoRun(run).history.length, 39)
 })
 
-test('a winning move on the last allowed turn is a win, not an exhausted attempt', () => {
-  const level = levels[0]
-  const dock = level.magnets[0]
-  const away = { ...dock, id: 'test-east', parcel: undefined, lane: [2, 1, 0] }
-  let run = freshRun(level)
-  for (let turn = 0; turn < 4; turn++) run = moveRun(level, run, turn % 2 ? dock : away)
-  assert.deepEqual(run.positions, level.initial)
-  run = moveRun(level, moveRun(level, run, dock), dock)
+test('a winning move after many turns is a win', () => {
+  let run = freshRun(shuttle)
+  for (let turn = 0; turn < 10; turn++) run = moveRun(shuttle, run, turn % 2 ? east : west)
+  assert.deepEqual(run.positions, shuttle.initial)
+  run = moveRun(shuttle, moveRun(shuttle, run, west), dock)
   assert.equal(run.won, true)
-  assert.equal(movesLeft(level, run), 0)
-  assert.equal(isOutOfMoves(level, run), false)
+  assert.equal(run.history.length, 12)
 })
 
 test('a toggle flips only on effective pulls, Undo restores polarity and Restart resets it', () => {
@@ -79,7 +56,7 @@ test('a toggle flips only on effective pulls, Undo restores polarity and Restart
   const attracted = moveRun(level, initial, toggle)
   assert.deepEqual(attracted.positions, { A: 0, B: -1, C: -1, crate: 1, polarity: 1 })
   const repelled = moveRun(level, attracted, toggle)
-  assert.deepEqual(repelled.positions, { A: 1, B: -1, C: -1, crate: 2, polarity: 0 })
+  assert.deepEqual(repelled.positions, { A: 2, B: -1, C: -1, crate: 3, polarity: 0 })
   assert.equal(repelled.history.length, 2)
 
   const blockedRepel = { ...repelled, positions: { A: 2, B: -1, C: -1, crate: 3, polarity: 1 } }

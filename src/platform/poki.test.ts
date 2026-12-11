@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { createPokiPlatform } from './poki.ts'
 import type { PokiSdk } from './poki.ts'
 
+const ignoreStart = () => undefined
+
 function fakeSdk(overrides: Partial<PokiSdk>): PokiSdk {
   return {
     init: async () => undefined,
@@ -34,8 +36,8 @@ test('Poki forwards loading completion and gameplay signals', () => {
 
 test('Poki distinguishes a played break from an impression the SDK skips', async () => {
   const played = createPokiPlatform(fakeSdk({ commercialBreak: async (start) => { start() } }))
-  equal(await played.requestAd('interstitial'), 'completed')
-  equal(await createPokiPlatform(fakeSdk({})).requestAd('interstitial'), 'unavailable')
+  equal(await played.requestAd('interstitial', ignoreStart), 'completed')
+  equal(await createPokiPlatform(fakeSdk({})).requestAd('interstitial', ignoreStart), 'unavailable')
 })
 
 test('Poki grants a reward only on confirmation and normalizes skips and errors', async () => {
@@ -48,11 +50,11 @@ test('Poki grants a reward only on confirmation and normalizes skips and errors'
     rewardedBreak: async () => { throw new Error('SDK request failed') },
   }))
 
-  equal(await rewarded.requestAd('rewarded'), 'completed')
-  equal(await skipped.requestAd('rewarded'), 'cancelled')
-  equal(await aborted.requestAd('rewarded'), 'cancelled')
-  equal(await failed.requestAd('rewarded'), 'error')
-  equal(await createPokiPlatform(fakeSdk({})).requestAd('rewarded'), 'unavailable')
+  equal(await rewarded.requestAd('rewarded', ignoreStart), 'completed')
+  equal(await skipped.requestAd('rewarded', ignoreStart), 'cancelled')
+  equal(await aborted.requestAd('rewarded', ignoreStart), 'cancelled')
+  equal(await failed.requestAd('rewarded', ignoreStart), 'error')
+  equal(await createPokiPlatform(fakeSdk({})).requestAd('rewarded', ignoreStart), 'unavailable')
 })
 
 test('Poki measures game events without duplicating SDK ad impressions and outcomes', () => {
@@ -78,4 +80,18 @@ test('Poki measures game events without duplicating SDK ad impressions and outco
     ['hint', '6', 'free'],
     ['hint', '7', 'rewarded'],
   ])
+})
+
+test('Poki says when an ad begins and stays quiet about one that never does', async () => {
+  let started = 0
+  const begin = () => { started++ }
+  const playing = createPokiPlatform(fakeSdk({
+    commercialBreak: async (start) => { start() }, rewardedBreak: async (start) => { start(); return true },
+  }))
+  equal(await playing.requestAd('interstitial', begin), 'completed')
+  equal(await playing.requestAd('rewarded', begin), 'completed')
+  equal(started, 2)
+  equal(await createPokiPlatform(fakeSdk({})).requestAd('interstitial', begin), 'unavailable')
+  equal(await createPokiPlatform(fakeSdk({})).requestAd('rewarded', begin), 'unavailable')
+  equal(started, 2)
 })
