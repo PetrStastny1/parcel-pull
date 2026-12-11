@@ -100,8 +100,6 @@
   .levels-screen {
     --edge: min(28px, 3.2svh);
     --bar: clamp(44px, 6.4svh, 60px);
-    /* Until the token lands from the game package (STYLE: --halo). */
-    --halo: 0 0 2px #fff, 0 0 8px #fffffff2, 0 0 22px #ffffffcc, 0 0 44px #ffffff99;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr);
     justify-items: center;

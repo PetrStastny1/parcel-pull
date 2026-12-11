@@ -35,7 +35,6 @@ import { createTitleScreen } from './ui/screens/title.ts'
 import { renderWon } from './ui/screens/won.ts'
 import type { WonView } from './ui/screens/won.ts'
 import './styles/tokens.css'
-import './styles/images.css'
 import './styles/base.css'
 import './styles/board.css'
 import './styles/hud.css'
@@ -408,11 +407,6 @@ function rewardHint(magnet: Magnet, source: 'free' | 'rewarded' | 'coins') {
   }
 }
 
-function undoFromHint() {
-  resume()
-  undo()
-}
-
 async function useFreeHint() {
   if (screen !== 'hint' || claimingHint || document.hidden || !canUseFreeHint()) return
   const magnet = findHint()
@@ -759,14 +753,13 @@ function isFinal() {
 function renderScreen(pane: Pane) {
   switch (screen) {
     case 'hint': return renderHint(pane, {
-      deadEnd: isDeadEnd(),
       stock: progress.hints,
       coins: progress.coins,
       price: hintPrice,
       canUseStock: canUseFreeHint(),
       canBuy: canBuyHint(),
       canWatch: canWatchVideo() && !videoUnavailable,
-    }, { useStock: () => void useFreeHint(), buy: () => void buyHint(), watch: () => void watchVideo(), resume, undo: undoFromHint })
+    }, { useStock: () => void useFreeHint(), buy: () => void buyHint(), watch: () => void watchVideo() })
     case 'daily': return renderDaily(pane, {
       today: dailyOffer(progress.daily, dailyShownFor).day,
       rewards: dailyRewards,

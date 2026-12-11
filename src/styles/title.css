@@ -2,8 +2,6 @@
 .title-screen {
   --edge: 12px;
   --key: 64px;
-  /* Until the token lands from the game package (STYLE: --halo). */
-  --halo: 0 0 2px #fff, 0 0 8px #fffffff2, 0 0 22px #ffffffcc, 0 0 44px #ffffff99;
   position: fixed;
   inset: 0;
   display: grid;
