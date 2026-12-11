@@ -36,7 +36,7 @@ const progressKey = 'parcel-pull.save'
 // Seeds go to the 100-level build's key, so every seeded test also covers the one-time import.
 const importedKey = 'parcel-pull.campaign'
 const legacyProgressKey = 'parcel-pull.progress'
-const recommendation = '.magnet.hint-magnet'
+const recommendation = '.game .magnet.hint-magnet'
 const firstSix = [1, 2, 3, 4, 5, 6].map(solution)
 // Level 5 teaches the trap, so a single pull already leads to a dead end there.
 const trapLevel = levels[4]
@@ -114,7 +114,7 @@ function closeDialog(page: Page) {
 
 async function pull(page: Page, route: string) {
   for (const id of route.split(' ')) {
-    await page.locator(`button[data-magnet="${id}"]`).click()
+    await page.locator(`.game button[data-magnet="${id}"]`).click()
   }
 }
 
@@ -451,7 +451,7 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   await action(page, en.continue).click()
   await expect.poll(music).toMatch(/^gameplay-loop\./)
   // Hiding the tab only pauses a board that is in play, so the entry must have finished first.
-  await expect(page.locator('.board :focus')).toHaveCount(1)
+  await expect(page.locator('.game .board :focus')).toHaveCount(1)
   await setHidden(page, true)
   await expect.poll(music).toBe('')
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
@@ -749,7 +749,7 @@ test('a move plays a short quiet mechanical tick that the next move cuts off', a
   await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(1) })
   await page.goto('/')
   await action(page, en.continue).click()
-  await expect(page.locator('.board :focus')).toHaveCount(1)
+  await expect(page.locator('.game .board :focus')).toHaveCount(1)
   const ticks = () => page.evaluate(() => (window as unknown as { ticks: { start: number; stops: number[] }[] }).ticks)
   // The Continue button's own click sound comes first; the move's tick follows it.
   const before = (await ticks()).length

@@ -13,8 +13,8 @@ const result = (page: Page, level: number) => page.getByRole('dialog', { name: `
 // Waits for each ride, because a press during the slide of the previous one is ignored.
 async function solve(page: Page, id: number) {
   for (const { magnet } of shortestRoute(boards[id - 1])!.moves) {
-    await page.locator(`button[data-magnet="${magnet.id}"]`).click()
-    await expect.poll(() => page.locator('.board').evaluate((board) => board.getAnimations({ subtree: true })
+    await page.locator(`.game button[data-magnet="${magnet.id}"]`).click()
+    await expect.poll(() => page.locator('.game .board').evaluate((board) => board.getAnimations({ subtree: true })
       .filter((animation) => !(animation instanceof CSSAnimation || animation instanceof CSSTransition)).length)).toBe(0)
   }
 }
@@ -49,7 +49,7 @@ test('says how many moves three stars take after a win with fewer, and pays only
   const start = levels[0].initial
   await seed(page, { run: { level: 1, positions: start, history: [start, start, start], won: false }, coins: 0 })
   await playFirstUnfinished(page)
-  await page.locator('[data-magnet="W1A"]').click()
+  await page.locator('.game [data-magnet="W1A"]').click()
   const card = result(page, 1)
   await expect(card.getByRole('img', { name: 'Stars: 1' })).toBeVisible()
   await expect(card.getByText('Three stars take 1 move')).toBeVisible()

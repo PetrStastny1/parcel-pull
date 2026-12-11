@@ -33,7 +33,7 @@ function action(page: Page, name: string | RegExp) {
 }
 
 function magnet(page: Page, id: string) {
-  return page.locator(`button[data-magnet="${id}"]`)
+  return page.locator(`.game button[data-magnet="${id}"]`)
 }
 
 async function play(page: Page, route: readonly Magnet[]) {
@@ -59,7 +59,7 @@ async function openLevel(page: Page, level: Level, { hints = 0, copy = en }: Ope
 
 async function expectCrateAt(page: Page, level: Level, index: number) {
   const { column, row } = slotOf(level, index)
-  const crate = page.locator('.crate')
+  const crate = page.locator('.game .crate')
   await expect(crate).toHaveCSS('--column', column)
   await expect(crate).toHaveCSS('--row', row)
 }
@@ -91,7 +91,7 @@ test.describe('crate', () => {
     await expect.poll(async () => (await log()).some((entry) => entry.startsWith('crate:'))).toBe(true)
 
     await page.evaluate(() => { (window as unknown as { __animations: string[] }).__animations.length = 0 })
-    await expect.poll(() => page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
+    await expect.poll(() => page.locator('.game .crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
     await action(page, en.undo).click()
     await moves(page, route.length - 1)
     await expect.poll(log).toContain('crate:120')
@@ -107,18 +107,18 @@ test('moves the crate at once with reduced motion and keeps it distinct from wal
   const moved = route.reduce<State>((state, step) => pull(crateLevel, state, step), crateLevel.initial)
   await play(page, route)
   await expectCrateAt(page, crateLevel, moved.crate!)
-  expect(await page.locator('.crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
+  expect(await page.locator('.game .crate').evaluate((crate) => crate.getAnimations().length)).toBe(0)
 
-  const source = (selector: string) => page.locator(`${selector} img`).first().getAttribute('src')
+  const source = (selector: string) => page.locator(`.game ${selector} img`).first().getAttribute('src')
   expect(await source('.crate')).toMatch(/crate/)
   expect(await source('.parcel')).not.toMatch(/crate|wall/)
-  await expect(page.locator('.cell:not(.wall, .gate, .switch) img')).toHaveCount(0)
+  await expect(page.locator('.game .cell:not(.wall, .gate, .switch) img')).toHaveCount(0)
 })
 
 test('shows wall and crate patterns that differ on a board with both', async ({ page }) => {
   const level = levels.find((candidate) => candidate.initial.crate !== undefined && candidate.walls.size > 0)!
   await openLevel(page, level)
-  const source = (selector: string) => page.locator(`${selector} img`).first().getAttribute('src')
+  const source = (selector: string) => page.locator(`.game ${selector} img`).first().getAttribute('src')
   expect(await source('.wall')).toMatch(/wall/)
   expect(await source('.crate')).toMatch(/crate/)
   expect(await source('.wall')).not.toBe(await source('.crate'))
@@ -158,16 +158,16 @@ test('marks the toggle magnet with both arrows, unlike a neutral magnet on the s
   const level = levels.find((candidate) => candidate.magnets.some((entry) => entry.toggle !== undefined) &&
     candidate.magnets.some((entry) => entry.toggle === undefined && entry.parcel === undefined))!
   await openLevel(page, level)
-  await expect(page.locator('.magnet.toggle').first().locator('b[data-way]')).toHaveCount(2)
-  await expect(page.locator('.magnet:not(.dock):not(.toggle)').first().locator('b[data-way]')).toHaveCount(0)
+  await expect(page.locator('.game .magnet.toggle').first().locator('b[data-way]')).toHaveCount(2)
+  await expect(page.locator('.game .magnet:not(.dock):not(.toggle)').first().locator('b[data-way]')).toHaveCount(0)
 })
 
 test('shows the gate state for the next move after a move, Undo and Restart', async ({ page }) => {
   const level = levels.find((candidate) => candidate.gate && candidate.walls.size > 0)!
   await openLevel(page, level)
   const { cell: gateIndex, switch: switchIndex } = level.gate!
-  const gate = page.locator('.cell.gate')
-  const plate = page.locator('.cell.switch')
+  const gate = page.locator('.game .cell.gate')
+  const plate = page.locator('.game .cell.switch')
   await expect(gate).toHaveCSS('--column', slotOf(level, gateIndex).column)
   await expect(plate).toHaveCSS('--column', slotOf(level, switchIndex).column)
   await expect(gate).toHaveAttribute('data-open', 'false')
@@ -248,7 +248,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await openLevel(page, level, { copy })
       await play(page, route)
       await expect(page.locator('.game [role="status"]')).toContainText(text('gateClosed'))
-      await expect(page.locator('.cell.gate')).toHaveAttribute('data-open', 'false')
+      await expect(page.locator('.game .cell.gate')).toHaveAttribute('data-open', 'false')
     })
 
     test('names the toggle magnet polarity', async ({ page }) => {
@@ -296,7 +296,7 @@ test('restores the crate, toggle polarity and Undo history after a reload', asyn
     }
     for (const parcel of ['A', 'B', 'C'] as const) {
       if (state[parcel] < 0) continue
-      await expect(page.locator(`.parcel[data-parcel="${parcel}"]`)).toHaveCSS('--column', slotOf(level, state[parcel]).column)
+      await expect(page.locator(`.game .parcel[data-parcel="${parcel}"]`)).toHaveCSS('--column', slotOf(level, state[parcel]).column)
     }
     if (step > 0) await action(page, en.undo).click()
   }
@@ -314,7 +314,7 @@ for (const { feature, level } of [
       await openLevel(page, level, { hints: 1 })
       await page.locator('.act-hint').click()
       await action(page, /^Use a hint/).click()
-      await expect(page.locator('.magnet.hint-magnet')).toHaveAttribute('data-magnet', hintedMagnet(level).id)
+      await expect(page.locator('.game .magnet.hint-magnet')).toHaveAttribute('data-magnet', hintedMagnet(level).id)
       await magnet(page, hintedMagnet(level).id).click()
       await moves(page, 1)
     })
@@ -339,7 +339,7 @@ test.describe('focus on entering a board', () => {
   for (const level of [crateLevel, toggleLevel, gateLevel]) {
     test(`keeps the focus ring off the first magnet after a click on level ${level.id}`, async ({ page }) => {
       await openLevel(page, level)
-      const first = page.locator('.board .magnet').first()
+      const first = page.locator('.game .board .magnet').first()
       await expect(first).toBeFocused()
       expect(await first.evaluate((element) => element.matches(':focus-visible'))).toBe(false)
       await expect(first).toHaveCSS('outline-style', 'none')
@@ -353,7 +353,7 @@ test.describe('focus on entering a board', () => {
     await page.goto('/')
     await expect(action(page, en.continue)).toBeFocused()
     await page.keyboard.press('Enter')
-    const first = page.locator('.board .magnet').first()
+    const first = page.locator('.game .board .magnet').first()
     await expect(first).toBeFocused()
     expect(await first.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
   })
@@ -425,7 +425,7 @@ test('marks the next level apart from the keyboard focus ring in the level picke
 
 test('draws an arrow on every magnet that points at the board', async ({ page }) => {
   await openLevel(page, fullLevel)
-  const board = await page.locator('.board-glass').boundingBox()
+  const board = await page.locator('.game .board-glass').boundingBox()
   expect(board).toBeTruthy()
   for (const { id, side } of fullLevel.magnets) {
     const button = magnet(page, id)
@@ -446,11 +446,11 @@ test('draws an arrow on every magnet that points at the board', async ({ page })
 
 test('pairs parcels and docks by color alone, with no symbol', async ({ page }) => {
   await openLevel(page, fullLevel)
-  await expect(page.locator('.parcel-symbol')).toHaveCount(0)
+  await expect(page.locator('.game .parcel-symbol')).toHaveCount(0)
   const pictures = new Set<string>()
   for (const parcel of ['A', 'B', 'C'] as const) {
-    await expect(page.locator(`.dock[data-parcel="${parcel}"]`)).toHaveCount(1)
-    pictures.add(await page.locator(`.parcel[data-parcel="${parcel}"] img`).getAttribute('src') ?? '')
+    await expect(page.locator(`.game .dock[data-parcel="${parcel}"]`)).toHaveCount(1)
+    pictures.add(await page.locator(`.game .parcel[data-parcel="${parcel}"] img`).getAttribute('src') ?? '')
   }
   expect(pictures.size).toBe(3)
 })

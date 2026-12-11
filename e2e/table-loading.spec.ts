@@ -102,7 +102,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       expect((await stored(page)).run).toEqual({
         level: 1, positions: levels[0].initial, history: [], won: false,
       })
-      await page.locator('button[data-magnet="W1A"]').click()
+      await page.locator('.game button[data-magnet="W1A"]').click()
       await expect(page.locator('.moves-count')).toHaveText('1')
 
       await page.keyboard.press('Escape')
@@ -219,7 +219,7 @@ test.describe('pictures', () => {
     await expect(loading).toBeVisible()
     await page.clock.fastForward(10_000)
     await expect(page.getByRole('dialog')).toBeHidden()
-    await page.locator('button[data-magnet="W1A"]').click()
+    await page.locator('.game button[data-magnet="W1A"]').click()
     await expect(page.locator('.moves-count')).toHaveText('1')
   })
 })

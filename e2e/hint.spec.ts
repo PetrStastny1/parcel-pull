@@ -43,7 +43,7 @@ test('a finished video pays for a hint when the coins do not', async ({ page }) 
 test('a dead end shakes Undo instead of opening a window and charges nothing', async ({ page }) => {
   await openLevel(page, { coins: 25, hints: 1 })
   const route = blockingRoute(level)
-  for (const { id } of route) await page.locator(`[data-magnet="${id}"]`).click()
+  for (const { id } of route) await page.locator(`.game [data-magnet="${id}"]`).click()
   await expect(page.locator('.moves-count')).toHaveText(String(route.length))
   await expect(page.locator('.act-undo')).toHaveAttribute('data-suggested', '')
   await hint(page).click()
@@ -85,15 +85,16 @@ test('turning the screen keeps the paid hint and the focused magnet and reads no
   const { id } = hintedMagnet(level)
   const focused = level.magnets.at(-1)!.id
   const status = page.locator('#app .sr-only[role="status"]')
-  await expect(status).toHaveText(/./)
+  // The hint is announced in the same step that marks its magnet, once its payment is saved.
+  await expect(marked(page)).toHaveCount(1)
   const announced = await status.textContent()
-  await page.locator(`[data-magnet="${focused}"]`).focus()
+  await page.locator(`.game [data-magnet="${focused}"]`).focus()
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.locator('.board')).toHaveAttribute('data-flipped', 'true')
+  await expect(page.locator('.game .board')).toHaveAttribute('data-flipped', 'true')
   await expect(marked(page)).toHaveAttribute('data-magnet', id)
   await expect(marked(page)).toHaveAttribute('aria-description', en.hintedMagnet)
-  await expect(page.locator(`[data-magnet="${focused}"]`)).toBeFocused()
+  await expect(page.locator(`.game [data-magnet="${focused}"]`)).toBeFocused()
   expect(await status.textContent()).toBe(announced)
 
   await page.keyboard.press('Escape')
@@ -101,8 +102,8 @@ test('turning the screen keeps the paid hint and the focused magnet and reads no
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('.board')).toHaveAttribute('data-flipped', 'false')
-  await expect(page.locator(`[data-magnet="${focused}"]`)).toBeFocused()
+  await expect(page.locator('.game .board')).toHaveAttribute('data-flipped', 'false')
+  await expect(page.locator(`.game [data-magnet="${focused}"]`)).toBeFocused()
   await expect(marked(page)).toHaveAttribute('data-magnet', id)
 
   await page.clock.runFor(3_100)
