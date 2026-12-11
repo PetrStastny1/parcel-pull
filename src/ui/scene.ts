@@ -20,6 +20,10 @@ export type BoardFit = {
 
 const frameShare = 0.72
 const holderOverhang = 0.1
+// Cells of height the board needs beyond its rows: 0.84 above the first row (frame and holders), the rest below the last
+// (frame, lit front edge and feet; STYLE "Deska").
+const above = 0.84
+const extraHeight = 1.98
 const largestCell = 190
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(value, high))
 
@@ -40,7 +44,7 @@ export function boardFit(width: number, height: number, columns: number, rows: n
   const roomWidth = width - 2 * Math.max(minimumWing, 2)
   const roomHeight = height - top - lessonHeight - foot
   const cell = Math.max(1, Math.min(
-    Math.floor(Math.min(roomWidth / (columns + 2 * frameShare + 2 * holderOverhang), roomHeight / (rows + 2 * frameShare + 0.5))),
+    Math.floor(Math.min(roomWidth / (columns + 2 * frameShare + 2 * holderOverhang), roomHeight / (rows + extraHeight))),
     largestCell,
   ))
   const boardWidth = cell * columns
@@ -52,7 +56,7 @@ export function boardFit(width: number, height: number, columns: number, rows: n
     snug: !portrait && wing < (low ? 190 : 210),
     cell,
     x,
-    y: Math.round(top + lessonHeight + (roomHeight - cell * (rows + 2 * frameShare + 0.46)) / 2 + (frameShare + 0.18) * cell),
+    y: Math.round(top + lessonHeight + (roomHeight - cell * (rows + extraHeight)) / 2 + above * cell),
     width: boardWidth,
     height: cell * rows,
     wing,

@@ -32,7 +32,7 @@
 .title-play .primary { width: 100%; }
 .title-play small { font-size: 19px; font-weight: 700; }
 .title-tools { grid-row: 5; display: flex; justify-content: center; gap: 30px; padding-top: 8px; }
-.title-notice { grid-row: 6; margin: -4px 0 0; color: var(--ink-2); font-size: 14px; font-weight: 550; text-align: center; text-shadow: var(--halo); }
+.title-notice { grid-row: 6; margin: -4px 0 0; color: var(--ink); font-size: 14px; font-weight: 600; text-align: center; text-shadow: var(--halo); }
 
 .title-tool {
   display: grid;
@@ -76,7 +76,7 @@
 .title-stage .board {
   position: absolute;
   left: calc(50% - var(--columns) * var(--cell) / 2);
-  top: calc(50% - (var(--rows) * .5 + .1) * var(--cell));
+  top: calc(50% - (var(--rows) * .5 + .15) * var(--cell));
 }
 
 .title-aheads { display: contents; }
@@ -126,7 +126,7 @@
   .title-tool { pointer-events: auto; min-width: 4.4em; font-size: clamp(14px, 1.9svh, 22px); }
   .title-tool:first-child { margin-right: auto; min-width: 4.8em; }
   .title-notice { grid-area: 2 / 1 / 3 / 4; align-self: end; margin: 0; padding-bottom: 8px; white-space: nowrap; }
-  .title-stage:has(+ .title-aheads + .title-play + .title-tools + .title-notice:not([hidden])) { margin-bottom: 26px; }
+  .title-stage:has(+ .title-aheads + .title-play + .title-tools + .title-notice:not([hidden])) { margin-bottom: 36px; }
   .title-screen[data-loading='true'] { grid-template-columns: minmax(0, 1fr); }
   .title-screen[data-loading='true'] .title-logo { justify-self: center; font-size: 60px; }
 }
@@ -153,9 +153,11 @@
     font-size: clamp(15px, 1.9svh, 22px);
     font-weight: 600;
     text-shadow: var(--halo);
+    position: relative;
     z-index: 2;
   }
   .title-screen:not([data-loading='true']) .title-ahead + .title-ahead { grid-column: 3; justify-self: end; }
+  .title-ahead::before { content: ''; position: absolute; inset: -12% -6%; background: var(--pool); z-index: -1; pointer-events: none; }
   .title-ahead img { width: clamp(100px, 17svh, 190px); height: clamp(100px, 17svh, 190px); object-fit: contain; }
   .title-ahead b { font-size: 1.2em; font-weight: 700; letter-spacing: -.02em; }
   .title-ahead .meter { width: 100%; margin: 4px 0 2px; }

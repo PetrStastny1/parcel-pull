@@ -12,7 +12,7 @@ import { lookName, shopPicture } from '../looks.ts'
 // The small board of the title: one parcel rides into its dock, again and again.
 const previewLevel: Level = { ...parseBoard(0, ['B..', '..C', '.A#'], ['N2A', 'E1B', 'W2C', 'S3']), minimum: 1 }
 const previewLoop = 4800
-const previewSpan = { columns: 1.64, rows: 1.94, largest: 190 }
+const previewSpan = { columns: 1.64, rows: 1.98, largest: 190 }
 
 export type TitleState = {
   loading: boolean

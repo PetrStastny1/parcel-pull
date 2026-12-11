@@ -24,7 +24,7 @@ for (const [name, state, ...kinds] of shots) for (const kind of kinds) {
   })
   await page.goto(`http://design.local/prototype/index.html?state=${state}`)
   await page.waitForFunction(() => document.body.dataset.screen && [...document.images].every((i) => i.complete))
-  await page.waitForTimeout(1900)
+  await page.waitForTimeout(name === 'home' ? 900 : 1900)
   const png = (await page.screenshot()).toString('base64')
   const webp = await page.evaluate(async (b64) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()

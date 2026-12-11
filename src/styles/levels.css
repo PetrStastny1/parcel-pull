@@ -18,7 +18,7 @@
 .icon[data-icon='star'].off { fill: var(--star-off); stroke: var(--star-off-edge); }
 
 /* Worlds: segments of one glass bar. */
-.worlds { display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: var(--glass); box-shadow: var(--glass-edge); }
+.worlds { display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: linear-gradient(var(--track), var(--track)), var(--glass); box-shadow: var(--glass-edge); }
 .world {
   position: relative;
   flex: 1;
@@ -80,7 +80,7 @@
 .level-tile.perfect .icon[data-icon='star'] { fill: var(--on-color); }
 .upcoming-level { background: var(--go); box-shadow: var(--go-edge); color: var(--on-go); }
 .upcoming-level .icon { fill: currentColor; stroke: none; }
-.level-tile:disabled { color: var(--ink-off); opacity: .62; box-shadow: none; }
+.level-tile:disabled { color: var(--ink-off); background: var(--well); box-shadow: none; }
 
 @media (max-width: 339px) {
   .levels-screen { --edge: 8px; }

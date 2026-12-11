@@ -15,12 +15,13 @@ test('fits every board on every required window, whole, in the free space and cl
         const where = `${columns}×${rows} on ${width}×${height}${guided ? ' with a lesson' : ''}`
         assert.equal(fit.layout, portrait ? 'portrait' : height < 560 ? 'low' : 'land', where)
         assert.ok(Number.isInteger(fit.cell) && fit.cell <= 190, where)
-        // The frame (0.72) and the holders (0.1 more) stay on the screen.
+        // The frame (0.72) and the holders (0.1 more) stay on the screen at the sides; the board adds 0.84 above its first
+        // row and 1.14 below its last (frame, front edge, feet).
         const reach = 0.82 * fit.cell
         assert.ok(fit.x - reach >= -0.5 && fit.x + fit.width + reach <= width + 0.5, where)
-        assert.ok(fit.y - reach >= -0.5 && fit.y + fit.height + reach <= height + 0.5, where)
+        assert.ok(fit.y - 0.84 * fit.cell >= -0.5 && fit.y + fit.height + 1.14 * fit.cell <= height + 0.5, where)
         if (portrait) {
-          assert.ok(fit.y + fit.height + 0.72 * fit.cell <= height - (fit.short ? 68 : width < 600 ? 102 : 124) + 0.5, where)
+          assert.ok(fit.y + fit.height + 1.14 * fit.cell <= height - (fit.short ? 68 : width < 600 ? 102 : 124) + 0.5, where)
         } else {
           // The HUD stands in the wings, which stay at least 108 px (low window) or 196 px wide.
           assert.ok(fit.wing >= (fit.layout === 'low' ? 108 : 196) - 1, where)

@@ -24,7 +24,7 @@ Symboly dílků a doků jsou v obrázku. Šipku magnetu, šipku doku a přepína
 
 ## Deska
 
-Jeden obrázek pro všechny rozměry mřížky, obě orientace a všechny světy. Je průhledný, pozadí světa jím prosvítá. Rám, jamky, bílá hrana i stín jsou v něm, hra nekreslí pod poli nic dalšího.
+Jeden obrázek pro všechny rozměry mřížky, obě orientace a všechny světy. Je průhledný, pozadí světa jím prosvítá. Rám, jamky, bílá hrana i stín jsou v něm, hra nekreslí pod poli nic dalšího, ani odlesk.
 
 ```css
 .board-glass {                       /* první dítě desky, jejíž 0,0 je levý horní roh prvního pole */
@@ -34,10 +34,6 @@ Jeden obrázek pro všechny rozměry mřížky, obě orientace a všechny světy
   border: calc(var(--s) * 1.52) solid transparent;
   border-image: var(--img-board) 304 fill / calc(var(--s) * 1.52) round;
   pointer-events: none;
-}
-.board-glass::before {               /* odlesk přes celou desku: linear-gradient(150deg, #ffffff6b, #ffffff2e 45%, #ffffff57) */
-  content: ""; position: absolute; inset: calc(var(--s) * -0.72);
-  border-radius: calc(var(--s) * 0.5); background: var(--board-sheen);
 }
 ```
 

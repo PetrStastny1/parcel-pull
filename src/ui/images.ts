@@ -13,7 +13,7 @@ export const glassLook = {
   board: (skin: BoardSkin) => at(`board-${skin}`),
   parcel: (skin: ParcelSkin, kind: Kind) => at(`parcel-${skin}-${kind}`),
   dock: (kind: Kind, side: Side) => at(`dock-${kind}-${side}`),
-  magnet: (side: Side) => at(`holder-${side}`),
+  magnet: (side: Side, down: boolean) => at(down ? `holder-${side}-down` : `holder-${side}`),
   crate: at('crate'),
   wall: at('wall'),
   switch: at('switch'),
