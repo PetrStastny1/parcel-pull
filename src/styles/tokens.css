@@ -1,6 +1,6 @@
 /*
- * Design tokens: the only source of colors, type, spacing, radii and motion in the project.
- * Colors belong to a theme: the palette at the end of this file.
+ * Design tokens: the only source of colors, type and motion curves in the project.
+ * Colors belong to a look: the block below.
  */
 
 :root {
@@ -9,157 +9,11 @@
   /* Typography: SF Pro on Apple devices, self-hosted Inter elsewhere */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Inter', 'Segoe UI', Roboto, sans-serif;
 
-  --text-title-1: 1.75rem;      /* 28px */
-  --text-title-2: 1.375rem;     /* 22px */
-  --text-title-3: 1.25rem;      /* 20px */
   --text-body: 1.0625rem;       /* 17px */
-  --text-callout: 1rem;         /* 16px */
-  --text-subhead: 0.9375rem;    /* 15px */
-  --text-footnote: 0.8125rem;   /* 13px */
-  --text-caption: 0.75rem;      /* 12px */
-
-  --weight-semibold: 600;
-  --weight-bold: 700;
 
   --leading-tight: 1.2;
   --leading-normal: 1.47;
   --tracking-title: -0.02em;
-
-  /* Spacing: 4px grid */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-
-  /* Radii */
-  --radius-sm: 8px;   /* inputs, small buttons */
-  --radius-md: 12px;  /* buttons, grouped lists */
-  --radius-lg: 20px;  /* sheets, modals */
-  --radius-full: 999px;
-
-  /* Sizes */
-  --hit-target: 44px;
-
-  /* Motion */
-  --duration-fast: 150ms;
-  --duration: 250ms;
-}
-
-:root[data-calm] {
-  --duration-fast: 0ms;
-  --duration: 0ms;
-}
-
-/* Base */
-html {
-  font-family: var(--font-sans);
-  font-size: 100%;
-  line-height: var(--leading-normal);
-  color: var(--label);
-  background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  margin: 0;
-  font-size: var(--text-body);
-}
-
-h1, h2, h3 {
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-title);
-}
-
-:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
-  outline-offset: 2px;
-}
-
-/* The look of the game: every color, for the theme the page starts with. */
-:root, [data-theme="glass"] {
-  --accent: #2ee6ff;
-  --accent-contrast: #021219;
-  --accent-tint: rgb(46 230 255 / 0.14);
-  --amber: #ffb627;
-  --magenta: #ff4fd8;
-  --glow-accent: 0 0 6px rgb(46 230 255 / 0.85), 0 0 18px rgb(46 230 255 / 0.45);
-  --glow-amber: 0 0 6px rgb(255 182 39 / 0.85), 0 0 18px rgb(255 182 39 / 0.4);
-
-  --surface: #0d1622;
-  --surface-glass: rgb(9 16 26 / 0.86);
-  --steel: linear-gradient(180deg, #1c2a3b, #111b28);
-  --steel-raised: linear-gradient(180deg, #24364b, #16222f);
-
-  --label: #eef6ff;
-  --label-secondary: #a8bdd2;
-  --separator: #2a3d54;
-  --edge-neon: rgb(46 230 255 / 0.55);
-
-  --success: #4ff08a;
-  --warning: #ffb627;
-
-  --cell-bg: #172433;
-  --cell-seam: #060c14;
-  --magnet-bg: #1b2938;
-  --lane-pulse: #1d6b80;
-  --blocked-pulse: #6e2a35;
-  --parcel-a: #1fcbd5;
-  --parcel-b: #ffad1f;
-  --parcel-c: #d634d8;
-  --neon-a: #2ee6ff;
-  --neon-b: #ffb627;
-  --neon-c: #f04dff;
-  --star-empty: #6f859b;
-  --shadow-overlay: 0 0 0 1px rgb(46 230 255 / 0.25), 0 16px 48px rgb(0 0 0 / 0.6), 0 0 32px rgb(46 230 255 / 0.12);
-
-  /* Shades and tints of the palette above */
-  --accent-04: rgb(46 230 255 / 0.04);
-  --accent-15: rgb(46 230 255 / 0.15);
-  --accent-20: rgb(46 230 255 / 0.2);
-  --accent-25: rgb(46 230 255 / 0.25);
-  --accent-30: rgb(46 230 255 / 0.3);
-  --accent-35: rgb(46 230 255 / 0.35);
-  --accent-40: rgb(46 230 255 / 0.4);
-  --accent-45: rgb(46 230 255 / 0.45);
-  --accent-55: rgb(46 230 255 / 0.55);
-  --accent-70: rgb(46 230 255 / 0.7);
-  --accent-90: rgb(46 230 255 / 0.9);
-  --accent-edge: #06505c;
-  --amber-45: rgb(255 182 39 / 0.45);
-  --black: #000;
-  --board-rim: #0b1724;
-  --chest-lid: #ffcf5a;
-  --coin-dark: #b36b00;
-  --coin-rim: #ffe08a;
-  --coin-shine: #fff3c4;
-  --light-03: rgb(255 255 255 / 0.03);
-  --light-06: rgb(255 255 255 / 0.06);
-  --light-07: rgb(255 255 255 / 0.07);
-  --light-08: rgb(255 255 255 / 0.08);
-  --light-45: rgb(255 255 255 / 0.45);
-  --light-50: rgb(255 255 255 / 0.5);
-  --logo: #f2fdff;
-  --primary-border: #9df7ff;
-  --primary-bottom: #1ccbe8;
-  --primary-top: #74f1ff;
-  --shade-40: rgb(0 0 0 / 0.4);
-  --shade-45: rgb(0 0 0 / 0.45);
-  --shade-50: rgb(0 0 0 / 0.5);
-  --shade-55: rgb(0 0 0 / 0.55);
-  --star-40: rgb(255 197 61 / 0.4);
-  --star-45: rgb(255 197 61 / 0.45);
-  --steel-edge: #02060b;
-  --success-contrast: #04110a;
-  --title-glass: rgb(5 11 19 / 0.84);
-  --white: #fff;
-  --window-backdrop: rgb(2 6 12 / 0.72);
-  --window-bottom: #0b131e;
-  --window-top: #142133;
 }
 
 /* The look "Glass": one block per look. A second look adds [data-theme="night"] with the same names and nothing else changes. */
@@ -174,8 +28,6 @@ h1, h2, h3 {
  /* surfaces */
  --glass:linear-gradient(150deg,#ffffffeb,#ffffffad 48%,#ffffffcc);
  --glass-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 -1.5px 2px #ffffffd9,inset 0 -8px 14px -8px #6f86e040,0 0 0 1px #ffffff8c,0 14px 30px -12px #3a46a84d,0 2px 6px #3a46a81f;
- --panel:linear-gradient(150deg,#ffffffa6,#ffffff40 48%,#ffffff66);
- --panel-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 0 0 1px #ffffff80,0 24px 50px -20px #3a46a866;
  --card:linear-gradient(155deg,#fffffffa,#f4f4fff2 45%,#effbfff5);
  --raised:linear-gradient(#fff,#f3f5ff); --raised-edge:inset 0 1px 1px #fff,0 0 0 1px #ffffffb3,0 6px 14px -6px #3a46a85c;
  --well:#ffffffb3; --line:#16173a1a; --track:#16173a1f; --track-edge:inset 0 1px 2px #16173a26; --shade:#16173a54;
@@ -196,13 +48,13 @@ h1, h2, h3 {
  --gold-tile:linear-gradient(155deg,#fff3cd,#ffd76a 55%,#f9b62a); --gold-tile-edge:inset 0 1.5px 1px #fffbe9,inset 0 -8px 14px -8px #b8740066,0 0 0 1px #ffffff8c,0 12px 24px -10px #b8740080; --on-gold:#5b3600;
  --star:#ffb41f; --star-edge:#d08400; --star-glow:#f5a30080; --star-off:#16173a14; --star-off-edge:#16173a2e;
  --rays:#fff; --halo-1:#fffbe6; --halo-2:#ffe08ad9; --halo-3:#ffd05e73; --halo-4:#ffd05e00; --star-shadow:#c97f0059;
- --coin-1:#ffe08a; --coin-2:#ffbe2e; --coin-3:#ee9a05; --coin-edge:#b87400;
+ --coin-1:#ffe08a; --coin-2:#ffbe2e; --coin-3:#ee9a05; --coin-edge:#b87400; --coin-ring:#ffffff2e;
  /* pieces: the CSS side of the images, used for goals, dotted paths and glows */
  --a:#1e3bff; --b:#ff8a00; --c:#16c784; --x:#5f667c; --on-color:#fff;
  /* board */
  --lane-from:#ffffff40; --lane-to:#ffffffd9; --lane-edge:0 0 calc(var(--s)*.2) #fffc,inset 0 0 0 2px #fff; --lane-neutral:#3f5c92;
- --flash:#ffffff; --arrow-light:#fffc; --path-edge:#fff;
- --rocker:#c9cede; --rocker-off:#16173a8c; --rocker-on:linear-gradient(160deg,#4c5088,#16173a);
+ --flash:#ffffff; --path-edge:#fff;
+ --rocker:#c9cede; --rocker-off:#16173a8c; --rocker-on:linear-gradient(160deg,#4c5088,#16173a); --rocker-edge:inset 0 1px 1px #aab0e8b3;
  --focus:#16173a;
 }
 
@@ -210,7 +62,5 @@ h1, h2, h3 {
 :root {
   --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.5%, 1.09 26%, 1.084 30%, 1.02 42%, .996 52%, 1);
   --ease: cubic-bezier(.22, .8, .26, 1);
-  --launch: cubic-bezier(.45, 0, .7, .8);
   --s: 60px;
-  --m: 12px;
 }

@@ -31,7 +31,7 @@ Hra (`src/main.ts`) při otevření desky nejdřív načte tabulku a teprve pak 
 
 Normativní typy v `src/platform/contract.ts`. `src/platform/index.ts` exportuje asynchronní `createPlatform(): Promise<Platform>`. Bez Vite konfigurace je režim lokální. `VITE_PLATFORM=crazygames` nebo `poki` volí produkční adaptér; `VITE_CRAZYGAMES_LAUNCH=basic` zakáže oba typy reklam. Při chybě inicializace se hra rozběhne lokálně. Podpora žádosti není dostupnost konkrétního videa.
 
-Hra volá loading a gameplay metody ve správném okamžiku, páruje start/stop a blokuje vstupy během vlastního reklamního stavu. Adaptér normalizuje odpovědi a nevytváří žádné vlastní herní přechody. `record` dostává hotovou interní událost, portál ji přeloží jen na podporovaná měření.
+Hra volá loading a gameplay metody ve správném okamžiku, páruje start/stop a blokuje vstupy během vlastního reklamního stavu, tedy od žádosti. `requestAd(kind, onStarted)` zavolá povinné `onStarted` až ve chvíli, kdy se reklama opravdu začne přehrávat; teprve pak hra ztichne a po jakémkoli výsledku se zvuk vrátí. První `gameplayStart` po načtení odejde nejdřív s prvním dotykem nebo klávesou. Adaptér normalizuje odpovědi a nevytváří žádné vlastní herní přechody. `record` dostává hotovou interní událost, portál ji přeloží jen na podporovaná měření.
 
 V dev režimu může Playwright přes `window.__parcelTestPlatform` dodat řízený adaptér před otevřením stránky; produkční build tuto cestu nepoužívá. Testy řeší dynamickou viditelnost přes skutečnou událost DOM a přehrání přes řízené reklamní Promise.
 
