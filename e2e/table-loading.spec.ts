@@ -269,3 +269,25 @@ test.describe('pictures', () => {
     await expect.poll(pictures).toEqual(expect.arrayContaining(['star.webp', 'star-empty.webp', 'chest.webp', 'holder-w.webp', 'dock-c-n.webp', 'gate-open.webp']))
   })
 })
+
+test('a picture that has arrived counts even when the browser refuses to decode it', async ({ page }) => {
+  await prepare(page)
+  await page.addInitScript(() => {
+    // A hidden tab may refuse to decode a picture that came whole.
+    HTMLImageElement.prototype.decode = async function () {
+      await new Promise((settled) => {
+        this.addEventListener('load', settled)
+        this.addEventListener('error', settled)
+      })
+      throw new DOMException('Refused', 'EncodingError')
+    }
+  })
+  await page.goto('/')
+  const failed = await page.evaluate(async () => {
+    const boardModule = '/src/game/render/board.ts'
+    const { loadPictures } = await import(boardModule)
+    const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs='
+    return loadPictures([pixel, 'data:image/png;base64,broken'], 3000)
+  })
+  expect(failed).toEqual(['data:image/png;base64,broken'])
+})

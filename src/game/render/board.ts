@@ -96,11 +96,14 @@ export async function loadPictures(sources: readonly string[], timeoutMs: number
     const image = new Image()
     image.src = source
     let timer: number | undefined
+    // A hidden tab may put the decoding off or refuse it; a picture that has arrived counts all the same.
     const timeout = new Promise<void>((resolve, reject) => {
-      // A hidden tab may put the decoding off; a picture that has arrived counts all the same.
       timer = window.setTimeout(() => image.naturalWidth > 0 ? resolve() : reject(new Error(`${source} timed out`)), timeoutMs)
     })
-    await Promise.race([image.decode(), timeout]).finally(() => window.clearTimeout(timer))
+    const decoded = image.decode().catch((error: unknown) => {
+      if (image.naturalWidth === 0) throw error
+    })
+    await Promise.race([decoded, timeout]).finally(() => window.clearTimeout(timer))
   }))
   return sources.filter((_, index) => results[index].status === 'rejected')
 }
@@ -373,8 +376,6 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   }
 
   let revision = 0
-  let routeTimer: number | undefined
-  let switchTimer: number | undefined
   let knock: Animation | undefined
   const rideTime = (cells: number) => 140 + 70 * cells
   // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
@@ -386,6 +387,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     if (previous && !magnet) cancelDockAfterglows()
     knock?.cancel()
     let busy = 0
+    const rides: Animation[] = []
     let landing: { time: number; dx: number; dy: number } | undefined
     let docked: number | undefined
     for (const [piece, box] of pieces) {
@@ -407,7 +409,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       const [oldColumn, oldRow] = old < 0 ? [column, row] : cellPosition(old)
       if (motion !== 'ride') {
         const from = old < 0 ? { transform: 'scale(.5)', opacity: 0 } : { transform: `translate(calc(var(--cell) * ${oldColumn - column}), calc(var(--cell) * ${oldRow - row}))` }
-        box.animate([from, { transform: 'none', opacity: 1 }], { duration: motion, easing: 'ease-out' })
+        rides.push(box.animate([from, { transform: 'none', opacity: 1 }], { duration: motion, easing: 'ease-out' }))
         busy = Math.max(busy, motion)
         continue
       }
@@ -422,6 +424,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           { transform: `translate(calc(var(--cell) * ${mouthColumn - column}), calc(var(--cell) * ${mouthRow - row}))`, opacity: 1, offset: ride / (ride + 220) },
           { transform: `translate(calc(var(--cell) * ${mouthColumn - column + dx * 0.8}), calc(var(--cell) * ${mouthRow - row + dy * 0.8})) scale(.8)`, opacity: 0 },
         ], { duration: ride + 220, easing: 'cubic-bezier(.5, 0, .5, 1)', fill: 'forwards' })
+        rides.push(delivery)
         const afterglow = glows.get(magnet)?.animate([{ transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { delay: ride * 0.7, duration: 600, easing: 'cubic-bezier(.22, .8, .26, 1)' })
         if (afterglow) {
           dockAfterglows.add(afterglow)
@@ -438,7 +441,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         busy = Math.max(busy, ride + 220)
         docked = ride * 0.7
       } else if (old < 0) {
-        box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 120, easing: 'ease-out' })
+        rides.push(box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 120, easing: 'ease-out' }))
         busy = Math.max(busy, 120)
       } else {
         const cellsRidden = Math.abs(oldColumn - column) + Math.abs(oldRow - row)
@@ -447,12 +450,12 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         const at = (share: number, back = 0) => `translate(calc(var(--cell) * ${oldColumn - column + (column - oldColumn) * share - dx * back}), calc(var(--cell) * ${oldRow - row + (row - oldRow) * share - dy * back}))`
         // Arrival: a rebound by 6 % of a cell and the settle, 90 ms after the ride.
         const total = ride + 90
-        box.animate([
+        rides.push(box.animate([
           { transform: at(0), easing: 'cubic-bezier(.45, 0, .7, .8)' },
           { transform: at(1), offset: ride / total, easing: 'ease-out' },
           { transform: at(1, 0.06), offset: (ride + 45) / total, easing: 'ease-in-out' },
           { transform: at(1) },
-        ], { duration: total })
+        ], { duration: total }))
         busy = Math.max(busy, total)
         if (!landing || ride > landing.time) landing = { time: ride, dx, dy }
       }
@@ -469,21 +472,18 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         if (candidate.toggle !== undefined) button.dataset.polarity = isRepelling(state, candidate) ? 'push' : 'pull'
       }
     }
-    window.clearTimeout(switchTimer)
-    if (busy === 0) showSwitches()
-    else switchTimer = window.setTimeout(showSwitches, busy)
-    window.clearTimeout(routeTimer)
     // The dots of a pull stay under its ride, an undo shows none; once the pieces stand, they lead where the next pull does.
     riding = busy > 0 ? magnet : undefined
     if (riding && previous) drawLit(previous)
     else if (busy > 0) route.replaceChildren()
-    else drawLit(state)
-    if (busy > 0) {
-      routeTimer = window.setTimeout(() => {
-        riding = undefined
-        drawLit(state)
-      }, busy)
+    const stand = () => {
+      riding = undefined
+      showSwitches()
+      drawLit(state)
     }
+    if (busy === 0) stand()
+    // An animation starts with the first frame drawn, which a slow device draws late, so a timer would end before the ride does.
+    else void Promise.allSettled(rides.map((ride) => ride.finished)).then(() => { if (revision === turn) stand() })
     return { busy, docked }
   }
 
