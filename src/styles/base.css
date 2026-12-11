@@ -247,6 +247,10 @@ button:focus-visible, select:focus-visible { z-index: 4; }
 /* The short message: an ink pill 130 px above the bottom, 2.4 s. */
 .toast {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   left: 50%;
   bottom: calc(130px + env(safe-area-inset-bottom));
   z-index: 50;

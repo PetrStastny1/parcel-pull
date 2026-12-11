@@ -1,9 +1,9 @@
 import { GameAudio } from './game/audio.ts'
 import { dailyOffer, dailyRewards, localDate } from './game/daily.ts'
 import { isGateOpen, parcels, positionKey, pull, stars } from './game/logic/game.ts'
-import type { DistanceTable, Level, Magnet, Parcel, Side, State } from './game/logic/game.ts'
+import type { DistanceTable, Level, Magnet, State } from './game/logic/game.ts'
 import { createBoard } from './game/render/board.ts'
-import type { BoardLook, Copy, TutorialFeature } from './game/render/board.ts'
+import type { Copy, TutorialFeature } from './game/render/board.ts'
 import { freshRun, moveRun, undoRun } from './game/run.ts'
 import { canWatchHintVideo, hintVideoPauseMs, nextReward } from './game/rewards.ts'
 import type { SavedRun } from './game/run.ts'
@@ -18,8 +18,8 @@ import { levels, loadDistances } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
 import { actionButton, dialogContent, showToast } from './ui/dialog.ts'
-import { glassLook, setBackground, worldOf } from './ui/images.ts'
-import type { BoardSkin, Kind, ParcelSkin, Side as LookSide } from './ui/images.ts'
+import { setBackground, worldOf } from './ui/images.ts'
+import { boardLook } from './ui/looks.ts'
 import type { Pane } from './ui/dialog.ts'
 import { boardFit, panelRect, sceneRect } from './ui/scene.ts'
 import { renderLeave, renderNewGame } from './ui/screens/confirm.ts'
@@ -146,24 +146,8 @@ scenery.className = 'scenery'
 for (const layer of [backdrop, scenery]) layer.setAttribute('aria-hidden', 'true')
 app.append(backdrop, scenery, title.element, game, dialog)
 const portraitScreen = () => window.innerHeight > window.innerWidth * 1.05
-// The pieces and the frame come from the looks the player wears; the files are named only in the look map.
-function boardLook(): BoardLook {
-  const parcelSkin = Number(progress.equipped.parcel.split('-')[1]) as ParcelSkin
-  const boardSkin = Number(progress.equipped.board.split('-')[1]) as BoardSkin
-  const kind = (parcel: Parcel) => parcel.toLowerCase() as Kind
-  const side = (value: Side) => value.toLowerCase() as LookSide
-  return {
-    board: glassLook.board(boardSkin),
-    parcel: (parcel) => glassLook.parcel(parcelSkin, kind(parcel)),
-    dock: (parcel, edge) => glassLook.dock(kind(parcel), side(edge)),
-    holder: (edge) => glassLook.magnet(side(edge)),
-    crate: glassLook.crate,
-    wall: glassLook.wall,
-    switch: glassLook.switch,
-    gate: glassLook.gate,
-  }
-}
-const newBoard = () => createBoard(level, activate, { look: boardLook(), flipped: portraitScreen() })
+const wornLook = () => boardLook(progress.equipped.parcel, progress.equipped.board)
+const newBoard = () => createBoard(level, activate, { look: wornLook(), flipped: portraitScreen() })
 setBackground(worldOf(level.id))
 let board = newBoard()
 stage.append(board.element)
@@ -545,10 +529,17 @@ function endHintVideoPause() {
 }
 
 // Draws the open window again with the focus where it was.
-function refreshDialog() {
-  const focused = dialog.querySelector<HTMLElement>('[data-action]:focus')?.dataset.action
+// Draws the open window again with the scroll and the focus where they were; Safari does not focus a button on a tap,
+// so the caller may name the one the player pressed.
+function refreshDialog(pressed?: string) {
+  const focused = pressed ?? dialog.querySelector<HTMLElement>('[data-action]:focus')?.dataset.action
+  const listTop = dialog.querySelector('.dialog-details')?.scrollTop ?? 0
+  const dialogTop = dialog.scrollTop
   renderDialog()
-  if (focused) dialog.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus()
+  dialog.scrollTop = dialogTop
+  const list = dialog.querySelector('.dialog-details')
+  if (list) list.scrollTop = listTop
+  if (focused) dialog.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus({ preventScroll: true })
 }
 
 async function watchVideo() {
@@ -596,17 +587,41 @@ async function doubleCoins() {
     return
   }
   const outcome = await playAd('rewarded')
-  if (outcome === 'completed') doubledCoins = (await save({ doubleCoins: claim })).doubled
-  else doublingFailed = true
+  let doubled = 0
+  if (outcome === 'completed') {
+    rewardedWatched = true
+    doubled = (await save({ doubleCoins: claim })).doubled
+    doubledCoins = doubled
+  }
+  // A video that ends badly, or one whose claim lapsed meanwhile, pays nothing and says so.
+  doublingFailed = doubled === 0
+  justDoubled = doubled > 0
   screen = 'won'
   updateAudio()
+  renderDialog()
+  justDoubled = false
+  if (doubled > 0) {
+    audio.play('daily')
+    vibrate(20)
+  } else {
+    showToast(copy('videoUnavailable'))
+  }
+}
+
+// The chest's coins were paid with the win; the card only shows them.
+function openChest() {
+  if (screen !== 'won' || wonView !== 'stars') return
+  wonView = 'chest'
+  celebrate = true
+  audio.play('chest')
+  vibrate(20)
   renderDialog()
 }
 
 async function nextLevel() {
   if (screen !== 'won' || document.hidden) return
   const next = level.id + 1
-  if (platform.supportsAd('interstitial')) await playAd('interstitial')
+  if (platform.supportsAd('interstitial') && !rewardedWatched) await playAd('interstitial')
   await enter(next, true)
 }
 
@@ -734,30 +749,38 @@ function renderScreen(pane: Pane) {
         upcoming: candidate === upcoming,
       })), (id) => void enter(id))
     }
-    case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id), close: back })
+    case 'shop': return renderShop(pane, progress, { choose: (id) => void chooseLook(id) })
     case 'loadFailed': return renderLoadFailed(pane, { retry: retryEntry, levels: () => openLevels('loadFailed') })
     case 'won': {
-      const final = isFinal()
       const completed = Object.keys(progress.results).length
+      const waiting = chestJustOpened && wonView === 'stars'
       return renderWon(pane, {
-        stars: final ? earnedStars() : stars(level, run.history.length),
-        starCount: final ? maximum * 3 : 3,
+        view: wonView,
+        language,
+        stars: stars(level, run.history.length),
         moves: run.history.length,
-        streak: progress.streak,
-        coins: progress.coins,
+        threeStarsAt: level.minimum,
+        starTotal: earnedStars(),
+        starMaximum: maximum * 3,
         earnedCoins: wonCoins,
         doubledCoins,
+        balance: progress.coins - (waiting ? chestCoins : 0),
         doubling: canDoubleCoins() ? progress.doubling?.coins : undefined,
-        videoFailed: doublingFailed,
+        chestCoins,
+        chestWaiting: waiting,
         nextLook: nextReward(progress.owned),
-        chestCoins: chestJustOpened ? chestCoins : undefined,
         levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
-        hasNext: !final && level.id < unlockedLevel(progress, maximum),
-        confetti: celebrate && !calm(),
+        streak: progress.streak,
+        hasNext: !isFinal() && level.id < unlockedLevel(progress, maximum),
+        celebrate,
+        justDoubled,
       }, {
         next: () => void nextLevel(),
+        openChest,
+        finish: () => { wonView = 'final'; renderDialog() },
         replay: () => void enter(level.id, true),
         levels: () => openLevels('won'),
+        home: openMenu,
         double: () => void doubleCoins(),
         shop: () => openShop('won'),
       })
@@ -777,7 +800,7 @@ function renderDialog(focus = true) {
   }
   if (onTitle) renderTitle(false)
   const screenTitle: Record<Exclude<Screen, 'game' | 'menu' | 'loading'>, MessageKey> = {
-    pause: 'pause', settings: 'settings', levels: 'levels', won: isFinal() ? 'gameWon' : 'levelWon', hint: 'hint', ad: 'adWaiting',
+    pause: 'pause', settings: 'settings', levels: 'levels', won: wonView === 'final' ? 'gameWon' : wonView === 'chest' ? 'chestTitle' : 'levelWon', hint: 'hint', ad: 'adWaiting',
     levelLoading: 'levelLoading', loadFailed: 'levelLoadFailed', leave: 'leaveLevel', newGame: 'newGameTitle', daily: 'dailyReward',
     shop: 'shop',
   }
@@ -785,7 +808,7 @@ function renderDialog(focus = true) {
   const { details, actions: buttons } = dialogContent(dialog, copy, screenTitle[screen], { count: level.id }, {
     dismiss: dialogDismissals[screen] ? dismissDialog : undefined,
     // The arrow names the step back when another window waits underneath; over the board or the title the cross is enough.
-    back: (screen === 'settings' || screen === 'levels' || screen === 'shop') && returnTo !== 'menu' && returnTo !== 'game' ? back : undefined,
+    back: screen === 'shop' || ((screen === 'settings' || screen === 'levels') && returnTo !== 'menu' && returnTo !== 'game') ? back : undefined,
   })
   const add = (key: MessageKey, handler: () => void, primary = false) => {
     const button = actionButton(copy(key), unlessSaving(handler), primary)
@@ -830,6 +853,7 @@ function openLevels(from: LevelPickerSource, opener: MessageKey = 'levels') {
 }
 
 function openShop(from: 'menu' | 'won') {
+  resetShopPick()
   returnTo = from
   returnAction = 'shop'
   screen = 'shop'
@@ -840,9 +864,13 @@ function openShop(from: 'menu' | 'won') {
 async function chooseLook(id: string) {
   if (screen !== 'shop' || updatingRun) return
   updatingRun = true
-  await save({ buyItem: id, equipItem: id })
+  const { purchased } = await save({ buyItem: id, equipItem: id })
   updatingRun = false
-  refreshDialog()
+  if (purchased) {
+    audio.play('chest')
+    vibrate(20)
+  }
+  refreshDialog(id)
 }
 
 function openSettings(from: 'menu' | 'pause') {
@@ -1010,6 +1038,8 @@ async function enter(id: number, reset = false) {
   activeDuration = 0
   campaignJustCompleted = false
   chestJustOpened = false
+  wonView = 'stars'
+  rewardedWatched = false
   wonClaim = undefined
   updatingRun = false
   onTitle = false
@@ -1056,7 +1086,6 @@ function finishAnimation(playWin = true) {
     const earned = stars(level, run.history.length)
     for (let index = 0; index < earned; index++) audio.play('star', 0.75 + 0.15 + index * 0.16)
     vibrate([15, 60, 15])
-    if (chestJustOpened) audio.play('chest', 0.7)
     if (!calm()) {
       winFlashing = true
       board.flash(750)
@@ -1111,6 +1140,8 @@ async function activate(magnet: Magnet) {
 
   if (result) {
     chestJustOpened = chest
+    wonView = 'stars'
+    rewardedWatched = false
     wonCoins = starCoins
     doubledCoins = 0
     wonClaim = progress.doubling?.id

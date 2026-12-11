@@ -97,10 +97,10 @@ function coinPicture() {
 }
 
 // The coins fill in from zero.
-function countUp(element: HTMLElement, to: number, duration: number) {
-  const started = performance.now()
+function countUp(element: HTMLElement, to: number, duration: number, delay: number) {
+  const started = performance.now() + delay
   const step = (now: number) => {
-    const part = Math.min(1, (now - started) / duration)
+    const part = Math.min(1, Math.max(0, (now - started) / duration))
     element.textContent = `+${Math.round(to * (1 - (1 - part) ** 3))}`
     if (part < 1 && element.isConnected) requestAnimationFrame(step)
   }
@@ -111,16 +111,19 @@ function countUp(element: HTMLElement, to: number, duration: number) {
 function trophy(result: WonResult, { copy }: Pane) {
   const element = document.createElement('div')
   element.className = 'won-trophy'
+  const box = document.createElement('div')
+  box.className = 'won-trophy-box'
+  element.append(box)
   if (result.view === 'chest') {
-    element.dataset.kind = 'chest'
+    box.dataset.kind = 'chest'
     element.setAttribute('aria-hidden', 'true')
-    element.append(picture(glassLook.chest(true)))
+    box.append(picture(glassLook.chest(true)))
     return element
   }
   const earned = result.view === 'final' ? 3 : result.stars
   element.setAttribute('role', 'img')
   element.setAttribute('aria-label', copy('stars', { count: earned }))
-  starSlots.forEach((rank, slot) => element.append(picture(glassLook.star(rank <= earned), `star-${slot + 1}`)))
+  starSlots.forEach((rank, slot) => box.append(picture(glassLook.star(rank <= earned), `star-${slot + 1}`)))
   return element
 }
 
@@ -149,7 +152,7 @@ function pills({ copy }: Pane, result: WonResult) {
   if (gained > 0) {
     const amount = figure(`+${gained}`, 'won-gain')
     if (result.justDoubled) amount.classList.add('won-doubled')
-    if (result.celebrate && !calm()) countUp(amount, gained, result.view === 'chest' ? 600 : 900)
+    if (result.celebrate && !calm()) countUp(amount, gained, result.view === 'chest' ? 600 : 900, result.view === 'chest' ? 150 : 500)
     coins.append(amount, note(copy('youHave', { count: balance })))
   } else {
     coins.append(figure(balance))
