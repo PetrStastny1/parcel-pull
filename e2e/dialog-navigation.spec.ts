@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
 import { levels } from '../src/levels/index.ts'
 import { shortestRoute } from '../tools/solver/solve.ts'
 import { expect, test } from './fixtures.ts'
@@ -197,7 +198,7 @@ test('returns from settings to the same board and leaves it with storage denied'
     })
   })
   await page.goto('/')
-  await expect(page.getByText("Progress won't save")).toBeVisible()
+  await expect(page.getByText(en.progressUnavailable)).toBeVisible()
   await button(page, 'Play').click()
   await magnet(page, 'W1A').click()
   await dialogButton(page, 'Levels').click()

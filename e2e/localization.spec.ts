@@ -1,3 +1,5 @@
+import cs from '../src/i18n/cs.json' with { type: 'json' }
+import en from '../src/i18n/en.json' with { type: 'json' }
 import { expect, test } from './fixtures.ts'
 import { seed } from './saves.ts'
 
@@ -58,12 +60,12 @@ test('uses settings in memory when storage is unavailable', async ({ page }) => 
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Storage is blocked', 'SecurityError') } })
   })
   await page.goto('/')
-  await expect(page.getByText("Progress won't save")).toBeVisible()
+  await expect(page.getByText(en.progressUnavailable)).toBeVisible()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByLabel('Language').selectOption('cs')
   await expect(page.locator('html')).toHaveAttribute('lang', 'cs')
   await page.locator('.dialog-close').click()
-  await expect(page.getByText('Postup se neuloží')).toBeVisible()
+  await expect(page.getByText(cs.progressUnavailable)).toBeVisible()
   await page.getByRole('button', { name: 'Hrát' }).click()
   await page.locator('[data-magnet="W1A"]').click()
   await expect(page.locator('.moves')).toHaveText('Tahů: 1')
@@ -98,7 +100,7 @@ test('warns at startup when storage is readable but writes exceed its quota', as
     Storage.prototype.setItem = () => { throw new DOMException('Storage is full', 'QuotaExceededError') }
   })
   await page.goto('/')
-  await expect(page.getByText("Progress won't save")).toBeVisible()
+  await expect(page.getByText(en.progressUnavailable)).toBeVisible()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const dock = page.locator('[data-magnet="W1A"]')
   await dock.click()
