@@ -35,7 +35,7 @@ function starRow(count: number) {
 function levelTile(copy: Copy, entry: LevelEntry, enter: (id: number) => void) {
   const tile = document.createElement('button')
   tile.type = 'button'
-  tile.className = 'level'
+  tile.className = 'level-tile'
   tile.dataset.level = String(entry.id)
   tile.disabled = !entry.open
   tile.setAttribute('aria-label', copy(entry.open ? 'levelEntry' : 'lockedLevel', { count: entry.id, stars: entry.stars }))
@@ -144,7 +144,7 @@ export function createLevelsScreen() {
   }
 
   function focus() {
-    const target = grid.querySelector<HTMLElement>('.upcoming-level') ?? grid.querySelector<HTMLElement>('.level:enabled') ??
+    const target = grid.querySelector<HTMLElement>('.upcoming-level') ?? grid.querySelector<HTMLElement>('.level-tile:enabled') ??
       tabs.querySelector<HTMLElement>('[aria-selected="true"]')
     target?.focus()
   }

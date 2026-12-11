@@ -53,7 +53,7 @@
   gap: 10px;
   min-height: 0;
 }
-.level {
+.level-tile {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -71,19 +71,28 @@
   transition: transform .28s var(--spring);
 }
 @media (hover: hover) {
-  .level:hover:enabled { filter: brightness(1.05); transform: translateY(-1px); }
+  .level-tile:hover:enabled { filter: brightness(1.05); transform: translateY(-1px); }
 }
-.level:active:enabled { transform: scale(.95); filter: brightness(.96); transition-duration: .09s; }
+.level-tile:active:enabled { transform: scale(.95); filter: brightness(.96); transition-duration: .09s; }
 .level-stars { display: flex; gap: 1px; }
-.level-stars .icon, .level > .icon { --icon-size: 20px; }
-.level.perfect { background: var(--gold-tile); box-shadow: var(--gold-tile-edge); color: var(--on-gold); }
-.level.perfect .icon[data-icon='star'] { fill: var(--on-color); }
+.level-stars .icon, .level-tile > .icon { --icon-size: 20px; }
+.level-tile.perfect { background: var(--gold-tile); box-shadow: var(--gold-tile-edge); color: var(--on-gold); }
+.level-tile.perfect .icon[data-icon='star'] { fill: var(--on-color); }
 .upcoming-level { background: var(--go); box-shadow: var(--go-edge); color: var(--on-go); }
 .upcoming-level .icon { fill: currentColor; stroke: none; }
-.level:disabled { color: var(--ink-off); opacity: .62; box-shadow: none; }
+.level-tile:disabled { color: var(--ink-off); opacity: .62; box-shadow: none; }
 
 @media (max-width: 339px) {
   .levels-screen { --edge: 8px; }
+}
+
+/* A short portrait window: tighter, so that five rows of tiles keep their content. */
+@media (max-aspect-ratio: 20/21) and (max-height: 560px) {
+  .levels-screen { --edge: 8px; }
+  .world-name { font-size: 16px; }
+  .level-grid { gap: 6px; }
+  .level-tile { gap: 2px; border-radius: 16px; font-size: 22px; }
+  .level-stars .icon, .level-tile > .icon { --icon-size: 14px; }
 }
 
 /* Landscape: back, the worlds and the stars in one bar, then five by four. */
@@ -111,8 +120,8 @@
     grid-template: repeat(4, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
     gap: clamp(8px, 1.8svh, 20px);
   }
-  .level { gap: clamp(6px, 1.3svh, 14px); border-radius: 30px; font-size: clamp(34px, 5svh, 58px); }
-  .level-stars .icon, .level > .icon { --icon-size: clamp(24px, 3.4svh, 40px); }
+  .level-tile { gap: clamp(6px, 1.3svh, 14px); border-radius: 30px; font-size: clamp(34px, 5svh, 58px); }
+  .level-stars .icon, .level-tile > .icon { --icon-size: clamp(24px, 3.4svh, 40px); }
   .world em { display: block; font-style: normal; }
   .world b { display: flex; align-items: center; gap: 4px; font-size: .9em; font-weight: 600; }
   .world b .icon { --icon-size: 18px; }
@@ -125,8 +134,8 @@
   .world::before { inset: -8px 0; }
   .world em, .world b { display: none; }
   .world span { display: inline; }
-  .level { border-radius: 18px; gap: 3px; font-size: 24px; }
-  .level-stars .icon, .level > .icon { --icon-size: 18px; }
+  .level-tile { border-radius: 18px; gap: 3px; font-size: 24px; }
+  .level-stars .icon, .level-tile > .icon { --icon-size: 18px; }
 }
 @media (min-aspect-ratio: 20/21) and (min-height: 560px) {
   .world { font-size: clamp(15px, 1.9svh, 22px); }

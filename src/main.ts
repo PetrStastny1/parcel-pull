@@ -1341,7 +1341,11 @@ game.addEventListener('keydown', (event) => {
 })
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && screen === 'levels' && !event.repeat) escape()
+  if (event.key === 'Escape' && screen === 'levels') {
+    // The window that opens under the picker must not take this same key press as its own Escape.
+    event.preventDefault()
+    if (!event.repeat) escape()
+  }
 })
 document.addEventListener('keydown', () => { keyboardInput = true }, true)
 // The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.

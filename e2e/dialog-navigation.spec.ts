@@ -139,6 +139,9 @@ for (const { locale, labels, viewport, method } of cases) {
       await button(page, labels.levels).click()
       await button(page, labels.back).click()
       await expect(button(page, labels.levels)).toBeFocused()
+      // Both ways back land on the pause window the picker was opened from.
+      await expect(page.getByRole('dialog', { name: labels.pause })).toBeVisible()
+      await dialogButton(page, labels.continue).click()
       await expect(page.getByRole('dialog')).toBeHidden()
 
       // Menu from a board in play asks first; staying keeps the move, leaving starts the board over.
@@ -185,6 +188,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(button(page, labels.continue)).toBeFocused()
 
       await button(page, labels.levels).click()
+      await page.getByRole('tab', { name: /1–20/ }).click()
       await page.locator('[data-level="1"]').click()
       await magnet(page, 'W1A').click()
       await button(page, labels.next).click()

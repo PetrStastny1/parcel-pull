@@ -123,7 +123,9 @@ test('the end of the campaign with missing stars asks to get more', async ({ pag
   const finale = page.getByRole('dialog', { name: en.gameWon })
   await expect(finale.getByLabel('Stars: 299')).toBeVisible()
   await finale.getByRole('button', { name: en.fillStars }).click()
-  await expect(page.locator('[data-level="1"]')).toBeVisible()
+  // The picker is one world of twenty, opened on the last level of the finished campaign.
+  await expect(page.getByRole('region', { name: en.levels })).toBeVisible()
+  await expect(page.locator('[data-level="100"]')).toBeVisible()
 })
 
 for (const viewport of [
