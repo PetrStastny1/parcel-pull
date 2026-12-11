@@ -17,7 +17,7 @@ import type { Language, MessageKey } from './i18n/index.ts'
 import { levels, loadDistances, tutorialLevels } from './levels/index.ts'
 import { createPlatform } from './platform/index.ts'
 import type { AdKind, AdOutcome, Platform } from './platform/contract.ts'
-import { actionButton, dialogContent } from './ui/dialog.ts'
+import { actionButton, dialogContent, showToast } from './ui/dialog.ts'
 import { setBackground, worldOf } from './ui/images.ts'
 import type { Pane } from './ui/dialog.ts'
 import { gameLayout, panelRect, sceneRect } from './ui/scene.ts'
@@ -28,10 +28,11 @@ import { createHud } from './ui/screens/hud.ts'
 import { renderLevels } from './ui/screens/levels.ts'
 import { renderPause } from './ui/screens/pause.ts'
 import { renderSettings } from './ui/screens/settings.ts'
-import { renderShop } from './ui/screens/shop.ts'
+import { renderShop, resetShopPick } from './ui/screens/shop.ts'
 import { renderLoadFailed } from './ui/screens/status.ts'
 import { createTitleScreen } from './ui/screens/title.ts'
 import { renderWon } from './ui/screens/won.ts'
+import type { WonView } from './ui/screens/won.ts'
 import './styles/tokens.css'
 import './styles/images.css'
 import './styles/base.css'
@@ -57,7 +58,7 @@ const dialogDismissals: Partial<Record<Screen, () => void>> = {
   leave: stay,
   newGame: cancelNewGame,
 }
-const menuScreens: readonly Screen[] = ['pause', 'settings', 'levels', 'won']
+const menuScreens: readonly Screen[] = ['pause', 'settings', 'levels']
 // Desktop Chrome has vibrate() without a motor, so the switch appears only on touch devices that offer the call.
 const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches
 
@@ -96,6 +97,11 @@ let activeSince: number | undefined
 let activeDuration = 0
 let campaignJustCompleted = false
 let chestJustOpened = false
+// Which card of the win is on screen: its stars, then the chest, and at the campaign's end the finale.
+let wonView: WonView = 'stars'
+let justDoubled = false
+// A watched video stands for the ad of this win, so the next level does not ask for another one.
+let rewardedWatched = false
 let wonCoins = 0
 let doubledCoins = 0
 // The doubling claim of the win on screen; another tab's newer win has another id and is not this window's to double.

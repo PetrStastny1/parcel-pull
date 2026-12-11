@@ -188,5 +188,7 @@
   "parcelC": "Green diamond parcel",
   "dockA": "Circle dock",
   "dockB": "Triangle dock",
-  "dockC": "Diamond dock"
+  "dockC": "Diamond dock",
+  "movesLabel": "Moves",
+  "ofCount": "of {count}"
 }
