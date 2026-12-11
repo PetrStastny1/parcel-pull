@@ -3,7 +3,12 @@ import type { Level } from '../../game/logic/game.ts'
 import { createBoard } from '../../game/render/board.ts'
 import type { BoardLook, Copy } from '../../game/render/board.ts'
 import { parseBoard } from '../../levels/boards.ts'
-import { actionButton, pill, toolButton } from '../dialog.ts'
+import { actionButton, pill } from '../dialog.ts'
+import { icon } from '../icons.ts'
+import type { IconName } from '../icons.ts'
+import { glassLook } from '../images.ts'
+import type { ShopImage } from '../images.ts'
+import { lookNames } from '../looks.ts'
 
 // The small board of the title: one parcel rides into its dock, again and again.
 const previewLevel: Level = { ...parseBoard(0, ['B..', '..C', '.A#'], ['N2A', 'E1B', 'W2C', 'S3']), minimum: 1 }
@@ -20,6 +25,10 @@ export type TitleState = {
   starTotal: number
   streak: number
   coins: number
+  // Levels until the next chest; none once the whole campaign is done.
+  levelsToChest: number | undefined
+  // The look the coins are saved up for; none once every look is owned.
+  nextLook: { id: string; price: number } | undefined
   notice: string
 }
 
@@ -54,22 +63,69 @@ function pills(copy: Copy, state: TitleState) {
   return [stars, streak, coins]
 }
 
+// What comes next stands beside the board: the picture, the name, a bar and a few words.
+function ahead(picture: string, name: string, part: number, text: string) {
+  const card = document.createElement('div')
+  card.className = 'title-ahead'
+  const image = document.createElement('img')
+  image.src = picture
+  image.alt = ''
+  const label = document.createElement('b')
+  label.textContent = name
+  const meter = document.createElement('div')
+  meter.className = 'meter'
+  meter.setAttribute('aria-hidden', 'true')
+  const fill = document.createElement('i')
+  fill.style.setProperty('--part', String(part))
+  meter.append(fill)
+  const detail = document.createElement('span')
+  detail.textContent = text
+  card.append(image, label, meter, detail)
+  return card
+}
+
+function chestCard(copy: Copy, count: number) {
+  const key = count === 1 ? 'chestInOne' : count < 5 ? 'chestInFew' : 'chestIn'
+  return ahead(glassLook.chest(false), copy('chest'), 1 - count / 10, copy(key, { count }))
+}
+
+function lookCard(copy: Copy, look: { id: string; price: number }, coins: number) {
+  const owned = Math.min(coins, look.price)
+  return ahead(glassLook.shop(look.id as ShopImage), copy(lookNames[look.id]), owned / look.price, copy('nextLookCoins', { count: owned, price: look.price }))
+}
+
+// A round glass key with its name below.
+function toolKey(name: IconName, label: string, action: string, handler: () => void) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'title-tool'
+  button.dataset.action = action
+  const key = document.createElement('span')
+  key.className = 'key'
+  key.append(icon(name))
+  const text = document.createElement('span')
+  text.textContent = label
+  button.append(key, text)
+  button.addEventListener('click', handler)
+  return button
+}
+
 export function createTitleScreen() {
   const element = document.createElement('section')
   element.className = 'title-screen'
   element.hidden = true
   element.setAttribute('aria-labelledby', 'title-logo')
-  element.innerHTML = `<div class="title-panel">
-    <h1 class="title-logo" id="title-logo"></h1>
-    <div class="title-pills"></div>
-    <div class="title-play"></div>
-    <div class="title-tools"></div>
-    <p class="title-notice" role="status"></p>
-  </div>
+  element.innerHTML = `<div class="title-pills"></div>
+  <h1 class="title-logo" id="title-logo"></h1>
   <div class="title-stage" aria-hidden="true" inert></div>
+  <div class="title-aheads"></div>
+  <div class="title-play"></div>
+  <div class="title-tools"></div>
+  <p class="title-notice" role="status"></p>
   <div class="title-wait" role="progressbar"><div class="meter"><i></i></div></div>`
   const logo = element.querySelector<HTMLElement>('.title-logo')!
   const pillRow = element.querySelector<HTMLElement>('.title-pills')!
+  const aheads = element.querySelector<HTMLElement>('.title-aheads')!
   const play = element.querySelector<HTMLElement>('.title-play')!
   const tools = element.querySelector<HTMLElement>('.title-tools')!
   const notice = element.querySelector<HTMLElement>('.title-notice')!
@@ -82,9 +138,11 @@ export function createTitleScreen() {
     wait.setAttribute('aria-label', copy('loading'))
     notice.textContent = state.notice
     notice.hidden = state.loading || !state.notice
-    for (const part of [pillRow, play, tools]) part.replaceChildren()
+    for (const part of [pillRow, aheads, play, tools]) part.replaceChildren()
     if (state.loading) return
     pillRow.append(...pills(copy, state))
+    if (state.levelsToChest !== undefined) aheads.append(chestCard(copy, state.levelsToChest))
+    if (state.nextLook) aheads.append(lookCard(copy, state.nextLook, state.coins))
     const action = state.started ? 'continue' : 'play'
     const main = actionButton(copy(action), handlers.play, true)
     main.dataset.action = action
@@ -96,14 +154,11 @@ export function createTitleScreen() {
       main.setAttribute('aria-description', copy('level', { count: state.nextLevel }))
     }
     play.append(main)
-    const add = (name: 'levels' | 'shop' | 'settings', handler: () => void) => {
-      const tool = toolButton(name === 'settings' ? 'tune' : name, copy(name), handler)
-      tool.dataset.action = name
-      tools.append(tool)
-    }
-    add('levels', handlers.levels)
-    add('shop', handlers.shop)
-    add('settings', handlers.settings)
+    tools.append(
+      toolKey('tune', copy('settings'), 'settings', handlers.settings),
+      toolKey('levels', copy('levels'), 'levels', handlers.levels),
+      toolKey('shop', copy('shop'), 'shop', handlers.shop),
+    )
   }
 
   let timers: number[] = []

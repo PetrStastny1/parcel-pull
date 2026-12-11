@@ -680,6 +680,8 @@ function renderTitle(focus: boolean) {
     starTotal: maximum * 3,
     streak: progress.streak,
     coins: progress.coins,
+    levelsToChest: completed < maximum ? chestInterval - completed % chestInterval : undefined,
+    nextLook: nextReward(progress.owned),
     notice: storageAvailable ? '' : copy('progressUnavailable'),
   }, {
     play: unlessSaving(continueGame),

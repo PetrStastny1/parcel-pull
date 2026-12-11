@@ -1,56 +1,75 @@
-/* The title: a glass panel on the left and the small board on the right; on a portrait phone the same parts stack in one column. */
+/* The title: the pills at the top, the logo, the small board, the green way in and three round keys. Portrait stacks them; landscape puts the logo on top, the board in the middle and the keys in the bottom corners. */
 .title-screen {
-  --edge: min(28px, 3.2svh);
-  --side: clamp(300px, 25vw, 360px);
+  --edge: 12px;
+  --key: 64px;
+  /* Until the token lands from the game package (STYLE: --halo). */
+  --halo: 0 0 2px #fff, 0 0 8px #fffffff2, 0 0 22px #ffffffcc, 0 0 44px #ffffff99;
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr) auto auto auto auto;
   gap: var(--edge);
-  padding: var(--edge);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
-.title-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  min-width: 0;
-  padding: 20px;
-  border-radius: 34px;
-}
+.title-pills { grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.title-pills .pill { flex: none; padding: 0 14px; }
+.pill small { color: var(--ink-2); font-size: 14px; font-weight: 550; letter-spacing: 0; }
+.title-pills .streak-pill .icon { color: var(--flame); }
+.title-pills .coin { width: 22px; height: 22px; }
+
 .title-logo {
+  grid-row: 3;
   margin: 0;
-  padding: 18px 0 6px;
-  font-size: min(66px, calc((var(--side) - 40px) / 4.5));
+  padding: 4px 0 12px;
+  font-size: 60px;
   font-weight: 750;
   letter-spacing: -.035em;
   line-height: 1;
   text-align: center;
   white-space: nowrap;
+  text-shadow: var(--halo);
 }
-.title-pills { display: flex; gap: 8px; }
-.title-pills .pill { flex: 1; min-width: 0; padding: 0 8px; }
-.pill small { color: var(--ink-2); font-size: 14px; font-weight: 550; letter-spacing: 0; }
-.title-pills small { display: none; }
-.title-pills .streak-pill .icon { color: var(--flame); }
-.title-pills .coin { width: 22px; height: 22px; }
-
+.title-play { grid-row: 4; }
 .title-play .primary { width: 100%; }
 .title-play small { font-size: 19px; font-weight: 700; }
-.title-tools { display: flex; flex-direction: column; gap: 10px; }
-.title-tools .tool {
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 60px;
-  padding: 0 24px;
-  border-radius: 30px;
-  font-size: 18px;
+.title-tools { grid-row: 5; display: flex; justify-content: center; gap: 30px; padding-top: 8px; }
+.title-notice { grid-row: 6; margin: -4px 0 0; color: var(--ink-2); font-size: 14px; font-weight: 550; text-align: center; text-shadow: var(--halo); }
+
+.title-tool {
+  display: grid;
+  justify-items: center;
+  gap: 11px;
+  min-width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  line-height: 1;
+  text-shadow: var(--halo);
 }
-.title-notice { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 550; text-align: center; }
+.title-tool .key {
+  display: grid;
+  place-items: center;
+  width: var(--key);
+  height: var(--key);
+  border-radius: 50%;
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+  transition: transform .28s var(--spring);
+}
+.title-tool .icon { --icon-size: calc(var(--key) * .4); }
+@media (hover: hover) {
+  .title-tool:hover .key { filter: brightness(1.05); transform: translateY(-1px); }
+}
+.title-tool:active .key { transform: scale(.95); filter: brightness(.96); transition-duration: .09s; }
 
 .title-stage {
   --cell: 60px;
+  grid-row: 2;
   position: relative;
   min-height: 0;
   min-width: 0;
@@ -62,57 +81,84 @@
   top: calc(50% - (var(--rows) * .5 + .1) * var(--cell));
 }
 
+.title-aheads { display: contents; }
+.title-ahead { display: none; }
 .title-wait { display: none; }
 
 /* The first seconds: the logo and a bar that has no end. */
 .title-screen[data-loading='true'] {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
   place-content: center;
   justify-items: center;
   gap: 20px;
 }
-.title-screen[data-loading='true'] .title-panel { padding: 0; background: none; box-shadow: none; }
-.title-screen[data-loading='true'] :is(.title-pills, .title-play, .title-tools, .title-stage) { display: none; }
+.title-screen[data-loading='true'] :is(.title-pills, .title-play, .title-tools, .title-stage, .title-aheads) { display: none; }
+.title-screen[data-loading='true'] .title-logo { grid-row: auto; grid-area: auto; padding: 0; }
 .title-screen[data-loading='true'] .title-wait { display: block; width: min(260px, 70vw); }
 .title-wait .meter { margin: 0; }
 .title-wait .meter > i { width: 40%; transform: none; transition: none; animation: title-wait 1.3s var(--ease) infinite; }
 @keyframes title-wait { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
-/* Portrait phone: numbers on top, the board, then the name, the way in and the tools by the thumb. */
-@media (max-aspect-ratio: 20/21) {
-  .title-screen {
-    --edge: 12px;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 48px minmax(0, 1fr) auto auto auto;
-    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  }
-  .title-panel { display: contents; }
-  .title-pills { grid-row: 1; justify-content: space-between; }
-  .title-pills .pill { flex: none; padding: 0 14px; }
-  .title-pills small { display: inline; }
-  .title-stage { grid-row: 2; }
-  .title-logo { grid-row: 3; padding: 4px 0 12px; font-size: 60px; }
-  .title-play { grid-row: 4; }
-  .title-tools { grid-row: 5; flex-direction: row; gap: 8px; }
-  .title-tools .tool { flex: 1; flex-direction: column; justify-content: center; gap: 7px; min-height: 80px; padding: 0 8px; border-radius: 26px; font-size: 15px; }
-  .title-notice { grid-row: 6; margin-top: -4px; }
-  .title-screen[data-loading='true'] { grid-template-rows: none; }
-  .title-screen[data-loading='true'] .title-logo { grid-row: auto; padding: 0; }
+/* A narrow phone keeps the keys closer. */
+@media (max-width: 339px) {
+  .title-screen { --key: 46px; }
+  .title-tools { gap: 12px; }
+}
+@media (min-width: 600px) and (min-height: 900px) and (max-aspect-ratio: 20/21) {
+  .title-screen { --key: 76px; }
+  .title-tool { font-size: 17px; }
 }
 
-/* Low landscape window: a narrower panel, the same parts in smaller sizes. */
+/* Landscape: the logo on top, the board in the middle, the green button at the bottom centre, the settings key at the bottom left, levels and shop at the bottom right. */
+@media (min-aspect-ratio: 20/21) {
+  .title-screen {
+    --edge: min(28px, 3.2svh);
+    --key: clamp(50px, 8svh, 92px);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0 var(--edge);
+    padding: var(--edge) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  }
+  .title-pills { grid-area: 1 / 1 / 2 / 4; justify-content: flex-start; align-self: start; min-height: 48px; }
+  .title-pills .coins-pill { margin-left: auto; }
+  .title-logo { grid-area: 1 / 1 / 2 / 4; justify-self: center; padding: 0; font-size: clamp(34px, 9.4svh, 112px); pointer-events: none; }
+  .title-stage { grid-area: 2 / 1 / 3 / 4; }
+  .title-play { grid-area: 3 / 2; align-self: end; width: clamp(240px, 27vw, 460px); z-index: 1; }
+  .title-tools { grid-area: 3 / 1 / 4 / 4; align-items: flex-end; justify-content: flex-end; gap: 12px; padding: 0; pointer-events: none; }
+  .title-tool { pointer-events: auto; min-width: 4.4em; font-size: clamp(14px, 1.9svh, 22px); }
+  .title-tool:first-child { margin-right: auto; min-width: 4.8em; }
+  .title-notice { grid-area: 2 / 1 / 3 / 4; align-self: end; margin: 0; padding-bottom: 8px; white-space: nowrap; }
+  .title-stage:has(+ .title-aheads + .title-play + .title-tools + .title-notice:not([hidden])) { margin-bottom: 26px; }
+  .title-screen[data-loading='true'] { grid-template-columns: minmax(0, 1fr); }
+  .title-screen[data-loading='true'] .title-logo { justify-self: center; font-size: 60px; }
+}
 @media (min-aspect-ratio: 20/21) and (max-height: 559px) {
-  .title-screen { --edge: 8px; --side: clamp(264px, 36vw, 300px); }
-  .title-panel { gap: 8px; padding: 10px; border-radius: 24px; justify-content: space-between; }
-  .title-logo { padding: 6px 0 0; font-size: 44px; }
-  .title-pills .pill { height: 44px; padding: 0 6px; gap: 5px; font-size: 15px; }
+  .title-screen { --edge: 8px; }
+  .title-pills .pill { height: 44px; padding: 0 12px; font-size: 16px; }
   .title-play .primary { min-height: 54px; border-radius: 27px; font-size: 20px; }
-  .title-tools { flex-direction: row; gap: 6px; flex: 1; max-height: 96px; }
-  .title-tools .tool { flex: 1; flex-direction: column; justify-content: center; gap: 4px; min-height: 0; height: 100%; padding: 0 4px; border-radius: 18px; font-size: 13px; }
-  .title-tools .tool .icon { --icon-size: 21px; }
-  .title-screen[data-loading='true'] .title-panel { padding: 0; }
 }
 @media (min-aspect-ratio: 20/21) and (max-height: 350px) {
-  .title-logo { font-size: 34px; }
   .title-play small { display: none; }
+}
+
+/* What comes next stands beside the board, from an aspect ratio of 1.5 and a height of 560. */
+@media (min-aspect-ratio: 3/2) and (min-height: 560px) {
+  .title-screen:not([data-loading='true']) .title-ahead {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    grid-area: 2 / 1;
+    align-self: center;
+    justify-self: start;
+    width: min(200px, 13vw);
+    margin: 0 2.6vw;
+    font-size: clamp(15px, 1.9svh, 22px);
+    font-weight: 600;
+    text-shadow: var(--halo);
+    z-index: 2;
+  }
+  .title-screen:not([data-loading='true']) .title-ahead + .title-ahead { grid-column: 3; justify-self: end; }
+  .title-ahead img { width: clamp(100px, 17svh, 190px); height: clamp(100px, 17svh, 190px); object-fit: contain; }
+  .title-ahead b { font-size: 1.2em; font-weight: 700; letter-spacing: -.02em; }
+  .title-ahead .meter { width: 100%; margin: 4px 0 2px; }
 }
