@@ -8,8 +8,6 @@
  /* surfaces */
  --glass:linear-gradient(150deg,#ffffffb8,#ffffff5c 48%,#ffffff80);
  --glass-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 -1.5px 2px #ffffffd9,inset 0 -8px 14px -8px #6f86e040,0 0 0 1px #ffffff8c,0 14px 30px -12px #3a46a84d,0 2px 6px #3a46a81f;
- --panel:linear-gradient(150deg,#ffffffa6,#ffffff40 48%,#ffffff66);
- --panel-edge:inset 0 1.5px 1px #fff,inset 1.5px 0 1px #ffffffd9,inset 0 0 0 1px #ffffff80,0 24px 50px -20px #3a46a866;
  --card:linear-gradient(155deg,#fffffffa,#f4f4fff2 45%,#effbfff5);
  --raised:linear-gradient(#fff,#f3f5ff); --raised-edge:inset 0 1px 1px #fff,0 0 0 1px #ffffffb3,0 6px 14px -6px #3a46a85c;
  --well:#ffffffb3; --line:#16173a1a; --track:#16173a1f; --track-edge:inset 0 1px 2px #16173a26; --shade:#16173a54;
