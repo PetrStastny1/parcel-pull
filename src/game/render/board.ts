@@ -71,24 +71,34 @@ function spot(element: HTMLElement, column: number, row: number) {
 
 const everySide: readonly Side[] = ['N', 'E', 'S', 'W']
 
-// The pictures a level needs before it shows (the frame, the parcels, the holders, the walls and the docks it has)
-// and the ones it can fetch afterwards.
-export function boardPictures(level: Level, look: BoardLook) {
-  const docks = level.magnets.filter((magnet) => magnet.parcel).map((magnet) => look.dock(magnet.parcel!, magnet.side))
-  const allDocks = parcels.flatMap((parcel) => everySide.map((side) => look.dock(parcel, side)))
-  const first = [look.board, ...parcels.map(look.parcel), ...everySide.flatMap((side) => [look.holder(side, false), look.holder(side, true)]), look.wall, ...docks]
-  const later = [...allDocks, look.crate, look.switch, look.gate(true), look.gate(false)]
-  return { first, later: later.filter((picture) => !first.includes(picture)) }
+// The pictures a level needs before it shows, only of what stands on it and as this orientation turns it,
+// and all the others a board can ask for, to be fetched while it is played.
+export function boardPictures(level: Level, look: BoardLook, flipped: boolean) {
+  const side = (magnet: Magnet) => flipped ? turned[magnet.side] : magnet.side
+  const first = [...new Set([
+    look.board,
+    ...parcels.filter((parcel) => level.initial[parcel] >= 0).map(look.parcel),
+    ...level.magnets.map((magnet) => magnet.parcel ? look.dock(magnet.parcel, side(magnet)) : look.holder(side(magnet), false)),
+    ...level.walls.size > 0 ? [look.wall] : [],
+    ...level.initial.crate === undefined ? [] : [look.crate],
+    ...level.gate ? [look.switch, look.gate(true), look.gate(false)] : [],
+  ])]
+  const all = [
+    ...everySide.flatMap((edge) => [look.holder(edge, true), look.holder(edge, false), ...parcels.map((parcel) => look.dock(parcel, edge))]),
+    ...parcels.map(look.parcel), look.wall, look.crate, look.switch, look.gate(true), look.gate(false),
+  ]
+  return { first, later: all.filter((picture) => !first.includes(picture)) }
 }
 
-// Loads and decodes pictures; resolves with the ones that failed or took too long, so the caller reports them and the game still starts.
+// Loads and decodes pictures; resolves with the ones that failed or took too long, so the caller decides what can do without them.
 export async function loadPictures(sources: readonly string[], timeoutMs: number) {
   const results = await Promise.allSettled(sources.map(async (source) => {
     const image = new Image()
     image.src = source
     let timer: number | undefined
-    const timeout = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(new Error(`${source} timed out`)), timeoutMs)
+    const timeout = new Promise<void>((resolve, reject) => {
+      // A hidden tab may put the decoding off; a picture that has arrived counts all the same.
+      timer = window.setTimeout(() => image.naturalWidth > 0 ? resolve() : reject(new Error(`${source} timed out`)), timeoutMs)
     })
     await Promise.race([image.decode(), timeout]).finally(() => window.clearTimeout(timer))
   }))
@@ -125,7 +135,10 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   const frame = document.createElement('div')
   frame.className = 'board-glass'
   frame.setAttribute('aria-hidden', 'true')
-  element.append(layout, frame)
+  const gleam = document.createElement('div')
+  gleam.className = 'board-flash'
+  gleam.setAttribute('aria-hidden', 'true')
+  element.append(layout, frame, gleam)
 
   const cells = Array.from({ length: level.width * level.height }, (_, index) => {
     const cell = document.createElement('div')
@@ -160,6 +173,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   element.append(route)
 
   const magnets = new Map<Magnet, HTMLButtonElement>()
+  const glows = new Map<Magnet, HTMLElement>()
+  const pressedPictures = new Map<HTMLImageElement, string>()
   // The magnets under the pointer or with the keyboard focus, the latest last, and the one whose pull is riding now.
   const pointed = new Set<Magnet>()
   let riding: Magnet | undefined
@@ -195,9 +210,23 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     if (magnet.parcel) {
       button.classList.add('dock')
       button.dataset.parcel = magnet.parcel
+      const glow = document.createElement('div')
+      glow.className = 'dock-glow'
+      glow.setAttribute('aria-hidden', 'true')
+      // The middle of the dock picture, 0.82 cells from the middle of the cell before it.
+      const [dx, dy] = directions[side]
+      spot(glow, mouthColumn + dx * 0.82, mouthRow + dy * 0.82)
+      glow.dataset.parcel = magnet.parcel
+      element.append(glow)
+      glows.set(magnet, glow)
       button.append(sprite(look.dock(magnet.parcel, side), 'sprite'))
     } else {
-      button.append(sprite(look.holder(side, false), 'sprite'), sprite(look.holder(side, true), 'sprite down'))
+      const pressed = document.createElement('img')
+      pressed.className = 'sprite down'
+      pressed.alt = ''
+      pressed.draggable = false
+      pressedPictures.set(pressed, look.holder(side, true))
+      button.append(sprite(look.holder(side, false), 'sprite'), pressed)
     }
     const arrow = document.createElement('span')
     arrow.className = 'magnet-arrow'
@@ -206,7 +235,9 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
       arrow.innerHTML = icon(magnet.parcel ? chevronPaths[side] : arrowPaths[side])
     } else {
       // Both directions are drawn; the polarity picks the one the magnet works toward now.
-      arrow.innerHTML = `<b data-way="pull">${icon(arrowPaths[side])}</b><b data-way="push">${icon(arrowPaths[opposite[side]])}</b>`
+      const face = (way: 'pull' | 'push', edge: Side) =>
+        `<b data-way="${way}">${icon(arrowPaths[edge])}<span class="lit">${icon(arrowPaths[edge])}</span></b>`
+      arrow.innerHTML = face('pull', side) + face('push', opposite[side])
     }
     button.append(arrow)
     const light = (on: boolean) => () => {
@@ -240,7 +271,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     box.className = 'parcel'
     box.dataset.parcel = parcel
     box.setAttribute('aria-hidden', 'true')
-    box.append(sprite(look.parcel(parcel), 'sprite'))
+    if (level.initial[parcel] >= 0) box.append(sprite(look.parcel(parcel), 'sprite'))
     element.append(box)
     return [parcel, box] as const
   })) as Record<Parcel, HTMLDivElement>
@@ -335,26 +366,6 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     ].join(' ')
   }
 
-  const sparks = (magnet: Magnet, piece: Piece, delay: number) => {
-    const [column, row] = mouth(magnet)
-    for (let index = 0; index < 10; index++) {
-      const spark = document.createElement('div')
-      spark.className = 'spark'
-      spark.dataset.parcel = piece
-      spark.setAttribute('aria-hidden', 'true')
-      spot(spark, column, row)
-      element.append(spark)
-      const angle = (index / 10) * 2 * Math.PI
-      const reach = 0.35 + (index % 3) * 0.12
-      const flight = spark.animate([
-        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-        { transform: `translate(calc(var(--cell) * ${Math.cos(angle) * reach}), calc(var(--cell) * ${Math.sin(angle) * reach})) scale(.2)`, opacity: 0 },
-      ], { delay, duration: 360, easing: 'cubic-bezier(.2, .7, .3, 1)' })
-      flight.onfinish = () => spark.remove()
-      flight.oncancel = () => spark.remove()
-    }
-  }
-
   const dockAfterglows = new Set<Animation>()
   const cancelDockAfterglows = () => {
     for (const animation of dockAfterglows) animation.cancel()
@@ -363,6 +374,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
 
   let revision = 0
   let routeTimer: number | undefined
+  let switchTimer: number | undefined
+  let knock: Animation | undefined
   const rideTime = (cells: number) => 140 + 70 * cells
   // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
   // `motion` is 'ride' for a pull, or the milliseconds of a plain glide for undo and restart; nothing shows the state at once.
@@ -371,11 +384,9 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     const turn = ++revision
     current = state
     if (previous && !magnet) cancelDockAfterglows()
-    if (level.gate) cells[level.gate.cell].dataset.open = String(isGateOpen(level, state))
-    for (const [candidate, button] of magnets) {
-      if (candidate.toggle !== undefined) button.dataset.polarity = isRepelling(state, candidate) ? 'push' : 'pull'
-    }
+    knock?.cancel()
     let busy = 0
+    let landing: { time: number; dx: number; dy: number } | undefined
     let docked: number | undefined
     for (const [piece, box] of pieces) {
       for (const animation of box.getAnimations()) {
@@ -411,8 +422,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           { transform: `translate(calc(var(--cell) * ${mouthColumn - column}), calc(var(--cell) * ${mouthRow - row}))`, opacity: 1, offset: ride / (ride + 220) },
           { transform: `translate(calc(var(--cell) * ${mouthColumn - column + dx * 0.8}), calc(var(--cell) * ${mouthRow - row + dy * 0.8})) scale(.8)`, opacity: 0 },
         ], { duration: ride + 220, easing: 'cubic-bezier(.5, 0, .5, 1)', fill: 'forwards' })
-        sparks(magnet, piece, ride * 0.7)
-        const afterglow = magnets.get(magnet)?.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { delay: ride * 0.7, duration: 600, easing: 'cubic-bezier(.22, .8, .26, 1)' })
+        const afterglow = glows.get(magnet)?.animate([{ transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { delay: ride * 0.7, duration: 600, easing: 'cubic-bezier(.22, .8, .26, 1)' })
         if (afterglow) {
           dockAfterglows.add(afterglow)
           const forgetAfterglow = () => dockAfterglows.delete(afterglow)
@@ -444,8 +454,24 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           { transform: at(1) },
         ], { duration: total })
         busy = Math.max(busy, total)
+        if (!landing || ride > landing.time) landing = { time: ride, dx, dy }
       }
     }
+    // One knock a turn, with the last piece to land.
+    knock = landing && element.animate(
+      [{ transform: 'none' }, { transform: `translate(${landing.dx * 2}px, ${landing.dy * 2}px)`, offset: 0.3 }, { transform: 'none' }],
+      { delay: landing.time, duration: 200, easing: 'ease-out' },
+    )
+    // The gate and the rockers switch once the pieces stand.
+    const showSwitches = () => {
+      if (level.gate) cells[level.gate.cell].dataset.open = String(isGateOpen(level, state))
+      for (const [candidate, button] of magnets) {
+        if (candidate.toggle !== undefined) button.dataset.polarity = isRepelling(state, candidate) ? 'push' : 'pull'
+      }
+    }
+    window.clearTimeout(switchTimer)
+    if (busy === 0) showSwitches()
+    else switchTimer = window.setTimeout(showSwitches, busy)
     window.clearTimeout(routeTimer)
     // The dots of a pull stay under its ride, an undo shows none; once the pieces stand, they lead where the next pull does.
     riding = busy > 0 ? magnet : undefined
@@ -461,9 +487,9 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     return { busy, docked }
   }
 
-  // The white flash that runs across the board at the win.
+  // The white flash over the standing board at the win.
   const flash = (duration: number) => {
-    frame.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration, easing: 'cubic-bezier(.22, .8, .26, 1)' })
+    gleam.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.35 }, { opacity: 0 }], { duration, easing: 'cubic-bezier(.22, .8, .26, 1)' })
   }
 
   const pulse = (magnet: Magnet, blocked: boolean, duration: number, mismatch: Parcel | undefined, staticPulse: boolean) => {
@@ -512,5 +538,15 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
     return hintButton?.getAttribute('aria-label')
   }
 
-  return { element, columns, rows, flipped, describe, show, flash, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
+  // A new level comes in from slightly smaller.
+  const arrive = () => {
+    element.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.22, .8, .26, 1)' })
+  }
+
+  // The pictures of pressed magnets wait until the board is on screen, so they do not weigh on the first download.
+  const loadPressed = () => {
+    for (const [image, source] of pressedPictures) image.src = source
+  }
+
+  return { element, columns, rows, flipped, describe, show, flash, arrive, loadPressed, pulse, tutorial, highlightHint, cancelDockAfterglows, focus: (focusVisible: boolean) => magnets.values().next().value?.focus({ focusVisible }) }
 }

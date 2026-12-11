@@ -85,7 +85,7 @@ function worldTab(copy: Copy, state: LevelsState, world: World, selected: World,
   return tab
 }
 
-export function createLevelsScreen() {
+export function createLevelsScreen(calm: () => boolean) {
   const element = document.createElement('section')
   element.className = 'levels-screen'
   element.hidden = true
@@ -108,6 +108,7 @@ export function createLevelsScreen() {
       selected = world
       actions.showWorld(world)
       draw()
+      if (!calm()) grid.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.22, .8, .26, 1)' })
       tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
     }
 

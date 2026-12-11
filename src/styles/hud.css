@@ -48,7 +48,7 @@
 .goal-mark[data-parcel='C'] { --lamp: var(--c); }
 .goal-mark::before { content: ''; position: absolute; inset: 11%; border-radius: calc(var(--goal) * .2); background: var(--socket); box-shadow: var(--socket-edge); }
 .goal-mark svg { position: relative; width: 52%; height: 52%; fill: var(--lamp); }
-.goal-mark.delivered { animation: lit-goal .28s var(--spring); }
+.goal-mark.delivered { animation: lit-goal .6s var(--ease); }
 .goal-mark.delivered::before { background: var(--lamp); box-shadow: var(--lamp-edge), 0 0 calc(var(--goal) * .4) var(--lamp); }
 .goal-mark.delivered svg { fill: var(--on-color); filter: drop-shadow(0 1px 1px var(--shade)); }
 @keyframes lit-goal { from { transform: scale(1.12); } }

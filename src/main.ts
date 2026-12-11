@@ -128,9 +128,6 @@ let dailyAdFailed = false
 let dailyShownFor = ''
 let claimingHint = false
 let hintMagnet: Magnet | undefined
-let hintRemaining = 0
-let hintSince: number | undefined
-let hintTimer: number | undefined
 // Focus moved by the game shows its ring only after keyboard input, so a click does not outshine the board.
 let keyboardInput = false
 
@@ -140,7 +137,7 @@ const dialog = document.createElement('dialog')
 dialog.className = 'game-dialog'
 dialog.setAttribute('aria-labelledby', 'dialog-title')
 const title = createTitleScreen()
-const levelsScreen = createLevelsScreen()
+const levelsScreen = createLevelsScreen(isCalm)
 const hall = document.createElement('div')
 hall.id = 'hall'
 hall.setAttribute('aria-hidden', 'true')
@@ -208,10 +205,11 @@ function turnBoard() {
   dialogReturnFocus = sameMagnet(dialogReturnFocus) ?? dialogReturnFocus
   board = turned
   stage.replaceChildren(board.element)
+  board.loadPressed()
   board.show(run.positions)
   board.describe(copy, run.positions)
   showTutorial()
-  if (hintSince !== undefined) board.highlightHint(hintMagnet, copy('hintedMagnet'))
+  if (hintMagnet) board.highlightHint(hintMagnet, copy('hintedMagnet'))
   focused?.focus({ focusVisible })
 }
 
@@ -306,7 +304,6 @@ function stopGameplay() {
   if (activeSince === undefined) return
   activeDuration += performance.now() - activeSince
   activeSince = undefined
-  suspendHint()
   platform.gameplayStop()
 }
 
@@ -365,33 +362,15 @@ function updateHintButton() {
 }
 
 function clearHint() {
-  window.clearTimeout(hintTimer)
-  hintTimer = undefined
-  hintSince = undefined
-  hintRemaining = 0
   hintMagnet = undefined
   board.highlightHint()
 }
 
-function suspendHint() {
-  if (hintSince === undefined) return
-  window.clearTimeout(hintTimer)
-  hintTimer = undefined
-  hintRemaining -= performance.now() - hintSince
-  hintSince = undefined
-  board.highlightHint()
-}
-
+// A paid hint stays until the next move that does something.
 function showHint() {
   if (!hintMagnet) return
-  if (hintRemaining <= 0) {
-    clearHint()
-    return
-  }
-  hintSince = performance.now()
   const magnet = board.highlightHint(hintMagnet, copy('hintedMagnet'))
   if (magnet) hud.announce(copy('hintSuggestion', { magnet }))
-  hintTimer = window.setTimeout(clearHint, hintRemaining)
 }
 
 function findHint() {
@@ -422,7 +401,7 @@ function openHint() {
 function rewardHint(magnet: Magnet, source: 'free' | 'rewarded' | 'coins') {
   usedHints.add(level.id)
   hintMagnet = magnet
-  hintRemaining = 3000
+  showHud()
   platform.record({ type: 'hint_use', source, ...eventContext() })
   updateHintButton()
   if (document.hidden) {
@@ -667,7 +646,15 @@ function updateCopy() {
   hud.translate(copy, level.id)
 }
 
-function showHud(remaining: number, deadEnd: boolean) {
+let hudTimers: number[] = []
+
+// While a ride runs, the goals and the purse still show what was there before it.
+function showHud(positions = run.positions, coins = progress.coins) {
+  for (const timer of hudTimers) window.clearTimeout(timer)
+  drawHud(positions, coins)
+}
+
+function drawHud(positions: State, coins: number) {
   const moves = run.history.length
   const earned = stars(level, moves)
   const threeStars = level.minimum
@@ -676,25 +663,33 @@ function showHud(remaining: number, deadEnd: boolean) {
   const lessonKey = lessonKeys[level.id]
   hud.show(copy, {
     moves,
-    cargo: parcels.filter((parcel) => level.initial[parcel] >= 0).map((parcel) => ({ parcel, delivered: run.positions[parcel] < 0 })),
-    remaining,
+    cargo: parcels.filter((parcel) => level.initial[parcel] >= 0).map((parcel) => ({ parcel, delivered: positions[parcel] < 0 })),
+    remaining: remainingParcels(),
     stars: earned,
     goal: earned === 1 ? copy('starsAnyMoves') : copy(countedKey(language, 'starsUpTo', limit), { count: limit }),
     gauge: { used: moves, total: twoStars, threeStars },
-    coins: progress.coins,
+    coins,
     canUndo: moves > 0,
-    deadEnd,
+    deadEnd: isDeadEnd(),
     hint: { stock: progress.hints, price: hintPrice, video: progress.hints === 0 && progress.coins < hintPrice && canWatchVideo() },
     lesson: lessonKey && copy(lessonKey),
   })
 }
 
-function refreshBoard(previous?: State, magnet?: Magnet, motion?: 'ride' | number, announcement = '') {
-  const count = parcels.filter((parcel) => run.positions[parcel] >= 0).length
+function remainingParcels() {
+  return parcels.filter((parcel) => run.positions[parcel] >= 0).length
+}
+
+function refreshBoard(previous?: State, magnet?: Magnet, motion?: 'ride' | number, announcement = '', coinsBefore = progress.coins) {
+  const count = remainingParcels()
   const deadEnd = isDeadEnd()
-  showHud(count, deadEnd)
-  updateHintButton()
   const timing = board.show(run.positions, previous, magnet, motion)
+  if (previous && motion === 'ride') {
+    const { docked, busy } = timing
+    showHud(previous, coinsBefore)
+    hudTimers = [window.setTimeout(drawHud, docked ?? busy, run.positions, coinsBefore), window.setTimeout(showHud, busy)]
+  } else showHud()
+  updateHintButton()
   showTutorial()
   const positions = board.describe(copy, run.positions)
   hud.announce([announcement, copy('remaining', { count }), deadEnd ? copy('deadEnd') : '', positions].filter(Boolean).join(' '))
@@ -1119,6 +1114,16 @@ function loadTable(entered: Level) {
   return Promise.race([loadDistances(entered), timeout]).finally(() => window.clearTimeout(timer))
 }
 
+// The pictures the first download leaves out, fetched once the board is playable: the result, the other pieces, the next world.
+function loadAhead(pieces: readonly string[]) {
+  board.loadPressed()
+  const nextWorld = worldOf(Math.min(level.id + 1, maximum))
+  void loadPictures([
+    glassLook.star(true), glassLook.star(false), glassLook.chest(false), glassLook.chest(true),
+    ...pieces, glassLook.background(nextWorld, portraitScreen()),
+  ], loadTimeoutMs)
+}
+
 async function enter(id: number, reset = false) {
   if (updatingRun) return
   updatingRun = true
@@ -1135,9 +1140,12 @@ async function enter(id: number, reset = false) {
     renderDialog()
   }, 200)
   let loaded: [DistanceTable, string[]]
-  const pictures = boardPictures(entered, wornLook())
+  const pictures = boardPictures(entered, wornLook(), portraitScreen())
   try {
     loaded = await Promise.all([loadTable(entered), loadPictures([glassLook.background(worldOf(entered.id), portraitScreen()), ...pictures.first], loadTimeoutMs)])
+    // The level can be played without its background, but not without a piece.
+    const pieces = loaded[1].filter((picture) => pictures.first.includes(picture))
+    if (pieces.length) throw new Error(`Pictures failed to load: ${pieces.join(', ')}`)
   } catch (error) {
     window.clearTimeout(slowLoad)
     failedEntry = { id, reset }
@@ -1152,8 +1160,6 @@ async function enter(id: number, reset = false) {
   failedEntry = undefined
   const [table, missing] = loaded
   if (missing.length) reportError(new Error(`Pictures failed to load: ${missing.join(', ')}`))
-  // The rest of the pictures come while the player looks at the first board.
-  void loadPictures([...pictures.later, glassLook.star(true), glassLook.star(false)], loadTimeoutMs)
   if (!afterAd) exitLevel()
   clearHint()
   dialogReturnFocus = undefined
@@ -1192,6 +1198,8 @@ async function enter(id: number, reset = false) {
   videoUnavailable = false
   updateAudio()
   renderDialog()
+  if (screen === 'game' && !isCalm()) board.arrive()
+  window.setTimeout(() => loadAhead(pictures.later), 300)
   // Portals treat loading as finished only once a playable board is on screen, not at the menu.
   if (!portalLoadingStopped) {
     portalLoadingStopped = true
@@ -1299,6 +1307,7 @@ async function activate(magnet: Magnet) {
     pendingScreen = 'won'
     stopGameplay()
   }
+  const coinsBefore = progress.coins
   const { firstCompletion, chest, starCoins, outdated } = await save({ run, result })
   updatingRun = false
   if (outdated) {
@@ -1329,7 +1338,7 @@ async function activate(magnet: Magnet) {
     positions.crate !== previous.crate ? copy('crateMoved') : '',
     gateOpen === isGateOpen(level, previous) ? '' : copy(gateOpen ? 'gateOpened' : 'gateClosed'),
   ].filter(Boolean).join(' ')
-  const { busy, docked } = refreshBoard(previous, magnet, animate && !isCalm() ? 'ride' : undefined, announcement)
+  const { busy, docked } = refreshBoard(previous, magnet, animate && !isCalm() ? 'ride' : undefined, announcement, coinsBefore)
   if (animate) {
     board.pulse(magnet, false, busy || 120, mismatch, isCalm())
     audio.play('move')
@@ -1373,6 +1382,8 @@ function restart() {
       document.hidden) return
   activeDuration = 0
   if (activeSince !== undefined) activeSince = performance.now()
+  audio.unlock()
+  audio.play('undo')
   void restore(freshRun(level), true, 160)
 }
 
@@ -1448,7 +1459,7 @@ document.addEventListener('touchend', (event) => {
   if (event.target instanceof Element && !event.target.closest('button:enabled, select, input')) audio.unlock(true)
 })
 document.addEventListener('click', (event) => {
-  if (event.target instanceof Element && event.target.closest('button:not(.magnet), select, input')) audio.play('click')
+  if (event.target instanceof Element && event.target.closest('button:not(.magnet, .act-undo, .act-restart), select, input')) audio.play('click')
 })
 document.addEventListener('pointerdown', () => { keyboardInput = false }, true)
 

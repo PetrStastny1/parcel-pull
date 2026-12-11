@@ -119,12 +119,16 @@ export function createHud(actions: HudActions, calm: () => boolean) {
     shownStars = state.stars
     const goals = part('.cargo')
     goals.setAttribute('aria-label', copy('remaining', { count: state.remaining }))
-    goals.replaceChildren(...state.cargo.map(({ parcel, delivered }) => {
-      const socket = element('b', delivered ? 'goal-mark delivered' : 'goal-mark')
-      socket.dataset.parcel = parcel
-      socket.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${symbols[parcel]}</svg>`
-      return socket
-    }))
+    // The goals of a running level stay in place, so only the one just reached lights up.
+    if (Array.from(goals.children, (socket) => (socket as HTMLElement).dataset.parcel).join() !== state.cargo.map(({ parcel }) => parcel).join()) {
+      goals.replaceChildren(...state.cargo.map(({ parcel }) => {
+        const socket = element('b', 'goal-mark')
+        socket.dataset.parcel = parcel
+        socket.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${symbols[parcel]}</svg>`
+        return socket
+      }))
+    }
+    state.cargo.forEach(({ delivered }, index) => goals.children[index].classList.toggle('delivered', delivered))
     part('.gauge').replaceChildren(...Array.from({ length: state.gauge.total }, (_, index) => {
       const cell = element('i', index < state.gauge.used ? 'used' : '')
       if (index === state.gauge.threeStars) cell.classList.add('after-three')

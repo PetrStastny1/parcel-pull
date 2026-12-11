@@ -18,7 +18,17 @@
   border-image: var(--img-board) 304 fill / calc(var(--cell) * 1.52) round;
   pointer-events: none;
 }
-.cell, .parcel, .crate, .spark {
+/* The win's flash: a white layer of its own over everything on the board. */
+.board-flash {
+  position: absolute;
+  z-index: 90;
+  inset: calc(var(--cell) * -0.72);
+  border-radius: calc(var(--cell) * 0.5);
+  background: var(--flash);
+  opacity: 0;
+  pointer-events: none;
+}
+.cell, .parcel, .crate {
   position: absolute;
   left: calc(var(--column) * var(--cell));
   top: calc(var(--row) * var(--cell));
@@ -36,6 +46,8 @@
 }
 .gate { z-index: 5; }
 .gate[data-open='true'] { z-index: 2; }
+/* The shut and the open gate trade places by a fade. */
+.gate .sprite { transition: opacity 0.18s; }
 .gate .opened, .gate[data-open='true'] .closed { opacity: 0; }
 .gate[data-open='true'] .opened { opacity: 1; }
 .parcel[hidden] { display: none; }
@@ -103,6 +115,21 @@
   top: calc(var(--ly) - var(--dy) * var(--cell) * var(--seat) - var(--cell) * 0.75);
   transition: transform 0.12s var(--ease);
 }
+/* The light behind a dock, lit only while it takes a parcel; it lies under every magnet. */
+.dock-glow {
+  position: absolute;
+  z-index: 5;
+  left: calc((var(--column) - 0.35) * var(--cell));
+  top: calc((var(--row) - 0.35) * var(--cell));
+  width: calc(var(--cell) * 1.7);
+  height: calc(var(--cell) * 1.7);
+  background: radial-gradient(closest-side, var(--lamp) 40%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.dock-glow[data-parcel='A'] { --lamp: var(--a); }
+.dock-glow[data-parcel='B'] { --lamp: var(--b); }
+.dock-glow[data-parcel='C'] { --lamp: var(--c); }
 /* The pressed picture of a holder lies on the resting one and shows while the key is down. */
 .magnet .sprite.down { opacity: 0; transition: opacity 0.12s; }
 .magnet-arrow {
@@ -145,26 +172,23 @@
   width: calc(var(--cell) * 0.5);
   height: calc(var(--cell) * 0.62);
 }
-.magnet-arrow b { display: grid; place-items: center; border-radius: calc(var(--cell) * 0.1); color: var(--rocker-off); }
+.magnet-arrow b { position: relative; display: grid; place-items: center; border-radius: calc(var(--cell) * 0.1); color: var(--rocker-off); }
 .magnet-arrow b svg { width: calc(var(--cell) * 0.24); height: calc(var(--cell) * 0.24); stroke-width: 3; }
-.magnet.toggle:not([data-polarity='push']) b[data-way='pull'], .magnet.toggle[data-polarity='push'] b[data-way='push'] {
+/* The raised face of a direction lies over its sunken one and fades in and out. */
+.magnet-arrow .lit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.15s;
   color: var(--on-color);
   background: var(--rocker-on);
   box-shadow: var(--rocker-edge), 0 2px 5px var(--shade);
 }
+.magnet.toggle:not([data-polarity='push']) b[data-way='pull'] .lit, .magnet.toggle[data-polarity='push'] b[data-way='push'] .lit { opacity: 1; }
 
-.spark {
-  width: calc(var(--cell) * 0.12);
-  height: calc(var(--cell) * 0.12);
-  margin: calc(var(--cell) * 0.44);
-  border-radius: 50%;
-  background: var(--flash);
-  opacity: 0;
-  z-index: 40;
-}
-.spark[data-parcel='A'] { background: var(--a); }
-.spark[data-parcel='B'] { background: var(--b); }
-.spark[data-parcel='C'] { background: var(--c); }
 .parcel.mismatch { outline: 3px solid var(--danger); border-radius: calc(var(--cell) * 0.2); }
 
 /* Hints and the guide: a ring that pulses outside the magnet, and a quiet halo on new elements. */
@@ -174,6 +198,8 @@
   inset: -4px;
   border-radius: calc(var(--cell) * 0.26);
   border: 4px solid var(--focus);
+  /* The light rim keeps the ring in sight on the smoked board. */
+  box-shadow: 0 0 0 3px var(--focus-rim);
   pointer-events: none;
   animation: guide-ring 0.9s ease-in-out infinite alternate;
 }

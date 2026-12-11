@@ -128,8 +128,8 @@ test('turns the toggle magnet arrow with its polarity after a move, Undo and Res
   await openLevel(page, toggleLevel)
   const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
   const button = magnet(page, toggle.id)
-  const lit = (way: 'pull' | 'push') => expect.poll(() => button.locator(`b[data-way="${way}"]`)
-    .evaluate((element) => getComputedStyle(element).boxShadow !== 'none')).toBe(true)
+  const lit = (way: 'pull' | 'push') => expect.poll(() => button.locator(`b[data-way="${way}"] .lit`)
+    .evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
 
   await expect(button).toHaveClass(/\btoggle\b/)
   await expect(button).toHaveAttribute('data-polarity', 'pull')
@@ -290,8 +290,8 @@ test('restores the crate, toggle polarity and Undo history after a reload', asyn
       const repelling = isRepelling(state, toggle)
       const button = magnet(page, toggle.id)
       await expect(button).toHaveAttribute('data-polarity', repelling ? 'push' : 'pull')
-      await expect.poll(() => button.locator(`b[data-way="${repelling ? 'push' : 'pull'}"]`)
-        .evaluate((element) => getComputedStyle(element).boxShadow !== 'none')).toBe(true)
+      await expect.poll(() => button.locator(`b[data-way="${repelling ? 'push' : 'pull'}"] .lit`)
+        .evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
     }
     for (const parcel of ['A', 'B', 'C'] as const) {
       if (state[parcel] < 0) continue
@@ -458,8 +458,8 @@ test('turns the toggle magnet arrow into the other way when it pushes', async ({
   await openLevel(page, toggleLevel)
   const toggle = toggleLevel.magnets.find((candidate) => candidate.toggle !== undefined)!
   const button = magnet(page, toggle.id)
-  const lit = (way: 'pull' | 'push') => expect.poll(() => button.locator(`b[data-way="${way}"]`)
-    .evaluate((element) => getComputedStyle(element).boxShadow !== 'none')).toBe(true)
+  const lit = (way: 'pull' | 'push') => expect.poll(() => button.locator(`b[data-way="${way}"] .lit`)
+    .evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
   await lit('pull')
   await button.click()
   await moves(page, 1)
