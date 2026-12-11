@@ -19,9 +19,9 @@ Vzhled Skla s herním HUD je celý sloučený v `release/redesign` (7ad64a4): hr
 - Agenti variant: usvit `a7aa5c9b2374a7318`, pristav `a0f77c6c59b5c599a` (opus). Hra na desktopu u obou schválená proti předloze.
 
 ## Pro Petrův souhrn
-- Zastavení limitem: 1 (11. 12. asi 0:03–0:40, navázáno 7:52).
+- Zastavení limitem: 2 (11. 12. asi 0:03–0:40, navázáno 7:52; 11. 12. asi 10:16–11:20, navázáno 11:41).
 - Co změnily herní skilly (game-ui-ux, game-feel, create-game-assets, puzzle): doplnit podle hlášení agentů.
-- Kde najít varianty: `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
+- Varianty (obě odeslané řediteli 11. 12. 11:45, čekají na Petrův výběr): `.worktrees/variants3/docs/design/variants4/` (větev `design/variants-v3`).
 
 ## Potom
 1. Opravy z kontroly celku a obrázky D2 do `release/redesign`, zelené CI na `backup/release-redesign`.
