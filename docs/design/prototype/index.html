@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="cs" data-theme="glass">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parcel Pull – Sklo</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="gold" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="var(--coin-1)"/><stop offset=".55" stop-color="var(--coin-2)"/><stop offset="1" stop-color="var(--coin-3)"/></linearGradient></svg>
+<div id="hall" aria-hidden="true"></div>
+<main id="game"></main>
+<section class="screen" id="home-screen" aria-label="Úvod"></section>
+<section class="screen" id="levels-screen" aria-label="Úrovně"></section>
+<section class="screen" id="shop-screen" aria-label="Obchod"></section>
+<section class="screen" id="wait-screen" aria-label="Načítání"></section>
+<section id="result" aria-label="Výsledek úrovně"></section>
+<div id="veil"></div>
+<div id="toast" role="status"></div>
+<!-- ?state=home|game|pull|deadend|levels|shop|result|chest|final|daily|hint|pause|settings|leave|reset|error|waitad|loading  &level=1..100 -->
+<script>const FINAL=true</script>
+<script src="look.js"></script>
+<script src="levels.js"></script>
+<script src="app.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>

@@ -1,186 +1,205 @@
+/* The board's origin is the top left corner of its first cell; --cell is the whole-pixel cell size. */
 .board {
+  --deep: max(44px, calc(var(--cell) * 0.82));
   position: relative;
   width: calc(var(--columns) * var(--cell));
   height: calc(var(--rows) * var(--cell));
   user-select: none;
   isolation: isolate;
 }
-.board-bed, .cell, .magnet, .parcel, .crate, .spark {
+.board-glass {
   position: absolute;
-  top: calc(var(--row) * var(--cell));
+  box-sizing: content-box;
+  left: calc(var(--cell) * -1.52);
+  top: calc(var(--cell) * -1.52);
+  width: calc(var(--cell) * var(--columns));
+  height: calc(var(--cell) * var(--rows));
+  border: calc(var(--cell) * 1.52) solid transparent;
+  border-image: var(--img-board) 304 fill / calc(var(--cell) * 1.52) round;
+  pointer-events: none;
+}
+.cell, .parcel, .crate, .spark {
+  position: absolute;
   left: calc(var(--column) * var(--cell));
-}
-.board-bed {
-  width: calc((var(--columns) - 2) * var(--cell));
-  height: calc((var(--rows) - 2) * var(--cell));
-  border-radius: 6px;
-  background: var(--cell-seam);
-  box-shadow: 0 0 0 2px var(--board-rim), 0 0 0 3px var(--accent-25), 0 0 28px var(--accent-15);
-}
-/* Floor plates: dark steel with a faint tread and bevel; the seams are the bed showing through. */
-.cell {
-  width: calc(var(--cell) - 2px);
-  height: calc(var(--cell) - 2px);
-  margin: 1px;
-  border-radius: 3px;
-  background-color: var(--cell-bg);
-  background-image:
-    linear-gradient(135deg, var(--light-07), transparent 55%),
-    repeating-linear-gradient(45deg, var(--light-03) 0 2px, transparent 2px 8px);
-  box-shadow: inset 0 1px var(--light-08), inset 0 -1px var(--shade-55);
-}
-.wall { background-image: var(--image-wall); background-size: 100% 100%; }
-.switch {
-  background-image: var(--image-switch), linear-gradient(135deg, var(--light-07), transparent 55%);
-  background-size: 84% 84%, 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-.gate { background-image: var(--image-gate-closed); background-size: 100% 100%; }
-.gate[data-open='true'] { background-image: var(--image-gate-open); }
-
-/* The magnet stands on the outer 70 % of its cell; the band toward the grid holds its neon chevron. */
-.magnet {
+  top: calc(var(--row) * var(--cell));
   width: var(--cell);
   height: var(--cell);
+  pointer-events: none;
+}
+.sprite {
+  position: absolute;
+  max-width: none;
+  width: calc(var(--cell) * 1.8);
+  left: calc(var(--cell) * -0.4);
+  top: calc(var(--cell) * -0.34);
+  pointer-events: none;
+}
+.gate { z-index: 5; }
+.gate[data-open='true'] { z-index: 2; }
+.gate .opened, .gate[data-open='true'] .closed { opacity: 0; }
+.gate[data-open='true'] .opened { opacity: 1; }
+.parcel[hidden] { display: none; }
+.parcel, .crate { will-change: transform; }
+
+/* A lit strip along the lane of the magnet under the pointer or focus. */
+.lane {
+  position: absolute;
+  z-index: 3;
+  border-radius: calc(var(--cell) * 0.24);
+  opacity: 0;
+  pointer-events: none;
+  --paint: var(--lane-neutral);
+  background: linear-gradient(var(--to), var(--lane-from), var(--lane-to));
+  box-shadow: var(--lane-edge);
+}
+.lane[data-parcel='A'] { --paint: var(--a); }
+.lane[data-parcel='B'] { --paint: var(--b); }
+.lane[data-parcel='C'] { --paint: var(--c); }
+.lane[data-parcel] { background: linear-gradient(var(--to), var(--lane-from), color-mix(in srgb, var(--paint) 30%, var(--lane-to))); }
+.lane.on { opacity: 1; }
+.lane[data-side='N'], .lane[data-side='S'] {
+  left: calc(var(--column) * var(--cell) + 2px);
+  top: 2px;
+  width: calc(var(--cell) - 4px);
+  height: calc(var(--rows) * var(--cell) - 4px);
+}
+.lane[data-side='W'], .lane[data-side='E'] {
+  left: 2px;
+  top: calc(var(--row) * var(--cell) + 2px);
+  width: calc(var(--columns) * var(--cell) - 4px);
+  height: calc(var(--cell) - 4px);
+}
+.lane[data-side='N'] { --to: to top; }
+.lane[data-side='S'] { --to: to bottom; }
+.lane[data-side='W'] { --to: to left; }
+.lane[data-side='E'] { --to: to right; }
+
+.route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
+.route .dot { stroke: var(--path-edge); stroke-width: 0.014; }
+.route .head { stroke: var(--path-edge); stroke-width: 0.03; stroke-linejoin: round; paint-order: stroke; }
+.route .target { fill: none; stroke-width: 0.03; stroke-dasharray: 0.09 0.075; opacity: 0.75; }
+
+/* Docks and magnets: the button is the touch target; the lair is 0.36 cells behind the edge of the last cell. */
+.magnet {
+  position: absolute;
+  z-index: 6;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
   background: transparent;
-  z-index: 1;
-  --chevron: var(--white);
+  --reach: 0.035;
+  --seat: 0;
+  /* How far the arrow stands above the middle of the lair, and how far a press sinks it (STYLE "Tlačítka na okraji"). */
+  --stand: 0.1;
+  --sink: 0;
 }
-.magnet[data-side='N'] { --sprite-inset: 0 15% 30%; --band-x: 50%; --band-y: 85%; --face-x: 50%; --face-y: 28%; }
-.magnet[data-side='S'] { --sprite-inset: 30% 15% 0; --band-x: 50%; --band-y: 15%; --face-x: 50%; --face-y: 72%; }
-.magnet[data-side='E'] { --sprite-inset: 15% 0 15% 30%; --band-x: 15%; --band-y: 50%; --face-x: 72%; --face-y: 50%; }
-.magnet[data-side='W'] { --sprite-inset: 15% 30% 15% 0; --band-x: 85%; --band-y: 50%; --face-x: 28%; --face-y: 50%; }
-/* The artwork faces up; each magnet turns so its face looks into the grid. */
-.magnet::before {
-  content: '';
-  position: absolute;
-  inset: var(--sprite-inset);
-  border-radius: inherit;
-  background: var(--image-magnet) center / contain no-repeat;
-  transition: filter var(--duration-fast) var(--ease);
-  z-index: -1;
+.magnet.dock { --reach: 0.32; --seat: 0.04; --stand: 0.05; }
+.magnet[data-side='N'] { left: calc(var(--column) * var(--cell)); top: calc(var(--deep) * -1); width: var(--cell); height: var(--deep); --lx: 50%; --ly: calc(var(--deep) - var(--cell) * 0.36); --dx: 0; --dy: -1; }
+.magnet[data-side='S'] { left: calc(var(--column) * var(--cell)); top: calc(var(--rows) * var(--cell)); width: var(--cell); height: var(--deep); --lx: 50%; --ly: calc(var(--cell) * 0.36); --dx: 0; --dy: 1; }
+.magnet[data-side='W'] { left: calc(var(--deep) * -1); top: calc(var(--row) * var(--cell)); width: var(--deep); height: var(--cell); --lx: calc(var(--deep) - var(--cell) * 0.36); --ly: 50%; --dx: -1; --dy: 0; }
+.magnet[data-side='E'] { left: calc(var(--columns) * var(--cell)); top: calc(var(--row) * var(--cell)); width: var(--deep); height: var(--cell); --lx: calc(var(--cell) * 0.36); --ly: 50%; --dx: 1; --dy: 0; }
+.magnet .sprite {
+  width: calc(var(--cell) * 1.5);
+  left: calc(var(--lx) - var(--dx) * var(--cell) * var(--seat) - var(--cell) * 0.75);
+  top: calc(var(--ly) - var(--dy) * var(--cell) * var(--seat) - var(--cell) * 0.75);
+  transition: transform 0.12s var(--ease);
 }
-.magnet[data-side='N']::before { rotate: 180deg; }
-.magnet[data-side='E']::before { rotate: -90deg; }
-.magnet[data-side='W']::before { rotate: 90deg; }
-.magnet:hover::before { filter: brightness(1.25) drop-shadow(0 0 6px var(--light-45)); }
-.dock[data-parcel='A']::before { background-image: var(--image-dock-a); }
-.dock[data-parcel='B']::before { background-image: var(--image-dock-b); }
-.dock[data-parcel='C']::before { background-image: var(--image-dock-c); }
-/* Color alone pairs a dock with its parcel, so the whole dock glows in the parcel's neon. */
-.dock::before { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
-.dock:hover::before { filter: brightness(1.2) drop-shadow(0 0 8px var(--parcel-neon)); }
-.dock { --chevron: var(--parcel-neon); }
-.dock.fulfilled::before { filter: brightness(1.3) drop-shadow(0 0 10px var(--parcel-color)); }
-[data-parcel='A'] { --parcel-color: var(--parcel-a); --parcel-neon: var(--neon-a); }
-[data-parcel='B'] { --parcel-color: var(--parcel-b); --parcel-neon: var(--neon-b); }
-[data-parcel='C'] { --parcel-color: var(--parcel-c); --parcel-neon: var(--neon-c); }
-
-.parcel, .crate {
-  width: calc(var(--cell) * 0.9);
-  height: calc(var(--cell) * 0.9);
-  margin: calc(var(--cell) * 0.05);
-  pointer-events: none;
-  z-index: 2;
-  background: center / contain no-repeat;
-}
-.parcel {
-  display: grid;
-  place-items: center;
-}
-.parcel[data-parcel='A'] { background-image: var(--image-parcel-a); }
-.parcel[data-parcel='B'] { background-image: var(--image-parcel-b); }
-.parcel[data-parcel='C'] { background-image: var(--image-parcel-c); }
-.crate { background-image: var(--image-crate); }
-.parcel { filter: drop-shadow(0 0 calc(var(--cell) * .08) var(--parcel-neon)); }
-/* A neon panel covers the artwork's pale label, so the parcel reads in its color from across the board. */
-.parcel::before {
-  content: '';
-  position: absolute;
-  inset: 31% 22% 28%;
-  border-radius: 4px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--parcel-neon) 55%, var(--white)), var(--parcel-neon) 45%, color-mix(in srgb, var(--parcel-neon) 75%, var(--black)));
-  box-shadow: 0 0 0 1px var(--shade-50), 0 0 calc(var(--cell) * .12) var(--parcel-neon), inset 0 1px var(--light-50);
-}
-
-/* The chevron shows where the magnet moves parcels: a thin neon double chevron in the coil's color.
-   Its glyph stays in the markup for tests; it turns with data-direction. */
+/* The pressed picture of a holder lies on the resting one and shows while the key is down. */
+.magnet .sprite.down { opacity: 0; transition: opacity 0.12s; }
 .magnet-arrow {
   position: absolute;
-  left: var(--band-x);
-  top: var(--band-y);
-  width: max(27px, calc(var(--cell) * .6));
-  height: max(14px, calc(var(--cell) * .28));
+  left: calc(var(--lx) + var(--dx) * var(--cell) * var(--reach));
+  top: calc(var(--ly) + var(--dy) * var(--cell) * var(--reach) - var(--cell) * (var(--stand) - var(--sink)));
+  width: calc(var(--cell) * 0.38);
+  height: calc(var(--cell) * 0.38);
   translate: -50% -50%;
-  color: var(--chevron);
-  font-size: 0;
+  color: var(--ink);
   pointer-events: none;
-  filter: drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 4px currentColor);
+  transition: top 0.12s var(--ease);
 }
-.magnet-arrow::before, .magnet-arrow::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 56%;
-  background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 9'%3E%3Cpath d='M2.5 7.6 12 1.8l9.5 5.8' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+.magnet.dock .magnet-arrow { width: calc(var(--cell) * 0.46); height: calc(var(--cell) * 0.46); }
+.magnet-arrow svg { display: block; width: 100%; height: 100%; stroke-width: 2.8; transition: transform 0.28s var(--spring); }
+.magnet.dock .magnet-arrow svg { stroke-width: 3.4; }
+.magnet:hover .sprite, .magnet:focus-visible .sprite { filter: brightness(1.06); }
+.magnet:hover .magnet-arrow svg { transform: translate(calc(var(--dx) * 8%), calc(var(--dy) * 8%)) scale(1.1); }
+.magnet:not(.dock):active { --sink: 0.05; }
+.magnet:not(.dock):active .sprite.down { opacity: 1; transition-duration: 0s; }
+.magnet:not(.dock):active .magnet-arrow { transition-duration: 0s; }
+.magnet.dock:active { --sink: 0.03; }
+.magnet.dock:active .sprite { transform: translateY(calc(var(--cell) * 0.03)) scale(0.97); }
+.magnet.dock:active :is(.sprite, .magnet-arrow) { transition-duration: 0.08s; }
+.magnet:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: calc(var(--cell) * 0.18); }
+
+/* A toggle magnet draws both directions in a small rocker; the one it works toward now is raised. */
+.magnet.toggle .magnet-arrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: calc(var(--cell) * 0.62);
+  height: calc(var(--cell) * 0.5);
+  border-radius: calc(var(--cell) * 0.11);
+  background: var(--rocker);
+  box-shadow: inset 0 2px 4px var(--shade);
 }
-/* Drawn pointing up: the lower chevron is the one nearer the grid, so the light runs from it to the upper one. */
-.magnet-arrow::before { bottom: 0; }
-.magnet-arrow::after { top: 0; }
-.magnet-arrow[data-direction='E'] { rotate: 90deg; }
-.magnet-arrow[data-direction='S'] { rotate: 180deg; }
-.magnet-arrow[data-direction='W'] { rotate: -90deg; }
-/* The toggle magnet is the white magnet in a round ring: solid cyan pulling, dashed amber pushing. Its pushing chevron is neutral white, so it never reads as the amber dock. */
-.toggle { border-radius: var(--radius-full); --chevron: var(--accent); }
-.toggle[data-polarity='push'] { --chevron: var(--white); }
-.toggle::before { border: 2px solid var(--accent); box-shadow: 0 0 8px var(--accent-45); }
-.toggle[data-polarity='push']::before { border-style: dashed; border-color: var(--amber); box-shadow: 0 0 8px var(--amber-45); }
-/* A light runs through the chevron toward the magnet; with reduced motion it stays lit and still. */
-@media (prefers-reduced-motion: no-preference) {
-  .magnet-arrow::before, .magnet-arrow::after { animation: chevron-run 1.5s linear infinite; }
-  .magnet-arrow::after { animation-delay: .3s; }
+.magnet.toggle[data-side='W'] .magnet-arrow, .magnet.toggle[data-side='E'] .magnet-arrow {
+  grid-template-columns: none;
+  grid-template-rows: 1fr 1fr;
+  width: calc(var(--cell) * 0.5);
+  height: calc(var(--cell) * 0.62);
 }
-@keyframes chevron-run {
-  0%, 55%, 100% { opacity: .35; }
-  20% { opacity: 1; }
+.magnet-arrow b { display: grid; place-items: center; border-radius: calc(var(--cell) * 0.1); color: var(--rocker-off); }
+.magnet-arrow b svg { width: calc(var(--cell) * 0.24); height: calc(var(--cell) * 0.24); stroke-width: 3; }
+.magnet.toggle:not([data-polarity='push']) b[data-way='pull'], .magnet.toggle[data-polarity='push'] b[data-way='push'] {
+  color: var(--on-color);
+  background: var(--rocker-on);
+  box-shadow: inset 0 1px 1px #aab0e8b3, 0 2px 5px var(--shade);
 }
 
 .spark {
-  width: calc(var(--cell) * .12);
-  height: calc(var(--cell) * .12);
-  margin: calc(var(--cell) * .44);
+  width: calc(var(--cell) * 0.12);
+  height: calc(var(--cell) * 0.12);
+  margin: calc(var(--cell) * 0.44);
   border-radius: 50%;
-  background: var(--white);
-  box-shadow: 0 0 6px 2px var(--parcel-color);
-  /* Hidden until its flight starts, so no spark shows before the parcel reaches the dock. */
+  background: var(--flash);
   opacity: 0;
-  pointer-events: none;
-  z-index: 3;
+  z-index: 40;
 }
+.spark[data-parcel='A'] { background: var(--a); }
+.spark[data-parcel='B'] { background: var(--b); }
+.spark[data-parcel='C'] { background: var(--c); }
+.parcel.mismatch { outline: 3px solid var(--danger); border-radius: calc(var(--cell) * 0.2); }
 
-.hint-magnet::before { outline: 3px solid var(--star); outline-offset: 1px; filter: drop-shadow(0 0 10px var(--star)); }
-.tutorial-cell { background-color: var(--lane-pulse); }
-.tutorial-magnet::before { outline: 2px solid var(--accent); }
-.tutorial-magnet::before { animation: tutorial-glow 1.15s var(--ease) infinite alternate; }
-@keyframes tutorial-glow { to { outline-offset: 3px; } }
-/* A new element's introduction sits apart from its own frame: a heavier ring with a gap and a tinted face. */
-.tutorial-feature {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-  background-color: var(--accent-tint);
-  animation: feature-glow 1.15s var(--ease) infinite alternate;
+/* Hints and the guide: a ring that pulses outside the magnet, and a quiet halo on new elements. */
+.hint-magnet::after, .tutorial-magnet::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--cell) * 0.26);
+  border: 4px solid var(--focus);
+  pointer-events: none;
+  animation: guide-ring 0.9s ease-in-out infinite alternate;
 }
-.cell.tutorial-feature { z-index: 1; }
-.crate.tutorial-feature { outline-offset: 5px; }
-.magnet.tutorial-feature { outline-offset: 0; background-color: transparent; }
-.magnet.tutorial-feature::before { background-color: var(--accent-tint); }
-@keyframes feature-glow { to { outline-offset: 7px; } }
-@media (prefers-reduced-motion: reduce) {
-  .tutorial-magnet::before, .tutorial-feature { animation: none; }
+.tutorial-feature { outline: 3px dashed var(--focus); outline-offset: 3px; border-radius: calc(var(--cell) * 0.2); }
+.hand {
+  position: absolute;
+  z-index: 80;
+  left: var(--lx);
+  top: var(--ly);
+  width: calc(var(--cell) * 0.56);
+  height: calc(var(--cell) * 0.56);
+  pointer-events: none;
+  animation: tap 1.4s var(--ease) infinite;
+}
+.hand svg { width: 100%; height: 100%; overflow: visible; fill: var(--on-color); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes tap {
+  0%, 100% { transform: translate(22%, 26%); }
+  35%, 50% { transform: translate(6%, 8%) scale(0.92); }
+}
+@keyframes guide-ring { to { transform: scale(1.07); opacity: 0.45; } }
+
+.magnet.blocked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--focus);
+  border-radius: calc(var(--cell) * 0.18);
+  pointer-events: none;
 }

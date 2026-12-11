@@ -1,14 +1,120 @@
 import type { MessageKey } from '../i18n/index.ts'
 import type { Copy } from '../game/render/board.ts'
-import { iconButton } from './icons.ts'
+import { icon, iconButton } from './icons.ts'
+import type { IconName } from './icons.ts'
 
+function button(className: string, action: () => void) {
+  const element = document.createElement('button')
+  element.type = 'button'
+  element.className = className
+  element.addEventListener('click', action)
+  return element
+}
+
+// The main button is the only green one on a screen; every other action is glass.
 export function actionButton(label: string, action: () => void, primary = false) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = primary ? 'action primary' : 'action'
-  button.textContent = label
-  button.addEventListener('click', action)
-  return button
+  const element = button(primary ? 'action primary' : 'action', action)
+  element.textContent = label
+  return element
+}
+
+// "For a video": a glass button with the clapperboard, placed below the green one.
+export function videoButton(label: string, action: () => void) {
+  const element = actionButton(label, action)
+  addVideoIcon(element)
+  return element
+}
+
+// A glass tile with the icon above its label.
+export function toolButton(name: IconName, label: string, action: () => void) {
+  const element = button('tool', action)
+  const text = document.createElement('span')
+  text.textContent = label
+  element.append(icon(name), text)
+  return element
+}
+
+// A figure on glass: neither clickable nor reactive.
+export function pill(text: string, name?: IconName) {
+  const element = document.createElement('span')
+  element.className = 'pill'
+  if (name) element.append(icon(name))
+  element.append(text)
+  return element
+}
+
+// The whole row is the target; the switch inside is only the picture of its state.
+export function switchRow(label: string, checked: boolean, change: (checked: boolean) => void) {
+  const row = button('switch-row', () => {
+    const next = row.getAttribute('aria-checked') !== 'true'
+    row.setAttribute('aria-checked', String(next))
+    change(next)
+  })
+  row.setAttribute('role', 'switch')
+  row.setAttribute('aria-checked', String(checked))
+  const text = document.createElement('span')
+  text.textContent = label
+  const knob = document.createElement('span')
+  knob.className = 'switch-track'
+  row.append(text, knob)
+  return row
+}
+
+export function segments<Value extends string>(
+  options: readonly { value: Value; label: string; lang?: string }[],
+  selected: Value,
+  choose: (value: Value) => void,
+  label: string,
+) {
+  const group = document.createElement('div')
+  group.className = 'segments'
+  group.setAttribute('role', 'group')
+  group.setAttribute('aria-label', label)
+  for (const { value, label: text, lang } of options) {
+    const segment = button('', () => {
+      for (const other of group.children) other.setAttribute('aria-pressed', String(other === segment))
+      choose(value)
+    })
+    segment.textContent = text
+    if (lang) segment.lang = lang
+    segment.setAttribute('aria-pressed', String(value === selected))
+    group.append(segment)
+  }
+  return group
+}
+
+// Fills through scaleX; `from` lets a screen start from where the figure was before.
+export function meter(part: number, from = part) {
+  const track = document.createElement('div')
+  track.className = 'meter'
+  const fill = document.createElement('i')
+  fill.style.setProperty('--part', String(from))
+  track.append(fill)
+  if (part !== from) requestAnimationFrame(() => requestAnimationFrame(() => fill.style.setProperty('--part', String(part))))
+  return track
+}
+
+const toastDuration = 2400
+let toastTimer: number | undefined
+
+// A short message that blocks nothing.
+export function showToast(text: string) {
+  document.querySelector('.toast')?.remove()
+  window.clearTimeout(toastTimer)
+  const element = document.createElement('div')
+  element.className = 'toast'
+  element.setAttribute('role', 'status')
+  element.textContent = text
+  // A popover joins the top layer, so the message shows over an open window as well.
+  // Browsers without popovers (Safari before 17, Chrome before 114) get it inside that window instead.
+  if (typeof element.showPopover === 'function') {
+    element.popover = 'manual'
+    document.body.append(element)
+    element.showPopover()
+  } else {
+    (document.querySelector('dialog[open]:not(.dialog-ghost)') ?? document.body).append(element)
+  }
+  toastTimer = window.setTimeout(() => element.remove(), toastDuration)
 }
 
 export function starRating(count: number, maximum: number, label: string) {
@@ -34,6 +140,7 @@ export function starRating(count: number, maximum: number, label: string) {
 export type Pane = {
   copy: Copy
   details: HTMLElement
+  actions: HTMLElement
   add: (key: MessageKey, handler: () => void, primary?: boolean) => HTMLButtonElement
 }
 
@@ -50,11 +157,22 @@ export function alertText(text: string) {
   return element
 }
 
-export function addVideoIcon(button: HTMLButtonElement) {
-  const icon = document.createElement('span')
-  icon.setAttribute('aria-hidden', 'true')
-  icon.className = 'video-icon'
-  button.prepend(icon)
+// The price or reward in a button: the coin and the figure after the words.
+export function addCost(target: HTMLButtonElement, amount: number) {
+  const cost = document.createElement('span')
+  cost.className = 'cost'
+  const coin = document.createElement('span')
+  coin.className = 'coin'
+  coin.setAttribute('aria-hidden', 'true')
+  cost.append(coin, String(amount))
+  target.append(cost)
+}
+
+export function addVideoIcon(target: HTMLButtonElement) {
+  const symbol = icon('video')
+  symbol.classList.add('video-icon')
+  target.classList.add('btn-video')
+  target.prepend(symbol)
 }
 
 export function dialogContent(
@@ -84,6 +202,7 @@ export function dialogContent(
     if (dismiss) {
       const close = iconButton('close', copy('close'), dismiss)
       close.classList.add('dialog-close')
+      close.dataset.action = 'close'
       header.append(close)
     }
     dialog.replaceChildren(header, details, actions)

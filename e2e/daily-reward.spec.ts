@@ -28,7 +28,7 @@ function stored(page: Page) {
 }
 
 function coins(page: Page) {
-  return page.locator('.title-coins dd')
+  return page.locator('.title-pills .coins-pill')
 }
 
 function daily(page: Page) {
@@ -43,20 +43,19 @@ async function expectRow(page: Page, today: number) {
   for (let day = 1; day <= 7; day++) {
     const state = day < today ? 'claimed' : day === today ? 'today' : 'upcoming'
     await expect(tile(page, day)).toHaveAttribute('data-state', state)
-    await expect(tile(page, day).locator('.daily-check')).toHaveCount(state === 'claimed' ? 1 : 0)
+    await expect(tile(page, day).locator('.icon')).toHaveCount(state === 'claimed' ? 1 : 0)
   }
   await expect(page.locator('.daily-day[aria-current="date"]')).toHaveCount(1)
 }
 
-test('a clean profile skips the window on its first day, goes from Play straight into the game and gets day 1 on a later day', async ({ page }) => {
+test('a clean profile goes straight into the game without the window on its first day and gets day 1 on a later day', async ({ page }) => {
   await page.clock.install({ time: at('2026-12-07T10:00:00') })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: en.play, exact: true })).toBeFocused()
+  await expect(page.locator('.game .board')).toBeVisible()
+  await expect(page.locator('.title-screen')).toBeHidden()
   await expect(daily(page)).toHaveCount(0)
-  expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', coins: 0 })
+  expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', coins: 0, run: { level: 1 } })
   expect((await stored(page)).daily).toBeUndefined()
-  await page.getByRole('button', { name: en.play, exact: true }).click()
-  await expect(page.locator('.level-label')).toHaveText('Level 1')
   await page.getByRole('button', { name: en.home, exact: true }).click()
   await expect(daily(page)).toHaveCount(0)
 
@@ -69,7 +68,7 @@ test('a clean profile skips the window on its first day, goes from Play straight
   await page.reload()
   await expect(daily(page)).toBeVisible()
   await expectRow(page, 1)
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('10')
   expect(await stored(page)).toMatchObject({ firstVisit: '2026-12-07', daily: { date: '2026-12-08', day: 1 } })
 })
@@ -83,12 +82,12 @@ test('a returning player without a claim gets day 1, paid once and not again on 
   await expect(tile(page, 7).locator('.daily-chest')).toHaveCount(1)
   await expectRow(page, 1)
   await expect(tile(page, 1)).toHaveAccessibleName('Day 1: 10 coins')
-  await expect(page.getByRole('button', { name: en.doubleDaily })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Double to/ })).toHaveCount(0)
   await expect(page.locator('.game-dialog .dialog-close')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(daily(page)).toBeVisible()
 
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(daily(page)).toBeHidden()
   await expect(coins(page)).toHaveText('10')
   await expect(page.getByRole('button', { name: en.continue }).or(page.getByRole('button', { name: en.play }))).toBeFocused()
@@ -105,7 +104,7 @@ test('after midnight the next visit offers the next day, with yesterday checked'
   await seed(page, profile())
   await page.clock.install({ time: at('2026-12-07T23:59:30') })
   await page.goto('/')
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('10')
 
   await page.clock.setFixedTime(at('2026-12-08T00:00:30'))
@@ -113,7 +112,7 @@ test('after midnight the next visit offers the next day, with yesterday checked'
   await expect(daily(page)).toBeVisible()
   await expectRow(page, 2)
   await expect(tile(page, 1)).toHaveAccessibleName('Day 1: 10 coins, claimed')
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('25')
   expect((await stored(page)).daily).toEqual({ date: '2026-12-08', day: 2 })
 })
@@ -129,7 +128,7 @@ test('a game left open past midnight offers the new day on the way back to the t
   await page.getByRole('button', { name: en.home, exact: true }).click()
   await expect(daily(page)).toBeVisible()
   await expectRow(page, 4)
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('70')
 })
 
@@ -139,7 +138,7 @@ test('a window opened before midnight pays the day it shows, and the next visit 
   await page.goto('/')
   await expectRow(page, 3)
   await page.clock.setFixedTime(at('2026-12-08T00:00:20'))
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('45')
   expect((await stored(page)).daily).toEqual({ date: '2026-12-07', day: 3 })
   await page.reload()
@@ -151,7 +150,7 @@ test('a missed day starts the row again, and the day after day 6 pays the chest'
   await page.clock.install({ time: at('2026-12-07T09:00:00') })
   await page.goto('/')
   await expectRow(page, 1)
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('15')
 
   await page.evaluate((key) => {
@@ -160,7 +159,7 @@ test('a missed day starts the row again, and the day after day 6 pays the chest'
   await page.reload()
   await expectRow(page, 7)
   await expect(tile(page, 7)).toHaveAccessibleName('Day 7: chest with 100 coins')
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('115')
   expect((await stored(page)).daily).toEqual({ date: '2026-12-07', day: 7 })
 })
@@ -169,7 +168,7 @@ test('Claim flies coins into the Coins counter when motion is allowed', async ({
   await seed(page, profile())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(page.locator('.coin-flight').first()).toBeAttached()
   await expect(page.locator('.coin-flight')).toHaveCount(0)
   await expect(coins(page)).toHaveText('10')
@@ -191,7 +190,7 @@ test('the Czech window names the reward and its actions', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: cs.dailyReward })).toBeVisible()
   await expect(tile(page, 1)).toHaveAccessibleName('Den 1: 10 mincí')
   await expect(tile(page, 7)).toHaveAccessibleName('Den 7: truhla se 100 mincemi')
-  await expect(page.getByRole('button', { name: cs.claimDaily, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Vyzvednout/ })).toBeVisible()
 })
 
 async function installPortal(page: Page, outcome: AdOutcome, portalStore = false) {
@@ -225,7 +224,7 @@ test('Double (ad) pays twice the day after a finished ad', async ({ page }) => {
   await seed(page, profile())
   await installPortal(page, 'completed')
   await page.goto('/')
-  await page.getByRole('button', { name: en.doubleDaily }).click()
+  await page.getByRole('button', { name: /^Double to/ }).click()
   await expect(daily(page)).toBeHidden()
   await expect(coins(page)).toHaveText('20')
 })
@@ -234,10 +233,24 @@ test('an unfinished ad keeps the window with a notice and the plain reward', asy
   await seed(page, profile())
   await installPortal(page, 'cancelled')
   await page.goto('/')
-  await page.getByRole('button', { name: en.doubleDaily }).click()
-  await expect(daily(page).getByRole('alert')).toHaveText(en.videoUnavailable)
-  await expect(page.getByRole('button', { name: en.doubleDaily })).toHaveCount(0)
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Double to/ }).click()
+  await expect(page.locator('.toast')).toHaveText(en.videoUnavailable)
+  await expect(page.getByRole('button', { name: /^Double to/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Claim/ }).click()
+  await expect(coins(page)).toHaveText('10')
+})
+
+test('an unfinished ad in a browser without popovers also returns to the window with the notice', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'popover')
+  })
+  await seed(page, profile())
+  await installPortal(page, 'cancelled')
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Double to/ }).click()
+  await expect(daily(page).getByText(en.videoUnavailable)).toBeVisible()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('10')
 })
 
@@ -253,7 +266,7 @@ test('Double (ad) skips the ad when another tab already claimed the day', async 
     localStorage.setItem(key, value)
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }))
   }, progressKey)
-  await page.getByRole('button', { name: en.doubleDaily }).click()
+  await page.getByRole('button', { name: /^Double to/ }).click()
   await expect(daily(page)).toBeHidden()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(coins(page)).toHaveText('10')
@@ -265,7 +278,7 @@ test('a portal save module takes over the local progress once and keeps the dail
   await installPortal(page, 'cancelled', true)
   await page.goto('/')
   await expect(daily(page)).toBeVisible()
-  await page.getByRole('button', { name: en.claimDaily, exact: true }).click()
+  await page.getByRole('button', { name: /^Claim/ }).click()
   await expect(coins(page)).toHaveText('50')
   const saves = await page.evaluate(({ key, imported }) => ({
     portal: JSON.parse((window as unknown as { portalSaves: Map<string, string> }).portalSaves.get(key) ?? 'null'),
@@ -280,36 +293,36 @@ test.describe('coins buy a hint', () => {
   test.use({ dailyReward: false })
 
   test('a hint for 20 coins shows the next move and takes the coins', async ({ page }) => {
-    await seed(page, profile({ results: completed(3), coins: 25 }))
+    await seed(page, profile({ results: completed(4), coins: 25 }))
     await page.goto('/')
     await page.getByRole('button', { name: en.continue, exact: true }).click()
-    await expect(page.locator('.level-label')).toHaveText('Level 4')
-    await page.getByRole('button', { name: en.hint, exact: true }).click()
+    await expect(page.locator('.level-label')).toHaveText('Level 5')
+    await page.locator('.act-hint').click()
     const dialog = page.getByRole('dialog', { name: en.hint })
-    await expect(dialog.getByText('Coins: 25')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Hint for 20 coins' }).click()
+    await expect(dialog.getByText(en.hintDetail)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Show for 20' }).click()
     await expect(dialog).toBeHidden()
     await expect(page.locator('.hint-magnet')).toHaveCount(1)
     await expect.poll(async () => (await stored(page)).coins).toBe(5)
-    await expect(page.getByRole('button', { name: en.hint, exact: true })).toBeDisabled()
+    await expect(page.locator('.act-hint')).toBeDisabled()
   })
 
   test('without free hints, videos or 20 coins the hint stays unavailable', async ({ page }) => {
-    await seed(page, profile({ results: completed(3), coins: 19 }))
+    await seed(page, profile({ results: completed(4), coins: 19 }))
     await page.goto('/')
     await page.getByRole('button', { name: en.continue, exact: true }).click()
-    await expect(page.locator('.level-label')).toHaveText('Level 4')
-    await expect(page.getByRole('button', { name: en.hint, exact: true })).toBeDisabled()
+    await expect(page.locator('.level-label')).toHaveText('Level 5')
+    await expect(page.locator('.act-hint')).toBeDisabled()
   })
 
-  test('with a free hint the coin offer is shown but not the default', async ({ page }) => {
-    await seed(page, profile({ results: completed(3), coins: 10, hints: 1 }))
+  test('with a free hint the window offers the free hint and no coin hint', async ({ page }) => {
+    await seed(page, profile({ results: completed(4), coins: 10, hints: 1 }))
     await page.goto('/')
     await page.getByRole('button', { name: en.continue, exact: true }).click()
-    await page.getByRole('button', { name: en.hint, exact: true }).click()
+    await page.locator('.act-hint').click()
     const dialog = page.getByRole('dialog', { name: en.hint })
-    await expect(dialog.getByRole('button', { name: en.useHint })).toBeFocused()
-    await expect(dialog.getByRole('button', { name: 'Hint for 20 coins' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: /^Use a hint/ })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: /^Show for/ })).toHaveCount(0)
   })
 })
 
@@ -321,6 +334,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     await expect(daily(page)).toBeVisible()
     const dialog = page.locator('.game-dialog')
     expect(await dialog.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true)
-    await expect(page.getByRole('button', { name: en.claimDaily, exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: /^Claim/ })).toBeInViewport({ ratio: 1 })
   })
 }

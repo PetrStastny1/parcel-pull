@@ -1,182 +1,164 @@
-/* The title keeps the quick mute in the same corner as the game bar, on the same glass. */
-.icon-button.title-sound {
-  position: fixed;
-  top: max(var(--space-3), env(safe-area-inset-top));
-  right: max(var(--space-3), env(safe-area-inset-right));
-  border: 1px solid var(--separator);
-  background: var(--surface-glass);
-  backdrop-filter: blur(6px);
-}
-/* On short landscape windows the progress tiles reach the right corner, while the logo column leaves the left one free. */
-@media (max-height: 560px) and (orientation: landscape) {
-  .icon-button.title-sound { right: auto; left: max(var(--space-3), env(safe-area-inset-left)); }
-}
+/* The title: the pills at the top, the logo, the small board, the green way in and three round keys. Portrait stacks them; landscape puts the logo on top, the board in the middle and the keys in the bottom corners. */
 .title-screen {
-  width: 100%;
-  min-height: 100svh;
+  --edge: 12px;
+  --key: 64px;
+  position: fixed;
+  inset: 0;
   display: grid;
-  place-items: center;
-  padding: var(--space-3);
-  /* Moves the card's middle onto the panel's middle; the shift is the panel's offset from the window's middle, doubled. */
-  padding-top: calc(var(--space-3) + max(0px, var(--title-shift, 0px)));
-  padding-bottom: calc(var(--space-3) + max(0px, -1 * var(--title-shift, 0px)));
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr) auto auto auto auto;
+  gap: var(--edge);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
-.title-card {
-  width: min(100%, 420px);
+.title-pills { grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.title-pills .pill { flex: none; padding: 0 14px; }
+.pill small { color: var(--ink-2); font-size: 14px; font-weight: 550; letter-spacing: 0; }
+.title-pills .streak-pill .icon { color: var(--flame); }
+.title-pills .coin { width: 22px; height: 22px; }
+
+.title-logo {
+  grid-row: 3;
+  margin: 0;
+  padding: 4px 0 12px;
+  font-size: 60px;
+  font-weight: 750;
+  letter-spacing: -.035em;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: var(--halo);
+}
+.title-play { grid-row: 4; }
+.title-play .primary { width: 100%; }
+.title-play small { font-size: 19px; font-weight: 700; }
+.title-tools { grid-row: 5; display: flex; justify-content: center; gap: 30px; padding-top: 8px; }
+.title-notice { grid-row: 6; margin: -4px 0 0; color: var(--ink); font-size: 14px; font-weight: 600; text-align: center; text-shadow: var(--halo); }
+
+.title-tool {
   display: grid;
   justify-items: center;
-  gap: clamp(var(--space-3), 3.5svh, var(--space-8));
-  padding: clamp(var(--space-4), 3svh, var(--space-8)) var(--space-5);
-  border-color: var(--edge-neon);
-  border-radius: 24px;
-  background: var(--title-glass);
+  gap: 11px;
+  min-width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  line-height: 1;
+  text-shadow: var(--halo);
 }
-.title-hero { display: grid; justify-items: center; gap: clamp(var(--space-2), 2.5svh, var(--space-5)); }
-.title-scene {
-  --scene-cell: clamp(34px, 8vmin, 52px);
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(5, var(--scene-cell));
-  grid-auto-rows: var(--scene-cell);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--cell-seam);
-  box-shadow: 0 0 0 2px var(--board-rim), 0 0 0 3px var(--accent-30), 0 0 22px var(--accent-20);
-}
-.scene-cell {
-  margin: 1px;
-  border-radius: 3px;
-  background-color: var(--cell-bg);
-  background-image: linear-gradient(135deg, var(--light-07), transparent 55%);
-}
-.scene-dock {
-  position: relative;
-  --cell: var(--scene-cell);
-  --sprite-inset: 18% 36% 18% 0;
-  --band-x: 84%;
-  --band-y: 50%;
-  --chevron: var(--parcel-neon);
-}
-.scene-dock::before {
-  content: '';
-  position: absolute;
-  inset: var(--sprite-inset);
-  background: var(--image-dock-a) center / contain no-repeat;
-  rotate: 90deg;
-  filter: drop-shadow(0 0 6px var(--parcel-neon));
-}
-.scene-dock .magnet-arrow { width: calc(var(--cell) * .46); height: calc(var(--cell) * .2); }
-.scene-parcel {
-  position: absolute;
-  top: calc(var(--space-2) + var(--scene-cell) * .05);
-  left: calc(var(--space-2) + 4 * var(--scene-cell) + var(--scene-cell) * .05);
-  width: calc(var(--scene-cell) * .9);
-  height: calc(var(--scene-cell) * .9);
+.title-tool .key {
   display: grid;
   place-items: center;
-  background: var(--image-parcel-a) center / contain no-repeat;
-  --cell: var(--scene-cell);
+  width: var(--key);
+  height: var(--key);
+  border-radius: 50%;
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+  transition: transform .28s var(--spring);
 }
-.scene-parcel { filter: drop-shadow(0 0 calc(var(--cell) * .08) var(--parcel-neon)); }
-.scene-parcel::before {
-  content: '';
+.title-tool .icon { --icon-size: calc(var(--key) * .4); }
+@media (hover: hover) {
+  .title-tool:hover .key { filter: brightness(1.05); transform: translateY(-1px); }
+}
+.title-tool:active .key { transform: scale(.95); filter: brightness(.96); transition-duration: .09s; }
+
+.title-stage {
+  --cell: 60px;
+  grid-row: 2;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+/* The board's origin is its first cell; the frame and the docks reach outside, so the board sits a little above the middle. */
+.title-stage .board {
   position: absolute;
-  inset: 31% 22% 28%;
-  border-radius: 4px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--parcel-neon) 55%, var(--white)), var(--parcel-neon) 45%, color-mix(in srgb, var(--parcel-neon) 75%, var(--black)));
-  box-shadow: 0 0 0 1px var(--shade-50), 0 0 calc(var(--cell) * .12) var(--parcel-neon), inset 0 1px var(--light-50);
+  left: calc(50% - var(--columns) * var(--cell) / 2);
+  top: calc(50% - (var(--rows) * .5 + .15) * var(--cell));
 }
-.title-logo {
-  margin: 0;
-  color: var(--logo);
-  font-size: clamp(2.5rem, 11vw, 4.5rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  text-align: center;
-  text-transform: uppercase;
-  text-shadow: 0 0 4px var(--white), 0 0 12px var(--accent), 0 0 32px var(--accent-70);
+
+.title-aheads { display: contents; }
+.title-ahead { display: none; }
+.title-wait { display: none; }
+
+/* The first seconds: the logo and a bar that has no end. */
+.title-screen[data-loading='true'] {
+  grid-template-rows: none;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
 }
-.title-panel { width: 100%; display: grid; gap: var(--space-3); }
-.title-progress { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.title-progress > div {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  background: var(--steel);
-  text-align: center;
+.title-screen[data-loading='true'] :is(.title-pills, .title-play, .title-tools, .title-stage, .title-aheads) { display: none; }
+.title-screen[data-loading='true'] .title-logo { grid-row: auto; grid-area: auto; padding: 0; }
+.title-screen[data-loading='true'] .title-wait { display: block; width: min(260px, 70vw); }
+.title-wait .meter { margin: 0; }
+.title-wait .meter > i { width: 40%; transform: none; transition: none; animation: title-wait 1.3s var(--ease) infinite; }
+@keyframes title-wait { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* A narrow phone keeps the keys closer. */
+@media (max-width: 339px) {
+  .title-screen { --key: 46px; }
+  .title-tools { gap: 12px; }
 }
-.title-progress dd {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--text-title-3);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+@media (min-width: 600px) and (min-height: 900px) and (max-aspect-ratio: 20/21) {
+  .title-screen { --key: 76px; }
+  .title-tool { font-size: 17px; }
 }
-.title-coins dd::before { width: .8em; height: .8em; border-width: 1px; }
-/* The whole coins tile opens the shop. */
-.title-progress > .title-coins { position: relative; border-color: var(--edge-neon); }
-.title-coins button { padding: 0; border: 0; background: none; font: inherit; color: inherit; }
-.title-coins button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-@media (max-width: 359px) {
-  .title-progress dd { font-size: var(--text-callout); }
-}
-.title-progress dt { color: var(--label-secondary); font-size: var(--text-footnote); }
-.title-stars dd, .title-coins dd { color: var(--star); text-shadow: 0 0 10px var(--star-40); }
-.title-streak dd { color: var(--accent); text-shadow: 0 0 10px var(--accent-40); }
-.title-notice { margin: 0; color: var(--label-secondary); font-size: var(--text-subhead); text-align: center; }
-.title-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.title-actions .action { font-size: var(--text-callout); }
-.title-actions .primary { grid-column: 1 / -1; min-height: 56px; font-size: var(--text-title-3); text-transform: uppercase; letter-spacing: 0.04em; }
-/* After the full-width main action, a lone last button takes the whole row instead of leaving a gap. */
-.title-actions .action:last-child:nth-child(even) { grid-column: 1 / -1; }
-@media (max-height: 560px) and (orientation: landscape) {
-  .title-card {
-    width: min(100%, 720px);
-    grid-template-columns: auto minmax(0, 320px);
-    align-items: center;
-    justify-content: center;
-    column-gap: var(--space-6);
-    padding: var(--space-3) var(--space-4);
+
+/* Landscape: the logo on top, the board in the middle, the green button at the bottom centre, the settings key at the bottom left, levels and shop at the bottom right. */
+@media (min-aspect-ratio: 20/21) {
+  .title-screen {
+    --edge: min(28px, 3.2svh);
+    --key: clamp(50px, 8svh, 92px);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0 var(--edge);
+    padding: var(--edge) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
   }
-  .title-scene { --scene-cell: clamp(30px, 9svh, 44px); }
-  .title-logo { font-size: clamp(2rem, 11svh, 3.25rem); }
-  .title-panel { gap: var(--space-2); }
-  .title-actions .primary { min-height: 48px; }
+  .title-pills { grid-area: 1 / 1 / 2 / 4; justify-content: flex-start; align-self: start; min-height: 48px; }
+  .title-pills .coins-pill { margin-left: auto; }
+  .title-logo { grid-area: 1 / 1 / 2 / 4; justify-self: center; padding: 0; font-size: clamp(34px, 9.4svh, 112px); pointer-events: none; }
+  .title-stage { grid-area: 2 / 1 / 3 / 4; }
+  .title-play { grid-area: 3 / 2; align-self: end; width: clamp(240px, 27vw, 460px); z-index: 1; }
+  .title-tools { grid-area: 3 / 1 / 4 / 4; align-items: flex-end; justify-content: flex-end; gap: 12px; padding: 0; pointer-events: none; }
+  .title-tool { pointer-events: auto; min-width: 4.4em; font-size: clamp(14px, 1.9svh, 22px); }
+  .title-tool:first-child { margin-right: auto; min-width: 4.8em; }
+  .title-notice { grid-area: 2 / 1 / 3 / 4; align-self: end; margin: 0; padding-bottom: 8px; white-space: nowrap; }
+  .title-stage:has(+ .title-aheads + .title-play + .title-tools + .title-notice:not([hidden])) { margin-bottom: 36px; }
+  .title-screen[data-loading='true'] { grid-template-columns: minmax(0, 1fr); }
+  .title-screen[data-loading='true'] .title-logo { justify-self: center; font-size: 60px; }
 }
-/* With New game the secondary actions share one row, so the card still fits a short window either way round. */
-@media (max-height: 560px) {
-  .title-actions { display: flex; flex-wrap: wrap; }
-  .title-actions .primary { flex-basis: 100%; }
-  .title-actions .action:not(.primary) { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); white-space: nowrap; }
-  .title-actions:has(> :nth-child(4)) .action:not(.primary) { font-size: var(--text-footnote); }
+@media (min-aspect-ratio: 20/21) and (max-height: 559px) {
+  .title-screen { --edge: 8px; }
+  .title-pills .pill { height: 44px; padding: 0 12px; font-size: 16px; }
+  .title-play .primary { min-height: 54px; border-radius: 27px; font-size: 20px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .scene-parcel { animation: scene-parcel 3.6s var(--ease) infinite; }
-  .scene-cell { animation: scene-lane 3.6s var(--ease) infinite; }
-  .scene-dock::before { animation: scene-dock 3.6s var(--ease) infinite; }
+@media (min-aspect-ratio: 20/21) and (max-height: 350px) {
+  .title-play small { display: none; }
 }
-@keyframes scene-parcel {
-  0% { transform: scale(.6); opacity: 0; }
-  10%, 30% { transform: none; opacity: 1; }
-  52% { transform: translateX(calc(-3.2 * var(--scene-cell))) scale(1.08, .94); opacity: 1; }
-  58% { transform: translateX(calc(-3 * var(--scene-cell))) scale(.9, 1.1); opacity: 1; }
-  68% { transform: translateX(calc(-3.8 * var(--scene-cell))) scale(.4); opacity: 0; }
-  100% { transform: translateX(calc(-3.8 * var(--scene-cell))) scale(.4); opacity: 0; }
-}
-@keyframes scene-lane {
-  0%, 26% { background-color: var(--cell-bg); }
-  34% { background-color: var(--lane-pulse); }
-  60%, 100% { background-color: var(--cell-bg); }
-}
-@keyframes scene-dock {
-  0%, 62% { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
-  70% { filter: brightness(1.8) drop-shadow(0 0 10px var(--parcel-neon)); }
-  88%, 100% { filter: drop-shadow(0 0 6px var(--parcel-neon)); }
+
+/* What comes next stands beside the board, from an aspect ratio of 1.5 and a height of 560. */
+@media (min-aspect-ratio: 3/2) and (min-height: 560px) {
+  .title-screen:not([data-loading='true']) .title-ahead {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    grid-area: 2 / 1;
+    align-self: center;
+    justify-self: start;
+    width: min(200px, 13vw);
+    margin: 0 2.6vw;
+    font-size: clamp(15px, 1.9svh, 22px);
+    font-weight: 600;
+    text-shadow: var(--halo);
+    position: relative;
+    z-index: 2;
+  }
+  .title-screen:not([data-loading='true']) .title-ahead + .title-ahead { grid-column: 3; justify-self: end; }
+  .title-ahead::before { content: ''; position: absolute; inset: -12% -6%; background: var(--pool); z-index: -1; pointer-events: none; }
+  .title-ahead img { width: clamp(100px, 17svh, 190px); height: clamp(100px, 17svh, 190px); object-fit: contain; }
+  .title-ahead b { font-size: 1.2em; font-weight: 700; letter-spacing: -.02em; }
+  .title-ahead .meter { width: 100%; margin: 4px 0 2px; }
 }

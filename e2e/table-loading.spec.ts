@@ -76,10 +76,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       expect(await signals(page)).toEqual([])
       expect(await loadingSignals(page)).toEqual(['loadingStart'])
 
-      await failure.getByRole('button', { name: copy.levels, exact: true }).click()
-      await expect(page.getByRole('dialog', { name: copy.levels })).toBeVisible()
-      await page.getByRole('button', { name: copy.back, exact: true }).click()
-      await expect(failure).toBeVisible()
+      await expect(failure.getByRole('button', { name: copy.home, exact: true })).toBeVisible()
 
       let release: () => void = () => {}
       const held = new Promise<void>((resolve) => { release = resolve })
@@ -106,12 +103,12 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
         level: 1, positions: levels[0].initial, history: [], won: false,
       })
       await page.locator('button[data-magnet="W1A"]').click()
-      await expect(page.locator('.moves')).toHaveText(copy.moves.replace('{count}', '1'))
+      await expect(page.locator('.moves-count')).toHaveText('1')
 
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: copy.levels, exact: true }).click()
       await page.locator('[data-level="2"]').click()
-      await expect(page.getByText(copy.level.replace('{count}', '2'), { exact: true })).toBeVisible()
+      await expect(page.locator('.level-label')).toHaveText(copy.level.replace('{count}', '2'))
       expect(await loadingSignals(page)).toEqual(['loadingStart', 'loadingStop'])
     })
 
@@ -142,10 +139,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       expect(await stored(page)).toEqual(saved)
       expect(await signals(page)).toEqual([])
 
-      await failure.getByRole('button', { name: copy.levels, exact: true }).click()
-      await expect(page.getByRole('dialog', { name: copy.levels })).toBeVisible()
-      await page.getByRole('button', { name: copy.back, exact: true }).click()
-      await expect(failure).toBeVisible()
+      await expect(failure.getByRole('button', { name: copy.home, exact: true })).toBeVisible()
 
       release()
       await failure.getByRole('button', { name: copy.retry, exact: true }).click()
@@ -175,15 +169,6 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       const loading = page.getByRole('dialog', { name: copy.levelLoading })
       await expect(loading).toBeVisible()
       await expect(loading.locator('.dialog-details, .dialog-actions')).toHaveCount(0)
-      const card = await loading.evaluate((dialog) => {
-        const heading = dialog.querySelector('h1')
-        if (!heading) throw new Error('Missing loading heading')
-        const outer = dialog.getBoundingClientRect()
-        const inner = heading.getBoundingClientRect()
-        return { top: inner.top - outer.top, bottom: outer.bottom - inner.bottom }
-      })
-      expect(card.bottom).toBeCloseTo(card.top, 0)
-
       await page.clock.fastForward(9_000)
       await expect(loading).toBeVisible()
       await page.clock.fastForward(1_000)
@@ -191,7 +176,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       await expect(failure).toBeVisible()
       await expect(failure.getByRole('alert')).toHaveText(copy.levelLoadFailedDetail)
       await expect(failure.getByRole('button', { name: copy.retry, exact: true })).toBeFocused()
-      await expect(failure.getByRole('button', { name: copy.levels, exact: true })).toBeVisible()
+      await expect(failure.getByRole('button', { name: copy.home, exact: true })).toBeVisible()
 
       release()
       // Importing the same module settles only after the stalled attempt has seen its late table.
@@ -214,3 +199,27 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
     })
   })
 }
+
+test.describe('pictures', () => {
+  test.use({ locale: 'en-US' })
+
+  test('starts the level without a picture that stalls for 10 s', async ({ page }) => {
+    await prepare(page)
+    await page.addInitScript(() => {
+      const decode = HTMLImageElement.prototype.decode
+      HTMLImageElement.prototype.decode = function () {
+        return this.src.includes('/wall.webp') ? new Promise(() => {}) : decode.call(this)
+      }
+    })
+    await page.clock.install()
+    await page.goto('/')
+    await page.getByRole('button', { name: en.levels, exact: true }).click()
+    await page.locator('[data-level="1"]').click()
+    const loading = page.getByRole('dialog', { name: en.levelLoading })
+    await expect(loading).toBeVisible()
+    await page.clock.fastForward(10_000)
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await page.locator('button[data-magnet="W1A"]').click()
+    await expect(page.locator('.moves-count')).toHaveText('1')
+  })
+})

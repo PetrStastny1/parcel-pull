@@ -29,28 +29,30 @@ async function holdLock(page: Page) {
 }
 
 test('two tabs buying a hint at the same moment pay once and only one shows it', async ({ page, context }) => {
-  const results = Object.fromEntries(levels.slice(0, 3).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
+  const results = Object.fromEntries(levels.slice(0, 4).map(({ id, minimum }) => [id, { moves: minimum, stars: 3 }]))
   await page.goto('/')
+  // The new player's first board is saved before the seeded profile replaces the save.
+  await expect.poll(async () => (await stored(page))?.run?.level).toBe(1)
   await seed(page, { version: 5, sound: false, hints: 0, results, streak: 0, coins: 25 })
   const other = await context.newPage()
   for (const tab of [page, other]) {
     await tab.goto('/')
     await tab.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expect(tab.locator('.level-label')).toHaveText('Level 4')
-    await tab.getByRole('button', { name: 'Hint', exact: true }).click()
-    await expect(tab.getByRole('dialog').getByText('Coins: 25')).toBeVisible()
+    await expect(tab.locator('.level-label')).toHaveText('Level 5')
+    await tab.locator('.act-hint').click()
+    await expect(tab.getByRole('button', { name: 'Show for 20' })).toBeVisible()
   }
 
   const lock = await holdLock(page)
-  await page.getByRole('button', { name: 'Hint for 20 coins' }).click()
+  await page.getByRole('button', { name: 'Show for 20' }).click()
   await expect.poll(lock.waiting).toBe(1)
-  await other.getByRole('button', { name: 'Hint for 20 coins' }).click()
+  await other.getByRole('button', { name: 'Show for 20' }).click()
   await expect.poll(lock.waiting).toBe(2)
   await lock.release()
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(other.getByRole('dialog').getByText('Coins: 5')).toBeVisible()
-  await expect(other.getByRole('button', { name: 'Hint for 20 coins' })).toBeDisabled()
+  await expect(other.getByRole('dialog').getByText("You have 5 coins, you need 20.")).toBeVisible()
+  await expect(other.getByRole('button', { name: 'Show for 20' })).toHaveCount(0)
   await expect(other.locator('.hint-magnet')).toHaveCount(0)
   expect((await stored(page)).coins).toBe(5)
 })

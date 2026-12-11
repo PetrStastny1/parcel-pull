@@ -1,36 +1,31 @@
-import { addVideoIcon, alertText, paragraph } from '../dialog.ts'
+import { addCost, addVideoIcon, paragraph } from '../dialog.ts'
 import type { Pane } from '../dialog.ts'
 
 export type HintOffer = {
-  // No move leads to the win any more: the window offers the way back instead of a hint, for nothing.
-  deadEnd: boolean
   stock: number
   coins: number
   price: number
   canUseStock: boolean
   canBuy: boolean
   canWatch: boolean
-  videoFailed: boolean
 }
 
-export type HintActions = { useStock: () => void; buy: () => void; watch: () => void; resume: () => void; undo: () => void }
+export type HintActions = { useStock: () => void; buy: () => void; watch: () => void }
 
-export function renderHint({ copy, details, add }: Pane, offer: HintOffer, actions: HintActions) {
-  if (offer.deadEnd) {
-    details.append(paragraph(copy('deadEnd')))
-    add('undo', actions.undo, true)
-    add('resume', actions.resume)
+export function renderHint({ copy, details, add }: Pane, offer: HintOffer, handlers: HintActions) {
+  details.append(paragraph(copy('hintDetail')))
+  if (offer.canUseStock) {
+    add('hintUse', handlers.useStock, true).textContent = copy('hintUse', { count: offer.stock })
     return
   }
-  if (offer.videoFailed) details.append(alertText(copy('videoUnavailable')))
-  if (offer.canUseStock) {
-    details.append(paragraph(copy('hintStock', { count: offer.stock })))
-    add('useHint', actions.useStock, true)
+  if (offer.canBuy) {
+    const purchase = add('hintForCoins', handlers.buy, true)
+    purchase.textContent = copy('hintForCoins', { count: '' }).trimEnd()
+    addCost(purchase, offer.price)
+  } else {
+    details.append(paragraph(copy('hintShort', { count: offer.coins, price: offer.price })))
   }
-  details.append(paragraph(copy('coinBalance', { count: offer.coins }), 'hint-wallet'))
-  const purchase = add('buyHint', actions.buy, !offer.canUseStock && offer.canBuy)
-  purchase.textContent = copy('buyHint', { count: offer.price })
-  purchase.disabled = !offer.canBuy
-  if (offer.canWatch) addVideoIcon(add('watchAd', actions.watch))
-  add('resume', actions.resume)
+  if (offer.canWatch) {
+    addVideoIcon(add('hintForVideo', handlers.watch))
+  }
 }
