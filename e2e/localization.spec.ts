@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures.ts'
+import { seed } from './saves.ts'
 
 const samples = [
   { label: 'Czech locale', locale: 'cs-CZ', lang: 'cs', play: 'Hrát' },
@@ -11,6 +12,7 @@ for (const sample of samples) {
     test.use({ locale: sample.locale })
 
     test(`selects the language for a ${sample.label}`, async ({ page }) => {
+      await seed(page, {})
       await page.goto('/')
       await expect(page.locator('html')).toHaveAttribute('lang', sample.lang)
       await expect(page.getByRole('button', { name: sample.play })).toBeVisible()
@@ -23,6 +25,7 @@ test('skips unsupported preferences in order and applies a saved override', asyn
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { value: ['fr-FR', 'cs-CZ', 'en-US'] })
   })
+  await seed(page, {})
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Hrát' })).toBeVisible()
   await page.getByRole('button', { name: 'Nastavení' }).click()
@@ -72,6 +75,7 @@ test('uses settings in memory when storage is unavailable', async ({ page }) => 
 test('a setting changed in another tab preserves completed levels', async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const settingsTab = await context.newPage()
+  await seed(settingsTab, {})
   await settingsTab.goto('/')
   await page.bringToFront()
   await page.goto('/')

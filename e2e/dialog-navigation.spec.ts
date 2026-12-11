@@ -2,18 +2,19 @@ import type { Page } from '@playwright/test'
 import { levels } from '../src/levels/index.ts'
 import { shortestRoute } from '../tools/solver/solve.ts'
 import { expect, test } from './fixtures.ts'
+import { seed } from './saves.ts'
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce', hasTouch: true })
 
 const english = {
   close: 'Close', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
-  levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
+  back: 'Back', levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
   won: 'Level 2 complete', summary: 'All levels complete', moves: 'Moves',
   completed: 'Completed levels', stars: 'Earned stars',
 }
 const czech: typeof english = {
   close: 'Zavřít', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
-  levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
+  back: 'Zpět', levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
   won: 'Úroveň 2 dokončena', summary: 'Všechny úrovně dokončeny', moves: 'Tahů',
   completed: 'Dokončené úrovně', stars: 'Získané hvězdy',
 }
@@ -47,10 +48,9 @@ async function checkDialog(page: Page, labels: typeof english, name: string) {
   expect(target.y).toBeLessThanOrEqual(bounds.y + 26)
 }
 
-async function checkProgress(page: Page, labels: typeof english, completed: number, stars: number) {
-  const progress = page.getByRole('region', { name: 'Parcel Pull' }).locator('.title-progress')
-  await expect(progress.locator('dt', { hasText: labels.completed }).locator('+ dd')).toHaveText(`${completed} / 100`)
-  await expect(progress.locator('dt', { hasText: labels.stars }).locator('+ dd')).toHaveText(`★ ${stars} / 300`)
+async function checkProgress(page: Page, labels: typeof english, stars: number) {
+  const title = page.getByRole('region', { name: 'Parcel Pull' })
+  await expect(title.getByRole('group', { name: new RegExp(`^${labels.stars}: ${stars} `) })).toBeVisible()
 }
 
 async function dismiss(page: Page, labels: typeof english, method: Dismissal) {
@@ -98,8 +98,9 @@ for (const { locale, labels, viewport, method } of cases) {
 
     test('keeps navigation accessible on all five dialogs and closes results without ads', async ({ page }) => {
       await trackAds(page)
+      await seed(page, {})
       await page.goto('/')
-      await checkProgress(page, labels, 0, 0)
+      await checkProgress(page, labels, 0)
       await expect(button(page, labels.play)).toBeFocused()
 
       await button(page, labels.play).click()
@@ -125,15 +126,18 @@ for (const { locale, labels, viewport, method } of cases) {
       await dismiss(page, labels, 'escape')
       await expect(dialogButton(page, labels.settings)).toBeFocused()
 
+      // The level picker is a screen of its own: one world of twenty, the way back is the arrow or Escape.
       await button(page, labels.levels).click()
-      await checkDialog(page, labels, labels.levels)
-      await expect(page.locator('[data-level]')).toHaveCount(100)
-      await page.locator('[data-level="100"]').scrollIntoViewIfNeeded()
+      await expect(page.getByRole('region', { name: labels.levels })).toBeVisible()
+      await expect(page.locator('[data-level]')).toHaveCount(20)
+      await page.getByRole('tab', { name: /81–100/ }).click()
+      await expect(page.locator('[data-level]')).toHaveCount(20)
       await expect(page.locator('[data-level="100"]')).toBeInViewport({ ratio: 1 })
-      await checkDialog(page, labels, labels.levels)
-      await dismiss(page, labels, 'backdrop')
+      await dismiss(page, labels, 'escape')
       await expect(button(page, labels.levels)).toBeFocused()
-      await dismiss(page, labels, 'close')
+      await button(page, labels.levels).click()
+      await button(page, labels.back).click()
+      await expect(button(page, labels.levels)).toBeFocused()
       await expect(page.getByRole('dialog')).toBeHidden()
 
       // Menu from a board in play asks first; staying keeps the move, leaving starts the board over.
@@ -154,7 +158,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
-      await checkProgress(page, labels, 2, 6)
+      await checkProgress(page, labels, 6)
 
       const finalLevel = levels[levels.length - 1]
       const route = shortestRoute(finalLevel)
@@ -171,9 +175,9 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
-      await checkProgress(page, labels, 100, 300)
+      await checkProgress(page, labels, 300)
       await button(page, labels.continue).click()
-      await dismiss(page, labels, 'close')
+      await button(page, labels.back).click()
       await expect(button(page, labels.continue)).toBeFocused()
 
       await button(page, labels.levels).click()

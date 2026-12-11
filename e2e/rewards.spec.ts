@@ -16,7 +16,7 @@ async function seed(page: Page, saved: { version: number; [field: string]: unkno
 }
 
 function statistic(page: Page, label: string) {
-  return page.locator('.title-progress dt', { hasText: label }).locator('+ dd')
+  return page.locator(label === 'Win streak' ? '.title-pills .streak-pill' : '.title-pills .coins-pill')
 }
 
 // Waits for each move, because a press during the slide of the previous one is ignored.
@@ -115,7 +115,6 @@ test.describe('rewards', () => {
 
   test('pays 5 coins per new star with the result and nothing for the same stars on a replay', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await solve(page, 1)
     await expect(page.getByRole('dialog', { name: 'Level 1 complete' })).toBeVisible()
     expect(await stored(page)).toMatchObject({ version: 5, coins: 15, paidStars: { 1: 3 }, doubling: { level: 1, coins: 15 } })
@@ -134,7 +133,6 @@ test.describe('celebration', () => {
 
   test('throws confetti and drops the stars one by one after a win', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await solve(page, 1)
     const result = page.getByRole('dialog', { name: 'Level 1 complete' })
     await expect(result).toBeVisible()

@@ -112,7 +112,6 @@ async function pull(page: Page, route: string) {
 
 async function playThrough(page: Page, number: number) {
   await page.goto('/')
-  await action(page, en.play).click()
   for (const [index, route] of firstSix.slice(0, number).entries()) {
     await pull(page, route)
     await expect(page.getByRole('heading', { name: en.levelWon.replace('{count}', String(index + 1)) })).toBeVisible()
@@ -196,10 +195,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await installPlatform(page)
   await page.clock.install()
   await page.goto('/')
-  await expect(action(page, en.play)).toBeVisible()
-  expect((await collected(page)).signals).toEqual(['loadingStart'])
   expect((await collected(page)).completion).toEqual([0])
-  await action(page, en.play).click()
   await expect.poll(async () => (await collected(page)).signals).toEqual([
     'loadingStart', 'loadingStop', 'gameplayStart',
   ])
@@ -261,7 +257,6 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
 test('requests interstitials once on Next and waits for visible Resume after an ad', async ({ page }) => {
   await installPlatform(page, ['interstitial'])
   await page.goto('/')
-  await action(page, en.play).click()
   await pull(page, firstSix[0])
   await action(page, en.replay).click()
   await pull(page, firstSix[0])
@@ -395,7 +390,6 @@ for (const { locale, copy, outcome, viewport } of [
 test('combines real audio gain with portal mute, the music and sound settings and visibility', async ({ page }) => {
   await installPlatform(page, [], true)
   await page.goto('/')
-  await action(page, en.play).click()
   const gain = () => page.evaluate(() => window.__parcelScenario.masterGain())
   const effects = () => page.evaluate(() => window.__parcelScenario.effectsGain())
   const music = () => page.evaluate(() => window.__parcelScenario.musicGain())
@@ -459,10 +453,11 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   })
   const music = () => page.evaluate(() => document.documentElement.dataset.music ?? '')
   await page.goto('/')
-  await expect(action(page, en.play)).toBeVisible()
+  await expect(page.locator('.game .board')).toBeVisible()
   await page.waitForLoadState('networkidle')
   expect(requested).toEqual([])
-  await action(page, en.play).click()
+  // A new player is already on the board; the first tap anywhere unlocks the sound.
+  await page.mouse.click(5, 5)
   await expect.poll(music).toMatch(/^gameplay-loop\.(ogg|m4a)$/)
   // The effects are synthesised, so the loop is the only file the game asks for.
   expect(requested.filter((name) => !name.includes('-loop'))).toEqual([])
@@ -583,7 +578,7 @@ for (const { locale, copy } of [{ locale: 'en-US', copy: en }, { locale: 'cs-CZ'
       try {
         const title = page.getByRole('region', { name: copy.title })
         await expect(title).toBeVisible()
-        await expect(title.getByRole('status')).toHaveText(copy.loading)
+        await expect(title.getByRole('progressbar', { name: copy.loading })).toBeVisible()
         await expect(title.getByRole('button')).toHaveCount(0)
       } finally {
         await page.evaluate(() => window.__parcelScenario.releaseLock?.())

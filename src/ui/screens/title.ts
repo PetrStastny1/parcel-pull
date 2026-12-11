@@ -88,7 +88,13 @@ export function createTitleScreen() {
     const action = state.started ? 'continue' : 'play'
     const main = actionButton(copy(action), handlers.play, true)
     main.dataset.action = action
-    if (state.nextLevel !== undefined) main.append(' ', small(copy('level', { count: state.nextLevel })))
+    if (state.nextLevel !== undefined) {
+      // The level is a second line of the button for the eye; the name of the button stays the action, with the level as its description.
+      const target = small(copy('level', { count: state.nextLevel }))
+      target.setAttribute('aria-hidden', 'true')
+      main.append(target)
+      main.setAttribute('aria-description', copy('level', { count: state.nextLevel }))
+    }
     play.append(main)
     const add = (name: 'levels' | 'shop' | 'settings', handler: () => void) => {
       const tool = toolButton(name === 'settings' ? 'tune' : name, copy(name), handler)
@@ -105,6 +111,12 @@ export function createTitleScreen() {
   function stopPreview() {
     for (const timer of timers) window.clearTimeout(timer)
     timers = []
+  }
+
+  // A title that is not on screen keeps no board, so the game's own board is the only one in the page.
+  function hidePreview() {
+    stopPreview()
+    stage.replaceChildren()
   }
 
   function showPreview(look: BoardLook, flipped: boolean, still: boolean) {
@@ -134,12 +146,12 @@ export function createTitleScreen() {
     stage.style.setProperty('--cell', `${Math.max(cell, 1)}px`)
   }).observe(stage)
 
-  function focus() {
-    play.querySelector<HTMLElement>('.primary')?.focus()
+  function focus(focusVisible: boolean) {
+    play.querySelector<HTMLElement>('.primary')?.focus({ focusVisible })
   }
 
   // The coins pill is where the coins of the daily reward fly to.
   const coinsPill = () => pillRow.querySelector<HTMLElement>('.coins-pill')
 
-  return { element, render, focus, coinsPill, showPreview, stopPreview }
+  return { element, render, focus, coinsPill, showPreview, hidePreview }
 }

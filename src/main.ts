@@ -667,14 +667,14 @@ function renderTitle(focus: boolean) {
     settings: unlessSaving(() => openSettings('menu')),
     shop: unlessSaving(() => openShop('menu')),
   })
-  if (focus) title.focus()
+  if (focus) title.focus(keyboardInput)
 }
 
 // The title's small board is drawn again only when a look, the turn of the screen or the motion setting changes it.
 let previewKey = ''
 function updatePreview() {
   if (screen === 'loading' || title.element.hidden) {
-    title.stopPreview()
+    title.hidePreview()
     previewKey = ''
     return
   }

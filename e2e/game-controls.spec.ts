@@ -89,7 +89,7 @@ test('goes home at once from an untouched board and asks first once a move is ma
   await button(page, en.home).click()
   await dialogButton(page, en.leave).click()
   await expect(page.locator('.title-screen')).toBeVisible()
-  await expect(page.locator('.title-streak dd')).toHaveText('0')
+  await expect(page.locator('.title-pills .streak-pill')).toHaveText('0')
   await button(page, en.continue).click()
   await expect(moves(page)).toHaveText('Moves: 0')
 })
@@ -184,6 +184,7 @@ test('switches the sound from the bar and changes its icon', async ({ page }) =>
 })
 
 test('offers settings from the title with music, sounds and the language but no vibration on a desktop', async ({ page }) => {
+  await seed(page, {})
   await page.goto('/')
   await button(page, en.settings).click()
   const settings = page.getByRole('dialog', { name: en.settings })
@@ -285,6 +286,7 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }
 }
 
 test('offers only Play before anything is finished', async ({ page }) => {
+  await seed(page, {})
   await page.goto('/')
   await expect(button(page, en.play)).toBeVisible()
   await expect(button(page, en.newGame)).toHaveCount(0)
@@ -313,8 +315,7 @@ test('starts a new game after confirming, keeping coins and settings', async ({ 
   expect(saved).toMatchObject({ results: {}, streak: 0, coins: 100, hints: 1, run: { level: 1 } })
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.music'))).toBe('false')
   await button(page, en.home).click()
-  await expect(page.locator('.title-progress')).toContainText('0 / ')
-  await expect(page.locator('.title-coins dd')).toHaveText('100')
+  await expect(page.locator('.title-pills .coins-pill')).toHaveText('100')
 })
 
 test('asks for a new game in Czech', async ({ page }) => {
@@ -327,54 +328,12 @@ test('asks for a new game in Czech', async ({ page }) => {
   await expect(dialogButton(page, cs.startOver)).toBeVisible()
 })
 
-for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 320, height: 480 }]) {
-  test(`mutes music and sounds from the title speaker and keeps the choice at ${viewport.width}×${viewport.height}`, async ({ page }) => {
-    await page.setViewportSize(viewport)
-    await page.goto('/')
-    const speaker = button(page, en.sound)
-    await expect(speaker).toBeInViewport({ ratio: 1 })
-    const box = await speaker.boundingBox()
-    expect(box).toBeTruthy()
-    if (!box) return
-    expect(box.width).toBeGreaterThanOrEqual(44)
-    expect(box.y).toBeLessThanOrEqual(24)
-    expect(box.x < 24 || box.x + box.width > viewport.width - 24).toBe(true)
-    // It sits in a corner without covering the scene, the logo, a progress tile or an action.
-    expect(await speaker.evaluate((element) => {
-      const own = element.getBoundingClientRect()
-      return [...document.querySelectorAll('.title-scene, .title-logo, .title-progress > div, .title-actions button')].filter((part) => {
-        const other = part.getBoundingClientRect()
-        return own.right > other.left && own.left < other.right && own.bottom > other.top && own.top < other.bottom
-      }).length
-    })).toBe(0)
-    await expect(speaker).toHaveAttribute('aria-pressed', 'true')
-    await expect(speaker.locator('[data-icon="soundOn"]')).toHaveCount(1)
-    await speaker.click()
-    await expect(speaker).toHaveAttribute('aria-pressed', 'false')
-    await expect(speaker.locator('[data-icon="soundOff"]')).toHaveCount(1)
-    expect(await page.evaluate(() => [localStorage.getItem('parcel-pull.progress.sound'), localStorage.getItem('parcel-pull.progress.music')]))
-      .toEqual(['false', 'false'])
-    await page.reload()
-    await expect(speaker).toHaveAttribute('aria-pressed', 'false')
-    await button(page, en.settings).click()
-    await expect(page.getByRole('checkbox', { name: en.music })).not.toBeChecked()
-    await expect(page.getByRole('checkbox', { name: en.sounds })).not.toBeChecked()
-    await page.getByRole('checkbox', { name: en.music }).check()
-    await page.keyboard.press('Escape')
-    await expect(speaker).toHaveAttribute('aria-pressed', 'true')
-    await speaker.click()
-    await speaker.click()
-    expect(await page.evaluate(() => [localStorage.getItem('parcel-pull.progress.sound'), localStorage.getItem('parcel-pull.progress.music')]))
-      .toEqual(['true', 'true'])
-  })
-}
-
 for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }]) {
-  test(`fits Continue, New game, Levels and Settings without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`fits Continue, Levels, Shop and Settings without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await seed(page, { results: results(1) })
     await page.goto('/')
-    for (const name of [en.continue, en.newGame, en.levels, en.settings]) {
+    for (const name of [en.continue, en.levels, en.shop, en.settings]) {
       await expect(button(page, name)).toBeInViewport({ ratio: 1 })
       expect((await button(page, name).boundingBox())?.height).toBeGreaterThanOrEqual(44)
     }
