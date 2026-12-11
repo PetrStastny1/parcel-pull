@@ -1,6 +1,6 @@
 # Bible vzhledu: Parcel Pull
 
-Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro vývojáře i kontrolu.
+Stav: Sklo schváleno 10. 12. 2026, od 11. 12. podle Petrovy připomínky **bez bočního panelu: herní HUD a sklad v pozadí**. Závazné pro vývojáře i kontrolu.
 
 - Podoba: snímky v [approved/](approved/), klikací předloha [prototype/index.html](prototype/index.html) (`?state=…`, seznam stavů je v souboru). Z předlohy se přebírá vzhled a rozměry, ne kód.
 - Pohyb, zvuk, vibrace: [FEEL.md](FEEL.md). Obrázky a skládání desky: [assets/ASSETS.md](assets/ASSETS.md).
@@ -11,10 +11,11 @@ Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro v
 1. **Pro dospělé a teenagery.** Klidná kompozice, přesná typografie, poctivý materiál a světlo. Žádné postavičky, kreslené obrysy, konfety, výkřiky ani emoji.
 2. **Hra, ne formulář.** Deska je největší a nejkrásnější věc na obrazovce. Dílky mají hmotu, tah je událost, výhra má jeden silný okamžik.
 3. **Deska a brány jsou jeden předmět.** Doky a magnety sedí v rámu desky, vždy celé viditelné.
-4. **Sytá barva patří zásilkám a dokům.** Okolí, text a ovládání jsou klidné.
+4. **Sytá barva patří zásilkám a dokům.** Sklad, text a ovládání jsou klidné.
 5. **Jedna hlavní věc na obrazovce**: nejvýš jedno zelené tlačítko.
-6. **Rozhraní ustupuje.** Text leží přímo na pozadí; plochu mají jen věci, na které se kliká, a panel s údaji.
-7. **Tři materiály**: sklo je klid, barva je hra, kartáčovaný kov je pevný rám (držáky a zdi).
+6. **Hra, ne web.** Žádný panel ani karta mimo okna a výsledek. Údaje stojí volně na pozadí, plochu mají jen pilulky a věci, na které se kliká.
+7. **Tři materiály**: sklo je klid, barva je hra, kartáčovaný kov je pevný (držáky, zdi, ovládání). **Kov s bílou ploškou se dá stisknout**: hranatý je magnet, kulatý je tlačítko.
+8. **Hloubka.** Vzadu rozostřený sklad, vpředu ostrá deska s hlubokým stínem, na ní lesklé kostky.
 
 ## Tokeny
 
@@ -32,11 +33,17 @@ Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro v
 | `--ink-off` | `#5A5F84` | zakázané a zamčené |
 | `--danger` | `#A81E2B` | jen „Nová hra“ a „Začít znovu“ |
 | `--flame` | `#C2410C` | ikona série |
-| `--bg`, `--bg-image` | `#B6D6FB`, `bg-1` až `bg-5` | pozadí: `#C3BCF8` → `#AED8FB` → `#B5EFDC` |
+| `--bg`, `--bg-image` | `#B6D6FB`, `bg-*` | sklad v pozadí, než se načte, plná barva |
+| `--halo` | bílá záře 2 / 8 / 22 / 44 px | `text-shadow` každého textu, který leží přímo na skladu |
 | `--veil` | `#DBE4FFD9` | závoj pod dialogem |
 | `--glow` | radiální bílá `#FFFFFFB3` → 0 | světlo za kartou výsledku |
-| `--glass`, `--glass-edge` | přechod bílé 72–36 %, světlá hrana a stín `#3A46A8` | tlačítko, pilulka, panel s údaji |
-| `--panel`, `--panel-edge` | přechod bílé 65–25 % | boční panel na šířku |
+| `--glass`, `--glass-edge` | přechod bílé 72–36 %, světlá hrana a stín `#3A46A8` | tlačítko, pilulka, dlaždice |
+| `--metal`, `--metal-edge` | stříbrný kruhový přechod `#F4F5F9` až `#979EB0` | prstenec kulatého tlačítka, rámeček cíle |
+| `--key-drop` | hrana 4 px `#7F88A2` a stín `#2F3DA8` | výška kulatého tlačítka nad podkladem |
+| `--cap-face`, `--cap-edge`, `--cap-off` | bílá → `#D9E1FB`; `#E9EDF8` → `#DDE3F4` | bílá ploška tlačítka; zakázaná |
+| `--socket`, `--socket-edge`, `--lamp-edge` | bílá → `#EEF2FF` | lůžko cíle prázdné; hrana rozsvíceného |
+| `--rail`, `--rail-edge` | bílá 55 % | lišta pod dílkovým ukazatelem |
+| `--lift`, `--lift-edge` | `#8FA6F2` 22 %; stín `#22318F` | nádech a stín pod deskou (`.lift`) |
 | `--card` | `#FFFFFFFA` → `#EFFBFFF5` | dialog, karta výsledku |
 | `--raised`, `--raised-edge` | `#FFF` → `#F3F5FF` | vybraná položka, jezdec přepínače |
 | `--well`, `--line`, `--track`, `--track-edge`, `--shade` | bílá 70 %, inkoust 10 / 12 / 15 / 33 % | políčko, linka, dráha, vnitřní stín, stín |
@@ -47,7 +54,7 @@ Stav: **schváleno 10. 12. 2026** (Petr vybral Sklo beze změn). Závazné pro v
 | `--coin-1…3`, `--coin-edge` | `#FFE08A`, `#FFBE2E`, `#EE9A05`, `#B87400` | mince |
 | `--a`, `--b`, `--c`, `--x` | `#1E3BFF`, `#FF8A00`, `#16C784`, `#5F667C` | zásilka A kruh, B trojúhelník, C kosočtverec, bedna: cíle, tečky, záře |
 | `--on-color` | `#FFF` | symbol a ikona na syté ploše |
-| `--board-sheen` | přechod bílé 42 → 18 → 34 % | odlesk přes desku; rám, jamky a stín jsou v obrázku (`--rim*` a `--cell*` v předloze hra nepotřebuje) |
+| `--board-sheen` | přechod bílé 55 → 26 → 45 % | odlesk přes desku; rám, jamky a stín jsou v obrázku (`--rim*` a `--cell*` v předloze hra nepotřebuje) |
 | `--lane-from`, `--lane-to`, `--lane-edge`, `--lane-neutral`, `--path-edge` | bílá 25–85 % | rozsvícený pruh a tečky |
 | `--flash`, `--arrow-light`, `--rocker*` | bílá; `#C9CEDE`, `#4C5088` → `#16173A` | záblesk výhry, šipka doku, přepínací magnet |
 | `--focus` | `#16173A` | obrys fokusu, nápovědy a návodu |
@@ -60,39 +67,57 @@ Přesné hodnoty přechodů a stínů: [prototype/tokens.css](prototype/tokens.c
 
 | Role | Telefon na výšku | Nízké okno (< 560 px) | Počítač | Řez, prostrkání |
 |---|---|---|---|---|
-| Logo na úvodu | 60 | 44 | 66 | 750, −3,5 % |
-| Počet tahů | 64 (54 pod 380 px) | 54 | 17 % výšky, 90–170 | 750, −5 % |
+| Logo na úvodu | 62 | 34–44 | 9,4 % výšky, nejvýš 112 | 750, −3,5 % |
+| Počet tahů | 12,5 % výšky, 66–112 | 21 % výšky, aspoň 58 | 18 % výšky, nejvýš 210 a 64 % pruhu | 780, −5 %; od 100 tahů × 0,74 |
 | Nadpis výhry | 30 | 26 | 46 | 750, −4 % |
 | Nadpis dialogu | 30 | 24 | 30 | 750, −3,5 % |
-| Nadpis obrazovky | 24 | 20 | 24 | 700, −3 % |
+| Nadpis obrazovky | 24 | 20 | 3,2 % výšky, 24–38 | 700, −3 % |
 | Hlavní tlačítko | 22 | 20 | 22–25 | 700 |
 | Text návodu | 20 | 17 | 24 | 650 |
-| Úroveň, mince | 20, 18 | 14–16 | 18 | 650 |
+| Úroveň, mince | 19 | 15–16 | 2,8 % výšky, 23–33 | 650 |
+| „Tahy“, „do N tahů“ | 15 | 14–15 | 2,4 % výšky, 20–29 | 650 |
 | Tlačítko | 15–17 | 13–16 | 17–18 | 600 |
 | Text dialogu | 17 | 15 | 17 | 500, řádek 1,4 |
 | Popisek | 14–15 | 13 | 14–16 | 550–600 |
 
 ## Rozměry
 
-- Mřížka 4 px. Okraj obsahu 12 px na telefonu, 8 px v nízkém okně, 3,2 % výšky (nejvýš 28 px) na počítači.
+- Mřížka 4 px. Okraj obsahu 12 px na telefonu, 8 px v nízkém okně (6 px pod 380 px výšky), 2,8 % výšky (18–34 px) na počítači.
 - **Cíl dotyku aspoň 44 × 44 px.** Segmenty a záložky smějí být nižší, když cíl doplní neviditelný přesah (aspoň 44). Mezi cíli 8 px, mezi sousedními magnety stačí rozestup polí.
-- Zaoblení: deska `0,5 s`, pole a dílek `0,2 s`; panel 34, karta výsledku 40, dialog 36, dlaždice 20–26, v nízkém okně 18–28; tlačítka plně kulatá.
+- Zaoblení: deska `0,5 s`, pole a dílek `0,2 s`; karta výsledku 40, dialog 36, dlaždice 20–26, v nízkém okně 18–28; tlačítka plně kulatá.
 
 ### Deska
 
 - **Strana pole `s`** = celé číslo, největší, při kterém se vejde `(šířka + 1,64) × s` a `(výška + 1,94) × s` do volného místa, nejvýš 190. Rám kolem polí `0,72 s`, držáky ho přesahují nejvýš o `0,1 s`.
-- Volné místo: telefon od 188 px shora do 104 px zdola a 2 px od krajů; na šířku vpravo od panelu, okraj 16 px (nízké okno 8 px). Návod ubere nahoře 64 px, v nízkém okně 42.
+- Volné místo na výšku: shora `12 + 68 + 0,72 × číslo + 38` px, zdola 102 px, od krajů 2 px. Na šířku: celá výška bez 14 px nahoře i dole (nízké okno 6), po stranách aspoň 196 px (nízké okno 108) pro **pruhy** s HUD; deska je uprostřed okna. Návod ubere nahoře 60 px na výšku, 64 na šířku, 40 v nízkém okně.
+- **Pruh** (`--wing`) je místo mezi krajem okna a držáky na desce. Od 400 px se HUD drží u desky, ne u kraje.
 - **Cíl magnetu** je `s` podél hrany a `max(44 px, 0,82 s)` napříč (přesah jde ven z desky). Nejmenší naměřený: 63 × 52 px na 360 × 740 (4 × 5 polí, 8 magnetů).
 - Dílek `0,84 s`, zásilka má symbol `0,4 s`, zeď vyplní celé pole.
-- **Vrstvy zdola**: deska, pole, spínač a otevřená brána, rozsvícený pruh, tečky a **zavřená brána**, magnety a doky, pak po řádcích shora dolů zeď, bedna a zásilky. Zavřená brána musí být pod doky, jinak zakryje jejich symbol.
+- **Vrstvy zdola**: sklad, stín a nádech `.lift` (stejný obdélník jako rám), deska, pole, spínač a otevřená brána, rozsvícený pruh, tečky a **zavřená brána**, magnety a doky, pak po řádcích shora dolů zeď, bedna a zásilky. Zavřená brána musí být pod doky, jinak zakryje jejich symbol.
 - Telefon na výšku desku překlopí podle úhlopříčky (řádky ↔ sloupce, N ↔ W, E ↔ S). Je to jen zobrazení; čtečka a Tab se řídí tím, co je vidět.
 
 ## Rozvržení
 
-- **Na výšku** (výška > 1,05 × šířka): údaje nahoře, deska nebo obsah uprostřed, ovládání dole u palce.
-- **Na šířku**: vždy skleněný panel vlevo a obsah vpravo, na všech obrazovkách stejně. Panel ve hře 236–300 px (20 % šířky), úvod a úrovně 300–360 px, obchod 430 px. Nízké okno (výška < 560): hra 180 px, ostatní 36 % šířky, 264–300 px.
-- Pozadí jde až do krajů, žádné prázdné pruhy. Nikdy posuv ani přesah: ověřeno na 390 × 844, 360 × 740, 844 × 390, 821 × 462, 568 × 320, 1366 × 768 a 1440 × 900.
+- **Na výšku** (výška > 1,05 × šířka): nahoře pilulky a údaje, uprostřed deska nebo obsah, dole u palce kulatá tlačítka.
+- **Na šířku**: deska nebo obsah uprostřed na plnou výšku, HUD v levém a pravém pruhu vedle ní, volně na skladu. **Žádný panel, žádný sloupec s podkladem.**
+- **Nízké okno** (výška < 560): HUD v rozích, jinak stejné. **Velké okno** (od 1000 × 560): HUD větší a vystředěný na osu pruhu.
+- Pozadí jde až do krajů. Nikdy posuv ani přesah: ověřeno na 390 × 844, 360 × 740, 390 × 664, 568 × 320, 640 × 360, 844 × 390, 821 × 462, 907 × 510, 1077 × 606, 1024 × 768, 1280 × 720, 1366 × 768, 1440 × 900, 1920 × 1080 a 2560 × 1080.
 - `env(safe-area-inset-*)` na telefonu nahoře i dole.
+
+### HUD ve hře
+
+| Prvek | Na výšku | Na šířku | Velké okno |
+|---|---|---|---|
+| Úroveň, mince | pilulky 44 vlevo a vpravo nahoře | pilulky 36–40 v horních rozích | 56–78, na ose pruhu |
+| „Tahy“ a číslo | uprostřed nad deskou | levý pruh, svisle uprostřed | stejně |
+| Hvězdy, „do N tahů“ | vlevo od čísla, hvězda 32 | pod číslem, hvězda 26 | hvězda 34–56 |
+| Ukazatel | přes celou šířku pod tím | pod hvězdami, 86 % pruhu, nejvýš 260 | stejně |
+| Cíle | vpravo od čísla, 36 | pravý pruh: nízké okno v řadě pod mincemi 30, jinak svisle uprostřed pod sebou | 66–108 |
+| Tlačítka | jedna řada: Domů 52, Krok zpět 62, **Nápověda 76**, Od začátku 62, Pauza 52 | vlevo dole Domů a Pauza, vpravo dole Krok zpět, Nápověda, Od začátku; 46–50, Nápověda 50–58 | 64–80, Nápověda 78–97 |
+
+- Úzký pruh (pod 210 px, v nízkém okně pod 190): vpravo dole je Nápověda nad dvojicí Krok zpět a Od začátku.
+- Pod 380 px šířky na výšku: hvězda 28, cíl 32, mezera tlačítek 8. Tablet na výšku (od 600 × 900): vše zhruba o čtvrtinu větší.
+- Pořadí pro klávesnici a čtečku: magnety, Krok zpět, Nápověda, Od začátku, Pauza, Domů.
 
 ## Komponenty
 
@@ -101,13 +126,17 @@ Přesné hodnoty přechodů a stínů: [prototype/tokens.css](prototype/tokens.c
 | **Hlavní tlačítko** | `--go`, výška 66 (dialog 62, nízké okno 50–54), bílý text, případně ikona přehrání vpravo | najetí −1 px nahoru; stisk 0,97; nikdy zakázané (místo něj text proč) |
 | **Skleněné tlačítko** | `--glass`, výška 52 (nízké okno 46), kulaté | najetí o stupeň světlejší a −1 px; stisk 0,95; zakázané text `--ink-off` |
 | **Za video** | skleněné tlačítko s ikonou klapky a konkrétní odměnou | vždy **pod** hlavním, nikdy zelené; bez dostupné reklamy se nekreslí |
-| **Nástroj** | skleněná dlaždice 80 px, ikona 26 nad popiskem 15; v panelu řádek 48–60 px, v nízkém okně jen ikona | jako skleněné |
-| **Kulaté tlačítko** | 48 (nízké okno 44), ikona 21 | jako skleněné; křížek vždy vpravo nahoře, Zpět vlevo nahoře |
-| **Pilulka s údajem** | sklo, výška 48, ikona a číslo | neklikací, bez najetí |
+| **Kulaté tlačítko** (herní) | kovový prstenec `--metal` s hranou a stínem `--key-drop`, v něm bílá ploška 82 % posunutá o 4 % nahoru; ikona 40 % průměru, tah 2,3; bez popisku, jméno v `aria-label` a `title` | najetí ploška o 3 % výš; stisk ploška klesne o 6 % a 0,95; zakázané `--cap-off`, ikona `--ink-off` |
+| **Cenovka nápovědy** | bílá pilulka dole uvnitř tlačítka: mince a 20, při zásobě `2×`, při platbě videem jen klapka | nikdy nepřesahuje tlačítko |
+| **Nástroj na úvodu** | kulaté tlačítko 64 (na šířku 8 % výšky, 50–92) s popiskem pod ním | jako kulaté; cílem je i popisek |
+| **Zpět** | kulaté herní 48, vlevo nahoře | jako kulaté |
+| **Křížek okna** | skleněný kruh 48 (nízké okno 44), vpravo nahoře | jako skleněné |
+| **Cíl** | kovový rámeček, bílé lůžko, symbol v barvě zásilky; doručený celý v barvě zásilky, symbol bílý, záře | neklikací |
+| **Pilulka s údajem** | sklo, ikona a číslo, výška podle HUD | neklikací, bez najetí |
 | **Dialog** | `--card` na závoji; telefon dole přes šířku s okrajem 10, jinak střed, šířka 440 (denní odměna 600) | nadpis vlevo, křížek, jedno zelené |
 | **Přepínač** | 58 × 34, jezdec 28; zapnuto `--go`, vypnuto `--track`; celý řádek 54 px je cíl | `role="switch"` |
-| **Segmenty** | dráha `--track`, vybraný `--raised` | jazyk, světy na telefonu |
-| **Ukazatel** | výška 9 px, dráha `--track`, výplň `--gold-fill` | plní se přes `scaleX` |
+| **Segmenty** | dráha `--track` (světy sklo), vybraný `--raised` | jazyk, světy |
+| **Ukazatel** | výška 9 px, dráha `--track`, výplň `--gold-fill` | plní se přes `scaleX`; dílkový ukazatel tahů leží na `--rail` |
 | **Krátká zpráva** | inkoustová pilulka, bílý text 16/600, 130 px nade dnem | 2,4 s, nic neblokuje |
 
 Fokus klávesnice: obrys 3 px `--focus`, odsazení 3 px. Po dotyku a myši se nekreslí. Ikony Lucide (ISC) jako inline SVG, tah 2, zaoblené konce.
@@ -117,19 +146,19 @@ Fokus klávesnice: obrys 3 px `--focus`, odsazení 3 px. Po dotyku a myši se ne
 Snímky jsou v `approved/`, jméno `<obrazovka>-<phone|desktop>.webp`.
 
 ### Úvod ([telefon](approved/home-phone.webp), [počítač](approved/home-desktop.webp))
-První spuštění úvod přeskočí a jde rovnou do úrovně 1. Hvězdy, série a mince; deska se zásilkou, která ve smyčce odjíždí do doku; logo; zelené **Pokračovat** (nová hra **Hrát**) s číslem první nedohrané úrovně; Úrovně, Obchod, Nastavení. Po celé kampani vede Pokračovat do Úrovní. Na počítači je v panelu karta s číslem úrovně, postupem, truhlou a dalším vzhledem (pod 820 px výšky bez spodního řádku). Bez úložiště je pod nástroji „Postup se v tomhle prohlížeči neuloží.“
+První spuštění úvod přeskočí a jde rovnou do úrovně 1. Hvězdy, série a mince; deska se zásilkou, která ve smyčce odjíždí do doku; logo; zelené **Pokračovat** (nová hra **Hrát**) s číslem první nedohrané úrovně; Úrovně, Obchod, Nastavení. Po celé kampani vede Pokračovat do Úrovní. Na šířku: logo nahoře uprostřed, deska 5 × 3, Pokračovat dole uprostřed, Nastavení vlevo dole, Úrovně a Obchod vpravo dole. Od poměru stran 1,5 a výšky 560 stojí vedle desky vlevo truhla a vpravo další vzhled, obojí s ukazatelem a bez karty. Bez úložiště „Postup se v tomhle prohlížeči neuloží.“: na výšku pod nástroji, na šířku nad Pokračovat.
 
 ### Hra ([telefon](approved/game-phone.webp), [počítač](approved/game-desktop.webp), [dráha tahu](approved/game-path-phone.webp))
-- Panel: počet tahů, cíle (jen barvy, které v úrovni jsou; doručená se vyplní), hvězdy, které teď platí, „do N tahů“ a dílkový ukazatel (dílek za tah, mezera za třetí hvězdou). Po překročení dvou hvězd „bez limitu“. Žádné odpočítávání.
+- HUD: počet tahů, cíle (jen barvy, které v úrovni jsou; doručená se rozsvítí), hvězdy, které teď platí, „do N tahů“ a dílkový ukazatel (dílek za tah, mezera za třetí hvězdou). Po překročení dvou hvězd „bez limitu“. Žádné odpočítávání.
 - Najetí, fokus a stisk magnetu rozsvítí pruh a ukáže **tečkovanou dráhu** v barvě každého dílku až k místu, kde zastaví (čárkovaný obrys), nebo do doku.
-- **Nápověda** v tlačítku ukazuje cenu 20, a když má hráč zásobu, `2×`. Pod 20 mincí, bez zásoby a bez videa je zakázaná.
+- **Nápověda** má na cenovce minci a 20, se zásobou `2×`, pod 20 mincí klapku. Pod 20 mincí, bez zásoby a bez videa je zakázaná a bez cenovky.
 - **Domů** a **Úrovně** s aspoň jedním tahem otevřou potvrzení.
 
 ### Návod ([telefon](approved/lesson-phone.webp))
 Úrovně 1–5, 21, 41, 61: jeden text nad deskou (nejvýš dva řádky, přímo na pozadí) a ruka s obrysem na magnetu. Text zůstává celou úroveň. Ruka: úroveň 1 první tah; 2 a 21 první dva tahy; 3 první tah na doku B; 4, 41, 61 první tah; 5 bez ruky (hráč má zkusit past). Nic neblokuje a při návratu na začátek se ukáže znovu.
 
 ### Slepá cesta ([telefon](approved/deadend-phone.webp))
-Žádné okno. Krok zpět zesvětlá a svítí kolem něj zlatý obrys. Nápověda nic neúčtuje, jen tlačítkem Krok zpět zachvěje.
+Žádné okno. Kolem Kroku zpět svítí zlatý kruh. Nápověda nic neúčtuje, jen tlačítkem Krok zpět zachvěje.
 
 ### Výsledek ([telefon](approved/result-phone.webp), [počítač](approved/result-desktop.webp))
 - Podtitul: tři hvězdy „Nejkratší možná cesta“, jinak „Na tři hvězdy stačí N tahů“. Chybějící hvězda je na svém místě prázdná (`star-empty`); pořadí zisku levá, pravá, střední.
@@ -144,12 +173,12 @@ Po každé desáté poprvé dohrané úrovni je zelené tlačítko výsledku **O
 Po úrovni 100: součet hvězd, mince, **Doplnit hvězdy** (při 300 hvězdách **Vybrat úroveň**), Obchod, Domů.
 
 ### Úrovně ([telefon](approved/levels-phone.webp), [počítač](approved/levels-desktop.webp))
-Jeden svět po 20 na obrazovku, bez posuvu: telefon 4 × 5, na šířku 5 × 4. Přepíná se záložkami nahoře, na šířku seznamem v panelu. Otevře se svět první nedohrané úrovně. Dlaždice: dohraná sklo a hvězdy, **tři hvězdy zlatá**, první nedohraná **zelená** s přehráním, zamčená průsvitná se zámkem. Zamčený svět jde prohlížet.
+Jeden svět po 20 na obrazovku, bez posuvu: telefon 4 × 5, na šířku 5 × 4. Přepíná se záložkami nahoře: na výšku a v nízkém okně čísla (1–20), na počítači jména a hvězdy. Na šířku jsou Zpět, záložky a hvězdy v jednom řádku a mřížka je nejvýš 1,5 × výška okna. Otevře se svět první nedohrané úrovně. Dlaždice: dohraná sklo a hvězdy, **tři hvězdy zlatá**, první nedohraná **zelená** s přehráním, zamčená průsvitná se zámkem. Zamčený svět jde prohlížet.
 
 ### Obchod ([telefon](approved/shop-phone.webp), [počítač](approved/shop-desktop.webp))
-Nahoře (vpravo) **živý náhled** vybraného vzhledu na malé desce, pod ním Zásilky (5) a Deska (4), dole řádek vybrané položky. Na počítači mají položky i název.
+**Živý náhled** vybraného vzhledu na malé desce. Na výšku pod ním Zásilky (5), Deska (4) a dole řádek vybrané položky. Na šířku dole jedna police se Zásilkami a Deskou vedle sebe a vpravo od náhledu název, stav a Koupit přímo na pozadí (sloupec 24 % šířky, 190–380 px).
 
-| Stav | Dlaždice | Dolní řádek |
+| Stav | Dlaždice | Vybraná položka |
 |---|---|---|
 | Nasazeno | plné kolečko s fajfkou | název, „Nasazeno“ |
 | Vlastní | fajfka | klepnutí rovnou nasadí |
@@ -173,7 +202,7 @@ Jen nové a změněné. Dosavadní klíče s jiným zněním se přepíšou, `ou
 | Klíč | Česky | Anglicky |
 |---|---|---|
 | `undo` | Krok zpět | Undo |
-| `movesUnit` (1 / 2–4 / 5+) | tah / tahy / tahů | move / moves |
+| `movesLabel` (místo `movesUnit*`) | Tahy | Moves |
 | `starsUpTo` | do {count} tahů (1: do 1 tahu) | up to {count} (1: up to 1) |
 | `starsAnyMoves` | bez limitu | no limit |
 | `shop` | Obchod | Shop |
@@ -218,9 +247,16 @@ Jen nové a změněné. Dosavadní klíče s jiným zněním se přepíšou, `ou
 | `parcelA/B/C` (čtečka) | Modrá zásilka s kruhem, Oranžová s trojúhelníkem, Zelená s kosočtvercem | Blue circle parcel, Orange triangle parcel, Green diamond parcel |
 | `dockA/B/C` (čtečka) | Dok s kruhem, s trojúhelníkem, s kosočtvercem | Circle dock, Triangle dock, Diamond dock |
 
+## Prostředí a hloubka
+
+- **Sklad** je pevná vrstva za vším (`#hall`, přesah 12 px): ulička s regály po stranách, úběžník uprostřed ve 36 % výšky (na výšku 30 %), světlíky nahoře, lesklá podlaha, vpravo dole dopravník. Vše rozostřené jako za objektivem. Obrázky `bg-{1–5}` pro šířku, `bg-{1–5}-tall` pro výšku, číslo je svět; `cover`, na střed.
+- **Čitelnost**: text leží na skladu bez podkladu. Pod texty v pruzích a v horní pětině je obrázek světlejší a bez ostrých hran. Kontrast inkoustu se měří na hotovém obrázku bez započtení záře: nejmíň 5,5 : 1.
+- **Deska vystupuje** stínem `.lift` a tím, že je jediná ostrá. Výsledek a okna leží nad ní.
+- **Paralaxa**: jen myš, sklad se posune proti kurzoru nejvýš o 8 px, `transform`, 600 ms ease-out. Na dotyku a při omezeném pohybu stojí.
+
 ## Materiál a obrázky
 
-Jedno světlo **zleva shora**, stíny měkké, krátké, vpravo dolů. Jeden pohled: kolmá projekce, kamera 68°, svislé stěny vidět jen na straně k hráči; pole zůstává čtverec. Svět mění jen světlo pozadí, vzhled z obchodu jen sklo zásilek nebo desky: barva, symbol, držáky a ovládání zůstávají. Písmo a šipky nikdy nejsou v obrázku. `backdrop-filter` nepoužívat.
+Jedno světlo **zleva shora**, stíny měkké, krátké, vpravo dolů. Dílky a deska mají jeden pohled: kolmá projekce, kamera 68°, svislé stěny vidět jen na straně k hráči; pole zůstává čtverec. Svět mění jen sklad, vzhled z obchodu jen sklo zásilek nebo desky: barva, symbol, držáky a ovládání zůstávají. Písmo a šipky nikdy nejsou v obrázku. `backdrop-filter` nepoužívat.
 
 ## Portály
 

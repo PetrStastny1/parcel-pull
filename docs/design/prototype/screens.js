@@ -36,8 +36,7 @@ function size(){
  const W=innerWidth,H=innerHeight;portrait=H>W*1.05
  const low=!portrait&&H<560;body.classList.toggle('portrait',portrait);body.classList.toggle('land',!portrait);body.classList.toggle('low',low);body.classList.toggle('calm',store.calm)
  const root=document.documentElement.style
- root.setProperty('--m',(portrait?0:low?8:Math.round(Math.min(28,H*.032)))+'px')
- root.setProperty('--side',(low?Math.round(Math.max(264,Math.min(300,W*.36))):screen==='shop'?430:Math.round(Math.max(300,Math.min(360,W*.25))))+'px')
+ root.setProperty('--m',(portrait?0:low?8:Math.round(Math.max(16,Math.min(28,H*.022))))+'px')
 }
 // A small board outside the level: same slab, same pieces, no buttons.
 function scene(stage,{w,h,docks,pieces,ride}){
@@ -59,27 +58,26 @@ function scene(stage,{w,h,docks,pieces,ride}){
  stage.append(e)
 }
 const purse=()=>`<div class="glass tag" aria-label="Mince: ${store.coins}">${coin}<span class="num">${store.coins}</span></div>`
-const back=(to='home')=>`<button class="glass round" data-go="${to}" aria-label="Zpět">${svg(I.W)}</button>`
+const back=(to='home')=>`<button class="key" data-go="${to}" aria-label="Zpět"><span>${svg(I.W)}</span></button>`
+const tool=(icon,label,attr)=>`<button class="tool" ${attr}><span class="key"><span>${svg(I[icon])}</span></span>${label}</button>`
 const links=(r)=>on('[data-go]',e=>go(e.dataset.go),r)
 
 function home(){
  const r=$('#home-screen'),again=done()>0,last=next()
- r.innerHTML=`<div class="side"><div class="logo">Parcel Pull</div>
- <div class="topbar"><div class="glass tag full" aria-label="Hvězdy: ${total()} ze 300">${star(true)}<span class="num">${total()}</span><small>z 300</small></div><div class="glass tag" aria-label="Série výher: ${store.streak}">${svg(I.flame)}<span class="num">${store.streak}</span></div>${purse()}</div>
- <div class="glass card-next"><span>Úroveň</span><b class="num">${last}</b><div class="meter"><i style="width:${done()}%"></i></div><span>${done()} ze 100 hotových</span>
-  <div class="ahead"><div class="mini"><img src="${look.chest()}" alt=""><span>Truhla<small>za ${10-done()%10} ${plural(10-done()%10,'úroveň','úrovně','úrovní')}</small></span></div><div class="mini"><img src="${look.skin('parcel-2')}" alt=""><span>Opál<small>${store.coins} / 50</small></span></div></div></div>
+ const ahead=(img,name,text,part)=>`<div class="ahead"><img src="${img}" alt=""><b>${name}</b><div class="meter"><i style="width:${part*100}%"></i></div><span>${text}</span></div>`,toChest=10-done()%10,price=shop.parcel[1][2]
+ r.innerHTML=`<div class="topbar"><div class="glass tag" aria-label="Hvězdy: ${total()} ze 300">${star(true)}<span class="num">${total()}</span><small>z 300</small></div><div class="glass tag" aria-label="Série výher: ${store.streak}">${svg(I.flame)}<span class="num">${store.streak}</span></div>${purse()}</div>
+ <div class="logo">Parcel Pull</div><div class="stage"></div>
+ ${ahead(look.chest(),'Truhla',`za ${toChest} ${plural(toChest,'úroveň','úrovně','úrovní')}`,1-toChest/10)}${ahead(look.skin('parcel-2'),'Opál',`${Math.min(store.coins,price)} / ${price}`,Math.min(1,store.coins/price))}
  <button class="go" id="play">${again?'Pokračovat':'Hrát'} <small>Úroveň ${last}</small></button>
- <div class="tools"><button class="glass" data-go="levels">${svg(I.grid)}Úrovně</button><button class="glass" data-go="shop">${svg(I.bag)}Obchod</button><button class="glass" id="tune">${svg(I.tune)}Nastavení</button></div>${params.get('nosave')?'<p class="note">Postup se v tomhle prohlížeči neuloží.</p>':''}</div>
- <div class="stage"></div>`
- // The phone reads: numbers, picture, name, play, tools.
- if(portrait){const side=$('.side',r);r.append($('.topbar',r),$('.stage',r),$('.logo',r),$('#play',r),$('.tools',r),...r.querySelectorAll('.note'));side.remove()}
- scene($('.stage',r),{w:3,h:3,docks:['N2A','E1B','W2C','S3'],pieces:[['A',7],['B',0],['C',5],['#',8]],ride:['A','N',2]})
+ <div class="tools">${tool('tune','Nastavení','id="tune"')}${tool('grid','Úrovně','data-go="levels"')}${tool('bag','Obchod','data-go="shop"')}</div>${params.get('nosave')?'<p class="note">Postup se v tomhle prohlížeči neuloží.</p>':''}`
+ scene($('.stage',r),portrait?{w:3,h:3,docks:['N2A','E1B','W2C','S3'],pieces:[['A',7],['B',0],['C',5],['#',8]],ride:['A','N',2]}
+  :{w:5,h:3,docks:['N2A','E1B','W2C','S4','N5'],pieces:[['A',11],['B',2],['C',8],['#',14],['X',5]],ride:['A','N',2]})
  links(r);$('#play').onclick=()=>{open_(last);go('game')};$('#tune').onclick=()=>dialog('settings')
 }
 function levels(){
  const r=$('#levels-screen'),first=world*20+1,now=next()
- r.innerHTML=`<div class="side"><div class="topbar">${back()}<h2>Úrovně</h2><div class="glass tag" aria-label="Hvězdy: ${total()} ze 300">${star(true)}<span class="num">${total()}</span></div></div>
- <div id="worlds" class="${portrait?'glass':''}" role="tablist">${worlds.map((n,w)=>`<button class="${portrait?'':'glass'}" role="tab" aria-selected="${w===world}" aria-label="${n}, úrovně ${w*20+1} až ${w*20+20}"><em>${n}</em><span>${w*20+1}–${w*20+20}</span><b class="wst">${now>w*20?`${star(true)}<i class="num" style="font-style:normal">${starsIn(w)}</i>`:svg(I.lock)}</b></button>`).join('')}</div></div>
+ r.innerHTML=`<div class="topbar">${back()}<h2>Úrovně</h2><div class="glass tag" aria-label="Hvězdy: ${total()} ze 300">${star(true)}<span class="num">${total()}</span></div></div>
+ <div id="worlds" class="glass" role="tablist">${worlds.map((n,w)=>`<button role="tab" aria-selected="${w===world}" aria-label="${n}, úrovně ${w*20+1} až ${w*20+20}"><em>${n}</em><span>${w*20+1}–${w*20+20}</span><b class="wst">${now>w*20?`${star(true)}<i class="num" style="font-style:normal">${starsIn(w)}</i>`:svg(I.lock)}</b></button>`).join('')}</div>
  <div class="worldname">${worlds[world]}<span class="got">${star(true)}<span class="num">${starsIn(world)} z 60</span></span></div>
  <div class="grid">${Array.from({length:20},(_,i)=>{const n=first+i,g=store.stars[n]
   return n===now&&!g?`<button class="lv now" data-n="${n}" aria-current="true" aria-label="Úroveň ${n}, další na řadě"><span class="num">${n}</span>${svg(I.play)}</button>`
@@ -97,11 +95,10 @@ function shopScreen(){
  const deal=own?`<div><b>${name}</b><p>Nasazeno</p></div><span class="on">${svg(I.check)}</span>`
   :short<=0?`<div><b>${name}</b><p>Zbude ${coin}<span class="num">${store.coins-price}</span></p></div><button class="go" id="buy">Koupit <span class="cost">${coin}<span class="num">${price}</span></span></button>`
   :`<div style="grid-column:1/-1"><b>${name}</b><div class="meter"><i style="width:${store.coins/price*100}%"></i></div><p style="justify-content:space-between;margin-top:7px"><span>Chybí ${short} mincí</span><span class="num">${store.coins} / ${price}</span></p></div>`
- r.innerHTML=`<div class="side"><div class="topbar">${back()}<h2>Obchod</h2>${purse()}</div>
- <div class="group"><h3>Zásilky</h3><div class="sw">${shop.parcel.map(x=>tile('parcel',x)).join('')}</div></div>
- <div class="group"><h3>Deska</h3><div class="sw">${shop.board.map(x=>tile('board',x)).join('')}</div></div>
- <div class="glass deal" aria-live="polite">${deal}</div></div><div class="stage"></div>`
- if(portrait)$('.topbar',r).after($('.stage',r))
+ r.innerHTML=`<div class="topbar">${back()}<h2>Obchod</h2>${purse()}</div><div class="stage"></div>
+ <div class="group parcels"><h3>Zásilky</h3><div class="sw">${shop.parcel.map(x=>tile('parcel',x)).join('')}</div></div>
+ <div class="group boards"><h3>Deska</h3><div class="sw">${shop.board.map(x=>tile('board',x)).join('')}</div></div>
+ <div class="glass deal" aria-live="polite">${deal}</div>`
  const st=$('.stage',r)
  scene(st,{w:3,h:2,docks:['N1A','N2B','N3C','E1','W2'],pieces:[['A',3],['B',1],['C',5],['X',4]]})
  links(r)
@@ -225,6 +222,8 @@ function deadend(){
  while(q.length){const n=[];for(const[x,path]of q)for(const m of board.magnets){const y=pull(x,m);if(y===x||won(y))continue;const k=key(y);if(seen.has(k))continue;seen.add(k);if(!solve(y)){history=[...path,x].map((p,i)=>[p,i]);state=y;moves=path.length+1;paint();hud();return teach()}n.push([y,[...path,x]])}q=n}
 }
 start()
+// The hall lies behind the glass: it moves a few pixels against the mouse, one layer, transform only.
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse')$('#hall').style.transform=store.calm?'':`translate(${(.5-e.clientX/innerWidth)*16}px,${(.5-e.clientY/innerHeight)*16}px)`})
 let timer
 addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{
  if(body.classList.contains('won'))return size()

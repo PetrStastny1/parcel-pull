@@ -100,8 +100,16 @@ async function installPlatform(page: Page, supportedAds: AdKind[] = [], initiall
   }, { supportedAds, initiallyMuted })
 }
 
-function action(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
+function action(page: Page, name: string | RegExp) {
+  return page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name })
+}
+
+function useHint(copy: { hintUse: string }) {
+  return new RegExp(`^${copy.hintUse.split(',')[0]}`)
+}
+
+function closeDialog(page: Page) {
+  return page.locator('.game-dialog .dialog-close')
 }
 
 async function pull(page: Page, route: string) {
@@ -151,9 +159,8 @@ function storedProgress(page: Page) {
 test('earns and uses a local hint without allowing a second claim on replay', async ({ page }) => {
   await playThrough(page, 3)
   await action(page, en.hint).click()
-  await expect(page.getByText('Hints available: 1')).toBeVisible()
-  await expect(action(page, en.watchAd)).toHaveCount(0)
-  await action(page, en.useHint).click()
+  await expect(action(page, en.hintForVideo)).toHaveCount(0)
+  await action(page, useHint(en)).click()
   await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[3]).id)
   await expect(page.getByRole('status')).toContainText('Suggested magnet')
   await pull(page, hintedMagnet(levels[3]).id)
@@ -172,9 +179,8 @@ test('earns and uses a local hint without allowing a second claim on replay', as
   await pull(page, firstSix[5])
   await action(page, en.replay).click()
   await action(page, en.hint).click()
-  await expect(page.getByText('Hints available: 1')).toBeVisible()
-  await expect(action(page, en.useHint)).toBeVisible()
-  await expect(action(page, en.watchAd)).toHaveCount(0)
+  await expect(action(page, useHint(en))).toBeVisible()
+  await expect(action(page, en.hintForVideo)).toHaveCount(0)
 })
 
 test('hides a free recommendation after three active seconds', async ({ page }) => {
@@ -183,7 +189,7 @@ test('hides a free recommendation after three active seconds', async ({ page }) 
   await page.goto('/')
   await action(page, en.continue).click()
   await action(page, en.hint).click()
-  await action(page, en.useHint).click()
+  await action(page, useHint(en)).click()
   await expect(page.locator(recommendation)).toHaveCount(1)
   await page.clock.runFor(2500)
   await expect(page.locator(recommendation)).toHaveCount(1)
@@ -206,13 +212,13 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await page.clock.runFor(200)
   await action(page, en.pause).click()
   await page.clock.runFor(4000)
-  await action(page, en.resume).click()
+  await action(page, en.continue).click()
   await expect.poll(async () => (await collected(page)).signals).toEqual([
     'loadingStart', 'loadingStop', 'gameplayStart', 'gameplayStop', 'gameplayStart',
   ])
   await page.clock.runFor(200)
   await pull(page, firstSix[0])
-  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   expect((await collected(page)).signals).toEqual([
     'loadingStart', 'loadingStop', 'gameplayStart', 'gameplayStop', 'gameplayStart', 'gameplayStop',
   ])
@@ -227,7 +233,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   expect((await collected(page)).completion).toEqual([0, 100 / levels.length])
   await action(page, en.replay).click()
   await pull(page, firstSix[0])
-  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   expect((await collected(page)).completion).toEqual([0, 100 / levels.length])
   await action(page, en.next).click()
   for (const route of firstSix.slice(1, 4)) {
@@ -260,7 +266,7 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   await pull(page, firstSix[0])
   await action(page, en.replay).click()
   await pull(page, firstSix[0])
-  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   expect((await collected(page)).requests).toEqual([])
   const beforeAd = (await collected(page)).signals
   await action(page, en.next).click()
@@ -279,7 +285,7 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   await expect(page.locator('.level-label')).toHaveText('Level 2')
   expect((await collected(page)).signals).toEqual(beforeAd)
   await setHidden(page, false)
-  await action(page, en.resume).click()
+  await action(page, en.continue).click()
   expect((await collected(page)).signals).toEqual([...beforeAd, 'gameplayStart'])
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBeCloseTo(0.8)
   await pull(page, firstSix[1])
@@ -299,15 +305,16 @@ test('requests interstitials once on Next and waits for visible Resume after an 
 test('offers video from level six and delays the only rewarded hint until visible play', async ({ page }) => {
   await installPlatform(page, ['rewarded'])
   await playThrough(page, 3)
-  for (const index of [3, 4]) {
-    await action(page, en.hint).click()
-    await expect(action(page, en.watchAd)).toHaveCount(0)
-    await action(page, en.resume).click()
-    await pull(page, firstSix[index])
-    await action(page, en.next).click()
-  }
+  // The stored hint comes first, and then no video is offered before level six.
   await action(page, en.hint).click()
-  await action(page, en.watchAd).click()
+  await expect(action(page, en.hintForVideo)).toHaveCount(0)
+  await action(page, useHint(en)).click()
+  await pull(page, firstSix[3])
+  await action(page, en.next).click()
+  await pull(page, firstSix[4])
+  await action(page, en.next).click()
+  await action(page, en.hint).click()
+  await action(page, en.hintForVideo).click()
   await expect(page.getByRole('heading', { name: en.adWaiting })).toBeVisible()
   const beforeReward = (await collected(page)).signals
   await setHidden(page, true)
@@ -316,13 +323,14 @@ test('offers video from level six and delays the only rewarded hint until visibl
   await expect(page.locator(recommendation)).toHaveCount(0)
   expect((await collected(page)).signals).toEqual(beforeReward)
   await setHidden(page, false)
-  await action(page, en.resume).click()
+  await action(page, en.continue).click()
   await expect(page.locator(recommendation)).toHaveAttribute('data-magnet', hintedMagnet(levels[5]).id)
   expect((await collected(page)).signals).toEqual([...beforeReward, 'gameplayStart'])
   expect((await collected(page)).events.filter(({ type }) => type === 'hint_use')).toEqual([
+    { type: 'hint_use', source: 'free', level: 4, moves: 0 },
     { type: 'hint_use', source: 'rewarded', level: 6, moves: 0 },
   ])
-  expect((await storedProgress(page))?.hints).toBe(1)
+  expect((await storedProgress(page))?.hints).toBe(0)
   await action(page, en.restart).click()
   await expect(action(page, en.hint)).toBeDisabled()
   await pull(page, firstSix[5])
@@ -338,21 +346,17 @@ for (const { locale, copy, outcome, viewport } of [
   test.describe(locale, () => {
     test.use({ locale, viewport })
 
-    test(`keeps the free action and accessible dialog when rewarded returns ${outcome}`, async ({ page }) => {
+    test(`keeps the dialog accessible and offers no video again when rewarded returns ${outcome}`, async ({ page }) => {
       await installPlatform(page, ['rewarded'])
-      await seedProgress(page, { version: 3, sound: true, hints: 1, results: progressAfter(5) })
+      await seedProgress(page, { version: 3, sound: true, hints: 0, results: progressAfter(5) })
       await page.goto('/')
       await action(page, copy.continue).click()
       await action(page, copy.hint).click()
       await expect(page.getByRole('dialog', { name: copy.hint })).toBeVisible()
-      const video = action(page, copy.watchAd)
-      const resume = action(page, copy.resume)
+      const video = action(page, copy.hintForVideo)
       const videoSize = await video.boundingBox()
-      const resumeSize = await resume.boundingBox()
       expect(videoSize?.width).toBeGreaterThanOrEqual(44)
       expect(videoSize?.height).toBeGreaterThanOrEqual(44)
-      expect(videoSize?.width).toBe(resumeSize?.width)
-      expect(videoSize?.height).toBe(resumeSize?.height)
       expect(await page.evaluate(() => ({
         horizontal: document.documentElement.scrollWidth > innerWidth,
         vertical: document.documentElement.scrollHeight > innerHeight,
@@ -360,28 +364,12 @@ for (const { locale, copy, outcome, viewport } of [
       await video.click()
       await expect(page.getByRole('dialog', { name: copy.adWaiting })).toBeVisible()
       await finishAd(page, outcome)
-      await expect(page.getByRole('alert')).toHaveText(copy.videoUnavailable)
+      await expect(page.locator('.toast')).toHaveText(copy.videoUnavailable)
       await expect(page.locator(recommendation)).toHaveCount(0)
       await expect(video).toHaveCount(0)
-      await expect(resume).toBeVisible()
+      await expect(closeDialog(page)).toBeVisible()
       expect((await collected(page)).events.filter(({ type }) => type === 'hint_use')).toEqual([])
-      await resume.click()
-      await action(page, copy.restart).click()
-      await action(page, copy.hint).click()
-      await expect(video).toHaveCount(0)
-      await expect(action(page, copy.useHint)).toBeVisible()
-
-      await resume.click()
-      await pull(page, firstSix[5])
-      await action(page, copy.replay).click()
-      await action(page, copy.hint).click()
-      await expect(video).toHaveCount(0)
-      await expect(action(page, copy.useHint)).toBeVisible()
-      await action(page, copy.useHint).click()
-      await expect(page.locator(recommendation)).toHaveCount(1)
-      expect((await collected(page)).events.filter(({ type }) => type === 'hint_use')).toEqual([
-        { type: 'hint_use', source: 'free', level: 6, moves: 0 },
-      ])
+      await closeDialog(page).click()
       expect((await collected(page)).requests).toEqual(['rewarded'])
     })
   })
@@ -398,26 +386,26 @@ test('combines real audio gain with portal mute, the music and sound settings an
   await expect.poll(gain).toBeCloseTo(0.8)
   await action(page, en.pause).click()
   await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
-  const sound = page.getByRole('checkbox', { name: en.sounds })
-  const tune = page.getByRole('checkbox', { name: en.music })
+  const sound = page.getByRole('switch', { name: en.sounds })
+  const tune = page.getByRole('switch', { name: en.music })
   await expect(sound).toBeChecked()
   await expect(tune).toBeChecked()
-  await sound.uncheck()
+  await sound.click()
   await expect.poll(effects).toBe(0)
   await expect.poll(music).toBeCloseTo(0.45)
   await expect.poll(gain).toBeCloseTo(0.8)
-  await tune.uncheck()
+  await tune.click()
   await page.evaluate(() => {
     window.__parcelScenario.setMuted(true)
     window.__parcelScenario.setMuted(false)
   })
   await expect.poll(gain).toBe(0)
   await expect(sound).not.toBeChecked()
-  await sound.check()
-  await tune.check()
+  await sound.click()
+  await tune.click()
   await expect.poll(effects).toBe(1)
-  await action(page, en.back).click()
-  await action(page, en.resume).click()
+  await closeDialog(page).click()
+  await action(page, en.continue).click()
   await setHidden(page, true)
   await expect.poll(gain).toBe(0)
   await setHidden(page, false)
@@ -473,7 +461,7 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBe(0)
   await setHidden(page, false)
   await expect.poll(music).toMatch(/^gameplay-loop\./)
-  await action(page, en.resume).click()
+  await action(page, en.continue).click()
   await pull(page, firstSix[0])
   await action(page, en.replay).click()
   await pull(page, firstSix[0])
@@ -487,7 +475,7 @@ test('loads audio after the first click and plays the menu or gameplay loop only
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.masterGain())).toBeCloseTo(0.8)
   await action(page, en.pause).click()
   await page.getByRole('dialog').getByRole('button', { name: en.settings, exact: true }).click()
-  await page.getByRole('checkbox', { name: en.music }).uncheck()
+  await page.getByRole('switch', { name: en.music }).click()
   expect(await page.evaluate(() => localStorage.getItem('parcel-pull.progress.music'))).toBe('false')
   await expect.poll(() => page.evaluate(() => window.__parcelScenario.musicGain())).toBe(0)
   await expect.poll(music).toBe('')
@@ -526,10 +514,10 @@ test('imports wins of the first build under their own numbers and drops its part
   await expect(page.locator('button[data-level="13"]')).toBeEnabled()
   await expect(page.locator(`button[data-level="${frontier}"]`)).toBeEnabled()
   await expect(page.locator(`button[data-level="${frontier + 1}"]`)).toBeDisabled()
-  await action(page, cs.back).click()
-  await action(page, cs.resume).click()
+  await closeDialog(page).click()
+  await action(page, cs.continue).click()
   await action(page, cs.hint).click()
-  await action(page, cs.useHint).click()
+  await action(page, useHint(cs)).click()
   await expect(page.locator(recommendation)).toHaveCount(1)
   await page.reload()
   await expect(action(page, cs.continue)).toBeVisible()
@@ -610,7 +598,7 @@ test('has no move limit: a long run goes on without a dialog and still wins', as
   await expect(page.locator('.moves-left')).toHaveCount(0)
   await expect.poll(async () => (await collected(page)).signals.at(-1)).toBe('gameplayStart')
   await pull(page, firstSix[0])
-  await expect(page.getByRole('heading', { name: 'Level 1 complete' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Level 1 done' })).toBeVisible()
   expect((await storedProgress(page))?.results[1]).toEqual({ moves: 41, stars: 1 })
 })
 
@@ -709,11 +697,11 @@ test('offers the hint video again by itself once its pause ends', async ({ page 
 
   // The button on the board: the failed video leaves nothing to offer until the pause ends.
   await action(page, en.hint).click()
-  await action(page, en.watchAd).click()
+  await action(page, en.hintForVideo).click()
   await finishAd(page, 'unavailable')
-  await expect(page.getByRole('alert')).toHaveText(en.videoUnavailable)
-  await expect(action(page, en.watchAd)).toHaveCount(0)
-  await action(page, en.resume).click()
+  await expect(page.locator('.toast')).toHaveText(en.videoUnavailable)
+  await expect(action(page, en.hintForVideo)).toHaveCount(0)
+  await closeDialog(page).click()
   await expect(action(page, en.hint)).toBeDisabled()
   await page.clock.fastForward(50_000)
   await expect(action(page, en.hint)).toBeDisabled()
@@ -722,15 +710,14 @@ test('offers the hint video again by itself once its pause ends', async ({ page 
 
   // The window left open over the pause keeps its focus and gets the offer back.
   await action(page, en.hint).click()
-  await action(page, en.watchAd).click()
+  await action(page, en.hintForVideo).click()
   await finishAd(page, 'unavailable')
-  await action(page, en.resume).focus()
+  await closeDialog(page).focus()
   await page.clock.fastForward(50_000)
-  await expect(action(page, en.watchAd)).toHaveCount(0)
+  await expect(action(page, en.hintForVideo)).toHaveCount(0)
   await page.clock.fastForward(10_000)
-  await expect(action(page, en.watchAd)).toBeVisible()
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(action(page, en.resume)).toBeFocused()
+  await expect(action(page, en.hintForVideo)).toBeVisible()
+  await expect(closeDialog(page)).toBeFocused()
 })
 
 test('a move plays a short quiet mechanical tick that the next move cuts off', async ({ page }) => {

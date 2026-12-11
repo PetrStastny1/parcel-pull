@@ -9,6 +9,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="gold" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="var(--coin-1)"/><stop offset=".55" stop-color="var(--coin-2)"/><stop offset="1" stop-color="var(--coin-3)"/></linearGradient></svg>
+<div id="hall" aria-hidden="true"></div>
 <main id="game"></main>
 <section class="screen" id="home-screen" aria-label="Úvod"></section>
 <section class="screen" id="levels-screen" aria-label="Úrovně"></section>
@@ -18,7 +19,7 @@
 <div id="veil"></div>
 <div id="toast" role="status"></div>
 <!-- ?state=home|game|pull|deadend|levels|shop|result|chest|final|daily|hint|pause|settings|leave|reset|error|waitad|loading  &level=1..100 -->
-<script>const FINAL=false</script>
+<script>const FINAL=true</script>
 <script src="look.js"></script>
 <script src="levels.js"></script>
 <script src="app.js"></script>

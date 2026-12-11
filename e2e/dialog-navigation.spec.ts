@@ -8,15 +8,15 @@ import { seed } from './saves.ts'
 test.use({ locale: 'en-US', reducedMotion: 'reduce', hasTouch: true })
 
 const english = {
-  close: 'Close', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
+  close: 'Close', home: 'Home', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
   back: 'Back', levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
-  won: 'Level 2 complete', summary: 'All levels complete', moves: 'Moves',
+  won: 'Level 2 done', summary: 'All 100 levels', moves: 'Moves',
   completed: 'Completed levels', stars: 'Earned stars',
 }
 const czech: typeof english = {
-  close: 'Zavřít', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
+  close: 'Zavřít', home: 'Domů', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
   back: 'Zpět', levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
-  won: 'Úroveň 2 dokončena', summary: 'Všechny úrovně dokončeny', moves: 'Tahů',
+  won: 'Úroveň 2 hotová', summary: 'Všech 100 úrovní', moves: 'Tahů',
   completed: 'Dokončené úrovně', stars: 'Získané hvězdy',
 }
 
@@ -34,12 +34,12 @@ function magnet(page: Page, id: string) {
   return page.locator(`[data-magnet="${id}"]`)
 }
 
-async function checkDialog(page: Page, labels: typeof english, name: string) {
+async function checkDialog(page: Page, labels: typeof english, name: string, exit?: string) {
   const dialog = page.getByRole('dialog', { name })
   const close = dialog.locator('.dialog-close')
   await expect(close).toHaveAccessibleName(labels.close)
   await expect(close).toBeInViewport({ ratio: 1 })
-  await expect(dialog.getByRole('button', { name: labels.menu, exact: true })).toBeInViewport({ ratio: 1 })
+  if (exit) await expect(dialog.getByRole('button', { name: exit, exact: true })).toBeInViewport({ ratio: 1 })
   const bounds = await dialog.boundingBox()
   const target = await close.boundingBox()
   if (!bounds || !target) throw new Error('Dialog and close button must be visible')
@@ -111,7 +111,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await magnet(page, 'W1').click()
       await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 1`)
       await button(page, labels.pause).click()
-      await checkDialog(page, labels, labels.pause)
+      await checkDialog(page, labels, labels.pause, labels.home)
       await dialogButton(page, labels.settings).click()
       await checkDialog(page, labels, labels.settings)
       const settings = page.getByRole('dialog', { name: labels.settings })
@@ -143,12 +143,12 @@ for (const { locale, labels, viewport, method } of cases) {
 
       // Menu from a board in play asks first; staying keeps the move, leaving starts the board over.
       await button(page, labels.pause).click()
-      await dismiss(page, labels, 'menu')
+      await dialogButton(page, labels.home).click()
       await expect(page.getByRole('dialog', { name: labels.leaveLevel })).toBeVisible()
       await expect(dialogButton(page, labels.stay)).toBeFocused()
       await dialogButton(page, labels.stay).click()
       await expect(page.getByRole('dialog', { name: labels.pause })).toBeVisible()
-      await dialogButton(page, labels.menu).click()
+      await dialogButton(page, labels.home).click()
       await dialogButton(page, labels.leave).click()
       await expect(button(page, labels.continue)).toBeFocused()
       await button(page, labels.continue).click()
@@ -207,11 +207,11 @@ test('returns from settings to the same board and leaves it with storage denied'
   await expect(page.locator('.moves')).toHaveText('Moves: 1')
   await button(page, 'Pause').click()
   await dialogButton(page, 'Settings').click()
-  await dialogButton(page, 'Menu').click()
+  await dialogButton(page, 'Close').click()
+  await dialogButton(page, 'Home').click()
   await dialogButton(page, 'Stay').click()
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
-  await dialogButton(page, 'Back').click()
-  await dialogButton(page, 'Resume').click()
+  await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
+  await dialogButton(page, 'Continue').click()
   await expect(page.locator('.moves')).toHaveText('Moves: 1')
   await button(page, 'Home').click()
   await dialogButton(page, 'Leave').click()

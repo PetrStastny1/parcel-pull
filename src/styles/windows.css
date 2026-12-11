@@ -1,170 +1,163 @@
+/* Windows: a card on a light veil. The phone holds it at the thumb, a wide window centers it. */
 .game-dialog {
-  width: min(100% - 24px, 420px);
-  max-height: calc(100svh - 24px);
-  padding: var(--space-6);
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100% - 20px));
+  height: fit-content;
+  max-width: none;
+  max-height: calc(100svh - 20px);
+  margin: auto;
+  padding: 28px 28px 26px;
   overflow-y: auto;
-  border: 1px solid var(--edge-neon);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-overlay);
-  background: linear-gradient(180deg, var(--window-top), var(--window-bottom));
-  color: var(--label);
+  border: 0;
+  border-radius: 36px;
+  background: var(--card);
+  box-shadow: var(--glass-edge);
+  color: var(--ink);
 }
-.game-dialog::backdrop { background: var(--window-backdrop); backdrop-filter: blur(3px); }
-.game-dialog h1[tabindex='-1']:focus-visible { outline: none; }
-.game-dialog h1 {
-  font-size: var(--text-title-1);
-  line-height: var(--leading-tight);
-  margin: 0 0 var(--space-4);
-  letter-spacing: var(--tracking-title);
-  text-shadow: 0 0 14px var(--accent-35);
-}
+.game-dialog[open] { display: grid; gap: 14px; animation: dialog-in .32s var(--ease); }
+/* A long list scrolls in the middle while the actions stay in reach. */
 .game-dialog[data-dismissible][open] { display: flex; flex-direction: column; overflow: hidden; }
-.dialog-header {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.game-dialog > h1:last-child { margin-bottom: 0; }
-.dialog-header h1 { flex: 1; min-width: 0; margin: 0; align-self: center; overflow-wrap: anywhere; }
-/* With the back arrow and the cross beside it, a long title gets a size smaller on the narrowest phones. */
-@media (max-width: 359px) {
-  .dialog-header:has(.dialog-back) h1 { font-size: var(--text-title-3); }
-}
-.dialog-header .icon-button { flex: none; }
-.dialog-details { display: grid; gap: var(--space-3); }
+.game-dialog[data-dismissible] .dialog-header, .game-dialog[data-dismissible] .dialog-actions { flex: none; }
 .game-dialog[data-dismissible] .dialog-details { min-height: 0; overflow: auto; }
-.game-dialog[data-dismissible] .dialog-actions { flex: none; }
+.game-dialog::backdrop { background: var(--veil); animation: veil-in .32s var(--ease); }
+.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: dialog-out .16s var(--ease) forwards; }
+.veil-ghost { position: fixed; inset: 0; z-index: 39; background: var(--veil); pointer-events: none; animation: veil-out .16s var(--ease) forwards; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes dialog-out { to { opacity: 0; } }
+@keyframes veil-in { from { opacity: 0; } }
+@keyframes veil-out { to { opacity: 0; } }
+@keyframes content-in { from { opacity: 0; } }
+.game-dialog[data-swap] > * { animation: content-in .16s var(--ease); }
 
-.dialog-details p { margin: 0; color: var(--label-secondary); }
-.dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-:root[data-scene='portrait'] .game-dialog[data-screen='pause'] .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.game-dialog[data-screen='hint'] .dialog-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: 1fr;
+/* Phone upright: across the width with a 10 px margin, at the bottom. */
+@media (max-aspect-ratio: 20 / 21) {
+  .game-dialog {
+    inset: auto 10px max(10px, env(safe-area-inset-bottom)) 10px;
+    width: auto;
+    margin: 0;
+    padding: 24px 20px 20px;
+  }
 }
-.dialog-details + .dialog-actions { margin-top: var(--space-4); }
-.setting-row {
-  min-height: var(--hit-target);
-  padding-block: var(--space-1);
+
+.game-dialog h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.game-dialog h1[tabindex='-1']:focus-visible { outline: none; }
+.dialog-header { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.dialog-header h1 { flex: 1; min-width: 0; }
+.dialog-header .dialog-close { margin-inline-start: auto; }
+.dialog-details { display: grid; gap: 12px; }
+.dialog-details p { margin: 0; color: var(--ink-2); font-size: 17px; font-weight: 500; line-height: 1.4; }
+.dialog-actions { display: grid; gap: 10px; }
+.dialog-actions .action { width: 100%; min-height: 52px; font-size: 17px; }
+.dialog-actions .action.primary { min-height: 62px; font-size: 22px; }
+.dialog-actions .danger { color: var(--danger); }
+.dialog-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dialog-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dialog-tools .tool { min-height: 80px; }
+.dialog-tools .tool-icon { position: relative; display: grid; }
+.dialog-tools .tool[aria-pressed='false'] { color: var(--ink-off); }
+.dialog-tools .tool[aria-pressed='false'] .tool-icon::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+/* Settings: one well of rows. */
+.rows { overflow: hidden; border-radius: 22px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.rows > * + * { border-top: 1px solid var(--line); }
+.rows-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 5px 10px 5px 18px;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 550;
+  text-align: start;
 }
-.setting-row select {
-  min-height: var(--hit-target);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--separator);
-  background: var(--magnet-bg);
-  color: var(--label);
-}
-.setting-row:has(input) { cursor: pointer; }
-.setting-row input { width: var(--space-5); height: var(--space-5); margin: 0 var(--space-3); accent-color: var(--accent); }
-/* A switch: a steel track whose knob slides right and lights up in cyan when on. */
-.setting-row .switch {
-  appearance: none;
-  flex: none;
-  width: 48px;
-  height: 28px;
-  margin: 0;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-full);
-  background: var(--magnet-bg) radial-gradient(circle at 13px 50%, var(--label-secondary) 8px, transparent 9px);
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
-}
-.setting-row .switch:checked {
-  border-color: var(--edge-neon);
-  background: var(--accent-30) radial-gradient(circle at 33px 50%, var(--white) 8px, transparent 9px);
-  box-shadow: 0 0 10px var(--accent-35);
-}
-@media (max-height: 380px) {
-  .game-dialog { padding: var(--space-4); }
-  /* Music, Sounds and Language fit above the actions on a 320 px tall window without scrolling. */
-  .game-dialog[data-screen='settings'] .dialog-header { margin-bottom: var(--space-2); }
-  .game-dialog[data-screen='settings'] .dialog-details { gap: var(--space-1); }
-  .game-dialog[data-screen='settings'] .setting-row { padding-block: 0; }
-}
+.rows-danger { color: var(--danger); font-weight: 650; }
 
-.daily-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* Daily reward: seven days, the last with the chest across two cells. */
+.game-dialog[data-screen='daily'] { width: min(600px, calc(100% - 20px)); }
+@media (max-aspect-ratio: 20 / 21) { .game-dialog[data-screen='daily'] { width: auto; } }
+.daily-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .daily-day {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-1);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  background: var(--steel);
-  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 94px;
+  border-radius: 20px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 550;
 }
-.daily-day:last-child { grid-column: span 2; }
-.daily-label { color: var(--label-secondary); font-size: var(--text-caption); white-space: nowrap; }
-.daily-amount { color: var(--star); font-size: var(--text-callout); font-weight: var(--weight-bold); }
-.daily-coin { display: block; font-size: var(--text-title-3); }
-.daily-chest {
-  position: relative;
-  display: block;
-  width: 2.2em;
-  height: 1.5em;
-  font-size: var(--text-title-3);
-  border: 2px solid var(--coin-rim);
-  border-radius: 6px 6px 3px 3px;
-  background: linear-gradient(180deg, var(--chest-lid) 0 38%, var(--coin-dark) 38% 44%, var(--amber) 44%);
-  box-shadow: var(--glow-amber);
-}
-.daily-chest::after {
+.daily-text { display: grid; justify-items: center; gap: 6px; }
+.daily-day[data-chest] { grid-column: span 2; }
+.daily-amount { display: flex; align-items: center; gap: 4px; color: var(--ink); font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.daily-amount .coin { width: 1.2em; height: 1.2em; }
+.daily-chest { width: 64px; height: 64px; object-fit: contain; }
+.daily-day[data-state='today'] { background: var(--gold-tile); box-shadow: var(--gold-tile-edge), 0 0 0 3px var(--ink); color: var(--on-gold); }
+.daily-day[data-state='claimed'] { opacity: .72; }
+.daily-day[data-state='claimed'] .icon { --icon-size: 24px; stroke-width: 3; color: var(--go-solid); }
+
+/* The waiting windows: a sentence over a wheel, nothing to press. */
+.game-dialog:is([data-screen='ad'], [data-screen='levelLoading']) { inset: 0; width: min(320px, calc(100% - 20px)); margin: auto; text-align: center; }
+.game-dialog:is([data-screen='ad'], [data-screen='levelLoading']) h1 { font-size: 22px; letter-spacing: -.02em; }
+.game-dialog:is([data-screen='ad'], [data-screen='levelLoading'])::after {
   content: '';
-  position: absolute;
-  top: 28%;
-  left: 50%;
-  width: .32em;
-  height: .42em;
-  border-radius: 2px;
-  background: var(--coin-shine);
-  transform: translateX(-50%);
-}
-.daily-day[data-state='claimed'] :is(.daily-coin, .daily-chest, .daily-amount) { opacity: .55; }
-.daily-day[data-state='today'] {
-  border-color: var(--accent);
-  background: linear-gradient(180deg, var(--accent-20), var(--accent-04)), var(--steel);
-  box-shadow: var(--glow-accent), inset 0 0 12px var(--accent-25);
-}
-.daily-day[data-state='today'] .daily-label { color: var(--accent); font-weight: var(--weight-semibold); }
-.daily-check {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
+  justify-self: center;
+  width: 44px;
+  height: 44px;
+  border: 5px solid var(--track);
+  border-top-color: var(--ink);
   border-radius: 50%;
-  background: var(--success);
-  color: var(--success-contrast);
-  font-size: 12px;
-  font-weight: var(--weight-bold);
+  animation: spin .9s linear infinite;
 }
-/* Claim and the longer Double (ad) stack at full width, so neither label breaks. */
-.game-dialog[data-screen='daily'] .dialog-actions { display: grid; }
-@media (max-height: 380px) {
-  /* The seven days share one row, so the window fits a 320 px tall window without scrolling. */
-  .game-dialog[data-screen='daily'] { width: min(100% - 24px, 520px); }
-  .game-dialog[data-screen='daily'] .dialog-header { margin-bottom: var(--space-3); }
-  .daily-row { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
-  .daily-day:last-child { grid-column: auto; }
-  .daily-chest { width: 1.6em; height: 1.1em; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Low window (under 560 px tall): everything one step smaller, rows in two columns. */
+@media (max-height: 559px) {
+  .game-dialog { width: min(540px, calc(100% - 20px)); padding: 16px 18px; gap: 10px; border-radius: 28px; }
+  .game-dialog[data-screen='daily'] { width: min(720px, calc(100% - 20px)); }
+  .game-dialog h1 { font-size: 24px; }
+  .dialog-header { min-height: 44px; }
+  .dialog-details p { font-size: 15px; }
+  .dialog-actions .action { min-height: 46px; font-size: 16px; }
+  .dialog-actions .action.primary { min-height: 50px; font-size: 20px; }
+  .dialog-tools .tool { min-height: 54px; flex-direction: row; gap: 4px; font-size: 13px; }
+  .dialog-tools .tool .icon { --icon-size: 20px; }
+  .icon-button { width: 44px; height: 44px; }
+  .rows { display: grid; grid-template-columns: 1fr 1fr; }
+  .rows > * { min-height: 46px; font-size: 15px; padding-left: 14px; }
+  .rows > * + * { border-top: 0; }
+  .rows > *:nth-child(even) { border-left: 1px solid var(--line); }
+  .rows > *:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .rows > .rows-danger { grid-column: 1 / -1; border-left: 0; }
+  .daily-row { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+  .daily-day { min-height: 76px; border-radius: 16px; font-size: 13px; gap: 6px; }
+  .daily-amount { font-size: 17px; }
+  .daily-chest { width: 36px; height: 36px; }
+  .segments button { min-height: 38px; padding: 0 10px; }
+  .segments button::before { content: ''; position: absolute; inset: -3px 0; }
+  .game-dialog:is([data-screen='ad'], [data-screen='levelLoading']) h1 { font-size: 18px; }
 }
-.hint-wallet { color: var(--star); }

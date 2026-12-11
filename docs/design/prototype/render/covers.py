@@ -21,7 +21,7 @@ for o in list(scene.objects):
 
 # colour of the glass, glow inside it, glow at the far side, rim of the symbol
 HERO = {
-    'A': ((0.02, 0.14, 1.0), (0.0, 0.05, 1.0), (0.0, 0.3, 1.0), (0.0, 0.008, 0.25)),
+    'A': ((0.02, 0.14, 1.0), (0.0, 0.07, 1.0), (0.0, 0.48, 1.0), (0.0, 0.008, 0.25)),
     'B': ((1.0, 0.62, 0.04), (1.0, 0.3, 0.0), (1.0, 0.55, 0.01), (0.5, 0.05, 0.0)),
     'C': ((0.02, 0.85, 0.28), (0.0, 0.5, 0.12), (0.06, 0.8, 0.2), (0.0, 0.13, 0.04)),
 }
@@ -67,9 +67,9 @@ def block(key, loc, turn=(0, 0, 0), size=1.0):
     p = g.node_tree.nodes['Principled BSDF']
     p.inputs['Coat Weight'].default_value = 1.0
     p.inputs['Coat Roughness'].default_value = 0.02
-    body = slab(g, 0.96, 0.96, 0.26, 0.0, 0.56, 0.17, segments=24, crown=0.05)
+    body = slab(g, 0.96, 0.96, 0.26, 0.0, 0.56, 0.17, segments=24, crown=0.035)
     glow = slab(two_tone(low, high, 1.25), 0.9, 0.9, 0.23, 0.01, 0.06, 0.02, segments=4)
-    white = principled('mark', Base_Color=(0.95, 0.95, 1.0), Roughness=0.15, Coat_Weight=1.0, Emission_Color=WHITE, Emission_Strength=0.3)
+    white = principled('mark', Base_Color=(0.95, 0.95, 1.0), Roughness=0.15, Coat_Weight=1.0, Emission_Color=WHITE, Emission_Strength=0.42)
     mark = [puffy(emissive(dark, 1, 1), shape(key, 0.31), 0.55, 0.63, 0.03), puffy(white, shape(key, 0.255), 0.57, 0.69, 0.06)]
     return group([body, glow] + mark, loc, turn, size)
 
@@ -108,10 +108,10 @@ def tiles(x0, x1, y0, y1, skip=()):
     t.links.new(grad.outputs['Value'], far.inputs[0])
     t.links.new(far.outputs[0], ramp.inputs[0])
     el = ramp.color_ramp.elements
-    el[0].position, el[0].color = 0.0, (0.5, 0.02, 0.55, 1)
+    el[0].position, el[0].color = 0.0, (0.62, 0.015, 0.55, 1)
     el[1].position, el[1].color = 1.0, (0.012, 0.0, 0.1, 1)
     mid = el.new(0.5)
-    mid.color = (0.085, 0.005, 0.36, 1)
+    mid.color = (0.16, 0.004, 0.42, 1)
     t.links.new(ramp.outputs[0], p.inputs['Base Color'])
     t.links.new(ramp.outputs[0], p.inputs['Emission Color'])
     p.inputs['Emission Strength'].default_value = 0.35
@@ -195,6 +195,8 @@ def stage():
         if o not in (root, camera):
             bpy.data.objects.remove(o)
     bg.inputs[1].default_value = 0.55
+    for e in ramp.color_ramp.elements:                  # no dark band to mirror in the rolled edges
+        e.color = tuple(max(v, 0.55) for v in e.color)
     for loc, size, power, color, long in (
             ((-4, 2.5, 7), 2.6, 620, (1, 1, 1), 5), ((5, 4, 5), 1.2, 520, (1.0, 0.75, 0.95), 6),
             ((0, -7, 4), 6, 130, (0.75, 0.8, 1.0), 2)):
@@ -212,7 +214,7 @@ def look(eye, at, lens, roll=0):
 def trio(x=0, y=0):
     block('A', (x - 0.12, y - 0.42, 0.2), (18, -10, 10), 1.42)
     block('B', (x + 0.98, y + 0.62, 0.05), (10, 8, -14), 1.26)
-    streak('A', (x + 0.3, y - 0.5, 0.02), 3.0, 168, 1.2)
+    streak('A', (x + 0.1, y - 0.42, 0.02), 3.2, 168, 1.15)
     block('C', (x - 0.56, y + 1.12, 0.0), (8, -2, 6), 1.26)
 
 
@@ -225,13 +227,13 @@ def poki(img=None):
         return
     tiles(-4, 5, -4, 6)
     trio()
-    look((0.1, -3.2, 5.6), (0.16, 0.3, 0.3), 80, 8)
+    look((0.1, -3.2, 5.6), (0.22, 0.28, 0.3), 78, 8)
 
 
 def square(img=None):
     if img:
-        word(img, 'Parcel', 0.215, (0.5, 0.715), *LIGHT)
-        word(img, 'Pull', 0.215, (0.5, 0.89), *GOLDEN)
+        word(img, 'Parcel', 0.21, (0.5, 0.7), *LIGHT)
+        word(img, 'Pull', 0.21, (0.5, 0.872), *GOLDEN)
         return
     tiles(-4, 5, -5, 6)
     trio()
@@ -245,7 +247,7 @@ def tall(img=None):
         return
     tiles(-4, 5, -5, 7)
     trio()
-    look((0.1, -3.2, 5.6), (0.24, -0.2, 0.1), 55, 8)
+    look((0.1, -3.2, 5.6), (0.26, -0.2, 0.1), 52, 8)
 
 
 def wide(img=None):
@@ -255,7 +257,7 @@ def wide(img=None):
         return
     tiles(-8, 7, -5, 7)
     trio()
-    look((-0.45, -3.2, 5.6), (-0.78, 0.26, 0.2), 48, 4)
+    look((-0.45, -3.2, 5.6), (-0.76, 0.26, 0.2), 46, 4)
 
 
 def icon(img=None):
