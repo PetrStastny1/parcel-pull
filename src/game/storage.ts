@@ -29,6 +29,8 @@ export type Progress = {
   sound: boolean
   music: boolean
   vibration: boolean
+  // Unset follows the system setting "reduce motion".
+  reduceMotion?: boolean
   language?: Language
   hints: number
   results: Record<number, Result>
@@ -65,7 +67,7 @@ const sources = [
   { key: 'parcel-pull.progress', versions: [1, 2] },
 ]
 const preferenceKey = 'parcel-pull.progress'
-const preferenceNames = ['sound', 'music', 'vibration', 'language'] as const
+const preferenceNames = ['sound', 'music', 'vibration', 'reduceMotion', 'language'] as const
 let store = (): SaveStore => localStorage
 
 function readLocal(name: string) {
@@ -143,6 +145,7 @@ export function readProgress(levels: readonly Level[]) {
   let imported = false
   let soundPreference: boolean | undefined
   let vibrationPreference: boolean | undefined
+  let reduceMotionPreference: boolean | undefined
   let musicPreference: boolean | undefined
   let languagePreference: Language | undefined
   try {
@@ -161,6 +164,8 @@ export function readProgress(levels: readonly Level[]) {
     if (music === 'true' || music === 'false') musicPreference = music === 'true'
     const vibration = saves.getItem(`${preferenceKey}.vibration`)
     if (vibration === 'true' || vibration === 'false') vibrationPreference = vibration === 'true'
+    const reduceMotion = saves.getItem(`${preferenceKey}.reduceMotion`)
+    if (reduceMotion === 'true' || reduceMotion === 'false') reduceMotionPreference = reduceMotion === 'true'
     if (language === 'en' || language === 'cs') languagePreference = language
   } catch {
     return { progress: empty, available: false, converted: false, fresh: false }
@@ -168,6 +173,7 @@ export function readProgress(levels: readonly Level[]) {
   if (soundPreference !== undefined) empty.sound = soundPreference
   if (vibrationPreference !== undefined) empty.vibration = vibrationPreference
   if (musicPreference !== undefined) empty.music = musicPreference
+  if (reduceMotionPreference !== undefined) empty.reduceMotion = reduceMotionPreference
   if (languagePreference !== undefined) empty.language = languagePreference
   if (raw === null) return { progress: empty, available: true, converted: false, fresh: true }
 
@@ -268,7 +274,7 @@ export function canWriteProgress() {
   }
 }
 
-export function writePreference<Name extends 'sound' | 'music' | 'vibration' | 'language'>(name: Name, value: NonNullable<Progress[Name]>) {
+export function writePreference<Name extends 'sound' | 'music' | 'vibration' | 'reduceMotion' | 'language'>(name: Name, value: NonNullable<Progress[Name]>) {
   try {
     store().setItem(`${preferenceKey}.${name}`, String(value))
     return true

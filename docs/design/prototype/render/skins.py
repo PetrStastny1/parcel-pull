@@ -53,6 +53,11 @@ def gradient(first, second, power):
     return m
 
 
+def band(mat, w, h, r, wide, z0, z1):
+    ring = slab(mat, w, h, r, z0, z1, 0.015, segments=4)
+    return cut(ring, [slab(None, w - 2 * wide, h - 2 * wide, r - wide, z0 - 1, z1 + 1, 0.002, segments=1)])
+
+
 def opal_block(k):
     """Milky and iridescent: the colour runs into a second one, the glass shimmers."""
     tint, inner, _ = COLORS[k]
