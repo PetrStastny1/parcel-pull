@@ -8,13 +8,13 @@ test.use({ locale: 'en-US', reducedMotion: 'reduce', hasTouch: true })
 const english = {
   close: 'Close', home: 'Home', menu: 'Menu', settings: 'Settings', pause: 'Pause', leave: 'Leave', stay: 'Stay', leaveLevel: 'Leave the level?',
   levels: 'Levels', play: 'Play', continue: 'Continue', undo: 'Undo', next: 'Next level',
-  won: 'Level 2 done', summary: 'All 100 levels', moves: 'Moves',
+  won: 'Level 2 done', summary: 'All 100 levels', moves: 'Moves', openChest: 'Open the chest',
   completed: 'Completed levels', stars: 'Earned stars',
 }
 const czech: typeof english = {
   close: 'Zavřít', home: 'Domů', menu: 'Menu', settings: 'Nastavení', pause: 'Pauza', leave: 'Opustit', stay: 'Zůstat', leaveLevel: 'Opustit úroveň?',
   levels: 'Úrovně', play: 'Hrát', continue: 'Pokračovat', undo: 'Zpět o tah', next: 'Další úroveň',
-  won: 'Úroveň 2 hotová', summary: 'Všech 100 úrovní', moves: 'Tahů',
+  won: 'Úroveň 2 hotová', summary: 'Všech 100 úrovní', moves: 'Tahů', openChest: 'Otevřít truhlu',
   completed: 'Dokončené úrovně', stars: 'Získané hvězdy',
 }
 
@@ -107,7 +107,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await dialogButton(page, labels.levels).click()
       await page.locator('[data-level="2"]').click()
       await magnet(page, 'W1').click()
-      await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 1`)
+      await expect(page.locator('.moves-count')).toHaveText('1')
       await button(page, labels.pause).click()
       await checkDialog(page, labels, labels.pause, labels.home)
       await dialogButton(page, labels.settings).click()
@@ -147,10 +147,10 @@ for (const { locale, labels, viewport, method } of cases) {
       await dialogButton(page, labels.leave).click()
       await expect(button(page, labels.continue)).toBeFocused()
       await button(page, labels.continue).click()
-      await expect(page.locator('.moves')).toHaveText(`${labels.moves}: 0`)
+      await expect(page.locator('.moves-count')).toHaveText('0')
       for (const id of ['W1', 'S1A']) await magnet(page, id).click()
       await checkDialog(page, labels, labels.won)
-      await dismiss(page, labels, method)
+      await dismiss(page, labels, method === 'menu' ? 'close' : method)
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
@@ -166,8 +166,11 @@ for (const { locale, labels, viewport, method } of cases) {
       await page.reload()
       await button(page, labels.continue).click()
       for (const move of route.moves) await magnet(page, move.magnet.id).click()
+      // The last level is a tenth one: its chest comes before the end of the campaign.
+      await dialogButton(page, labels.openChest).click()
+      await dialogButton(page, labels.continue).click()
       await checkDialog(page, labels, labels.summary)
-      await dismiss(page, labels, method)
+      await dismiss(page, labels, method === 'menu' ? 'close' : method)
       await expect(button(page, labels.continue)).toBeFocused()
       expect(await adRequests(page)).toBe(0)
 
@@ -199,7 +202,7 @@ test('returns from settings to the same board and leaves it with storage denied'
   await dialogButton(page, 'Levels').click()
   await page.locator('[data-level="2"]').click()
   await magnet(page, 'W1').click()
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves-count')).toHaveText('1')
   await button(page, 'Pause').click()
   await dialogButton(page, 'Settings').click()
   await dialogButton(page, 'Close').click()
@@ -207,9 +210,9 @@ test('returns from settings to the same board and leaves it with storage denied'
   await dialogButton(page, 'Stay').click()
   await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
   await dialogButton(page, 'Continue').click()
-  await expect(page.locator('.moves')).toHaveText('Moves: 1')
+  await expect(page.locator('.moves-count')).toHaveText('1')
   await button(page, 'Home').click()
   await dialogButton(page, 'Leave').click()
   await button(page, 'Continue').click()
-  await expect(page.locator('.moves')).toHaveText('Moves: 0')
+  await expect(page.locator('.moves-count')).toHaveText('0')
 })

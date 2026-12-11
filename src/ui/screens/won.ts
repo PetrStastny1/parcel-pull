@@ -1,92 +1,254 @@
+import { countedKey } from '../../i18n/index.ts'
+import type { Language } from '../../i18n/index.ts'
 import type { Item } from '../../game/rewards.ts'
-import { actionButton, addVideoIcon, alertText, paragraph, starRating } from '../dialog.ts'
+import { addVideoIcon, meter } from '../dialog.ts'
 import type { Pane } from '../dialog.ts'
-import { lookNames } from '../looks.ts'
+import { icon } from '../icons.ts'
+import { glassLook } from '../images.ts'
+import { lookName, shopPicture } from '../looks.ts'
 
-const confettiColors = ['var(--accent)', 'var(--amber)', 'var(--magenta)', 'var(--white)']
-
-function confetti() {
-  const layer = document.createElement('div')
-  layer.className = 'confetti'
-  layer.setAttribute('aria-hidden', 'true')
-  for (let index = 0; index < 48; index++) {
-    const piece = document.createElement('span')
-    piece.style.setProperty('--x', `${Math.random() * 100}vw`)
-    piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 30}vw`)
-    piece.style.setProperty('--spin', `${(Math.random() - 0.5) * 1440}deg`)
-    piece.style.setProperty('--delay', `${Math.random() * 400}ms`)
-    piece.style.setProperty('--fall', `${1400 + Math.random() * 1000}ms`)
-    piece.style.setProperty('--color', confettiColors[index % confettiColors.length])
-    layer.append(piece)
-  }
-  window.setTimeout(() => layer.remove(), 3000)
-  return layer
-}
+// What the card shows: the stars of this win, the chest a tenth level opens, or the end of the campaign.
+export type WonView = 'stars' | 'chest' | 'final'
 
 export type WonResult = {
+  view: WonView
+  language: Language
   stars: number
-  starCount: number
   moves: number
-  streak: number
-  coins: number
-  // Coins this win paid for its new stars, and those a video has doubled them with.
+  // The moves that earn three stars; only asked for when this win has fewer.
+  threeStarsAt: number
+  // Everything the campaign has paid in stars, shown at its end.
+  starTotal: number
+  starMaximum: number
+  // Coins this win paid for its new stars and those a video doubled them with; zero when no star was new.
   earnedCoins: number
   doubledCoins: number
+  // The wallet as this card shows it: a chest of this win that is still closed is not in it yet.
+  balance: number
   // What a video would add now; missing when there is nothing to double or no video to offer.
   doubling?: number
-  videoFailed: boolean
+  chestCoins: number
+  // The chest of this win has not been opened yet.
+  chestWaiting: boolean
   // The cheapest look the player does not own; missing once they own them all.
   nextLook?: Item
-  // The coins of a chest this win opened, or the levels left to the next one; neither after the last chest.
-  chestCoins?: number
+  // The levels left to the next chest; missing after the last one.
   levelsToChest?: number
+  streak: number
+  // A level follows this card; the campaign's last win goes on to its end instead.
   hasNext: boolean
-  confetti: boolean
+  celebrate: boolean
+  justDoubled: boolean
 }
 
-export type WonActions = { next: () => void; replay: () => void; levels: () => void; double: () => void; shop: () => void }
+export type WonActions = {
+  next: () => void
+  openChest: () => void
+  finish: () => void
+  replay: () => void
+  levels: () => void
+  home: () => void
+  double: () => void
+  shop: () => void
+}
 
-function nextLookButton({ copy }: Pane, look: Item, coins: number, openShop: () => void) {
-  const button = actionButton('', openShop)
-  button.classList.add('next-look')
-  button.dataset.action = 'shop'
-  const name = document.createElement('span')
-  name.textContent = copy('nextLook', { name: copy(lookNames[look.id]) })
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-calm')
+
+// The three stars sit left, middle, right; a win earns them left, right, middle.
+const starSlots = [1, 3, 2] as const
+
+function picture(source: string, className = '') {
+  const image = document.createElement('img')
+  image.src = source
+  image.alt = ''
+  image.draggable = false
+  if (className) image.className = className
+  return image
+}
+
+function figure(text: string | number, className = '') {
+  const element = document.createElement('b')
+  element.textContent = String(text)
+  if (className) element.className = className
+  return element
+}
+
+function note(text: string) {
+  const element = document.createElement('span')
+  element.className = 'won-note'
+  element.textContent = text
+  return element
+}
+
+function pill(label: string, ...parts: Node[]) {
+  const element = document.createElement('div')
+  element.className = 'won-pill'
+  element.setAttribute('role', 'group')
+  element.setAttribute('aria-label', label)
+  element.append(...parts)
+  return element
+}
+
+function coinPicture() {
+  const coin = document.createElement('span')
+  coin.className = 'coin'
+  coin.setAttribute('aria-hidden', 'true')
+  return coin
+}
+
+// The coins fill in from zero.
+function countUp(element: HTMLElement, to: number, duration: number, delay: number) {
+  const started = performance.now() + delay
+  const step = (now: number) => {
+    const part = Math.min(1, Math.max(0, (now - started) / duration))
+    element.textContent = `+${Math.round(to * (1 - (1 - part) ** 3))}`
+    if (part < 1 && element.isConnected) requestAnimationFrame(step)
+  }
+  element.textContent = '+0'
+  requestAnimationFrame(step)
+}
+
+function trophy(result: WonResult, { copy }: Pane) {
+  const element = document.createElement('div')
+  element.className = 'won-trophy'
+  const box = document.createElement('div')
+  box.className = 'won-trophy-box'
+  element.append(box)
+  if (result.view === 'chest') {
+    box.dataset.kind = 'chest'
+    element.setAttribute('aria-hidden', 'true')
+    box.append(picture(glassLook.chest(true)))
+    return element
+  }
+  const earned = result.view === 'final' ? 3 : result.stars
+  element.setAttribute('role', 'img')
+  element.setAttribute('aria-label', copy('stars', { count: earned }))
+  starSlots.forEach((rank, slot) => box.append(picture(glassLook.star(rank <= earned), `star-${slot + 1}`)))
+  return element
+}
+
+// The coins this card has just paid and what the wallet holds after them.
+function wallet(result: WonResult) {
+  if (result.view === 'chest') return { gained: result.chestCoins, balance: result.balance }
+  return { gained: result.earnedCoins + result.doubledCoins, balance: result.balance }
+}
+
+function pills({ copy }: Pane, result: WonResult) {
+  const row = document.createElement('div')
+  row.className = 'won-pills'
+  if (result.view === 'final') {
+    const stars = pill(
+      copy('stars', { count: result.starTotal }),
+      picture(glassLook.star(true)), figure(result.starTotal), note(copy('ofCount', { count: result.starMaximum })),
+    )
+    const coins = pill(copy('coinBalance', { count: result.balance }), coinPicture(), figure(result.balance))
+    row.append(stars, coins)
+    return row
+  }
+  const { gained, balance } = wallet(result)
+  if (result.view === 'stars') row.append(pill(copy('moves', { count: result.moves }), note(copy('movesLabel')), figure(result.moves)))
+  const label = [gained > 0 ? copy('coinsEarned', { count: gained }) : '', copy('coinBalance', { count: balance })]
+  const coins = pill(label.filter(Boolean).join(', '), coinPicture())
+  if (gained > 0) {
+    const amount = figure(`+${gained}`, 'won-gain')
+    if (result.justDoubled) amount.classList.add('won-doubled')
+    if (result.celebrate && !calm()) countUp(amount, gained, result.view === 'chest' ? 600 : 900, result.view === 'chest' ? 150 : 500)
+    coins.append(amount, note(copy('youHave', { count: balance })))
+  } else {
+    coins.append(figure(balance))
+  }
+  row.append(coins)
+  return row
+}
+
+function lookRow({ copy }: Pane, result: WonResult, look: Item, shop: () => void) {
+  const { gained, balance } = wallet(result)
+  const part = Math.min(1, balance / look.price)
+  const row = document.createElement('button')
+  row.type = 'button'
+  row.className = 'won-look'
+  row.dataset.action = 'shop'
+  row.addEventListener('click', shop)
+  const title = document.createElement('span')
+  title.textContent = copy('nextLook', { name: copy(lookName(look.id)) })
   const amount = document.createElement('span')
-  amount.textContent = copy('nextLookCoins', { count: coins, price: look.price })
-  const bar = document.createElement('progress')
-  bar.max = look.price
-  bar.value = Math.min(coins, look.price)
-  bar.setAttribute('aria-hidden', 'true')
-  button.append(name, ' ', amount, bar)
-  return button
+  amount.textContent = part >= 1 ? copy('canBuy') : `${balance} / ${look.price}`
+  const name = document.createElement('span')
+  name.className = 'won-look-name'
+  name.append(title, amount)
+  const before = result.celebrate && !calm() ? Math.max(0, (balance - gained) / look.price) : part
+  const body = document.createElement('span')
+  body.className = 'won-look-body'
+  body.append(name, meter(part, before))
+  row.append(picture(shopPicture(look.id)), body)
+  return row
+}
+
+function mini(first: Node, title: string, detail: string) {
+  const element = document.createElement('div')
+  element.className = 'won-mini'
+  const words = document.createElement('span')
+  const small = document.createElement('small')
+  small.textContent = detail
+  words.append(title, small)
+  element.append(first, words)
+  return element
+}
+
+function aside(pane: Pane, result: WonResult, shop: () => void) {
+  const { copy } = pane
+  const row = document.createElement('div')
+  row.className = 'won-aside'
+  if (result.nextLook) row.append(lookRow(pane, result, result.nextLook, shop))
+  if (result.levelsToChest !== undefined) {
+    const unit = countedKey(result.language, 'chestIn', result.levelsToChest)
+    row.append(mini(picture(glassLook.chest(false)), copy('chest'), copy(unit, { count: result.levelsToChest })))
+  }
+  const streak = mini(icon('streak'), copy('streak', { count: result.streak }), copy('streakDetail'))
+  streak.classList.add('won-streak')
+  row.append(streak)
+  return row
 }
 
 export function renderWon(pane: Pane, result: WonResult, actions: WonActions) {
   const { copy, details, add } = pane
-  const rating = starRating(result.stars, result.starCount, copy('stars', { count: result.stars }))
-  rating.classList.add('result-stars')
-  details.append(
-    rating,
-    paragraph(copy('moves', { count: result.moves })),
-    paragraph(copy('streakResult', { count: result.streak }), 'result-streak'),
-  )
-  if (result.earnedCoins > 0) details.append(paragraph(copy('coinsEarned', { count: result.earnedCoins }), 'result-coins'))
-  if (result.doubledCoins > 0) details.append(paragraph(copy('coinsDoubled', { count: result.doubledCoins }), 'result-coins'))
-  if (result.videoFailed) details.append(alertText(copy('videoUnavailable')))
-  if (result.chestCoins !== undefined) {
-    details.append(paragraph(copy('chestOpened', { count: result.chestCoins }), 'result-chest'))
-  } else if (result.levelsToChest !== undefined) {
-    details.append(paragraph(copy('nextChest', { count: result.levelsToChest }), 'result-next-chest'))
+  const card = details.closest('dialog')
+  if (card) card.dataset.view = result.view
+
+  const subtitle = document.createElement('p')
+  subtitle.className = 'won-subtitle'
+  if (result.view === 'chest') subtitle.textContent = copy('chestDetail')
+  else if (result.view === 'final') subtitle.textContent = copy('gameWonDetail')
+  else if (result.stars === 3) subtitle.textContent = copy('bestRoute')
+  else subtitle.textContent = copy(countedKey(result.language, 'threeStarsAt', result.threeStarsAt), { count: result.threeStarsAt })
+  details.append(subtitle, trophy(result, pane), pills(pane, result))
+
+  const actionRow = details.nextElementSibling
+  const pair = (first: HTMLElement, second: HTMLElement) => {
+    const more = document.createElement('div')
+    more.className = 'won-more'
+    more.append(first, second)
+    actionRow?.append(more)
   }
-  if (result.nextLook) details.append(nextLookButton(pane, result.nextLook, result.coins, actions.shop))
-  if (result.confetti) details.parentElement?.append(confetti())
-  if (result.hasNext) add('next', actions.next, true)
-  add('replay', actions.replay, !result.hasNext)
-  if (result.doubling !== undefined) {
+
+  if (result.view === 'final') {
+    add(result.starTotal < result.starMaximum ? 'fillStars' : 'pickLevel', actions.levels, true)
+    pair(add('shop', actions.shop), add('home', actions.home))
+    return
+  }
+
+  if (result.view === 'stars' && result.chestWaiting) {
+    add('openChest', actions.openChest, true)
+  } else if (result.hasNext) {
+    add('next', actions.next, true).append(icon('play'))
+  } else {
+    add('continue', actions.finish, true).append(icon('play'))
+  }
+  if (result.view === 'stars' && result.doubling !== undefined) {
     const video = add('doubleCoins', actions.double)
     video.textContent = copy('doubleCoins', { count: result.doubling })
     addVideoIcon(video)
   }
-  add('levels', actions.levels)
+  actionRow?.append(aside(pane, result, actions.shop))
+  if (result.view === 'stars') pair(add('replay', actions.replay), add('levels', actions.levels))
 }

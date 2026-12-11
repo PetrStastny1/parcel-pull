@@ -105,7 +105,10 @@ export function showToast(text: string) {
   element.className = 'toast'
   element.setAttribute('role', 'status')
   element.textContent = text
+  // A popover joins the top layer, so the message shows over an open window as well.
+  element.popover = 'manual'
   document.body.append(element)
+  element.showPopover()
   toastTimer = window.setTimeout(() => element.remove(), toastDuration)
 }
 

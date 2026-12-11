@@ -188,5 +188,7 @@
   "parcelC": "Zelená zásilka s kosočtvercem",
   "dockA": "Dok s kruhem",
   "dockB": "Dok s trojúhelníkem",
-  "dockC": "Dok s kosočtvercem"
+  "dockC": "Dok s kosočtvercem",
+  "movesLabel": "Tahy",
+  "ofCount": "z {count}"
 }

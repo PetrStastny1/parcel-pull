@@ -1,69 +1,79 @@
 import type { Page } from '@playwright/test'
-import cs from '../src/i18n/cs.json' with { type: 'json' }
 import en from '../src/i18n/en.json' with { type: 'json' }
 import { expect, test } from './fixtures.ts'
-import { completed, seed, stored } from './saves.ts'
+import { seed, stored } from './saves.ts'
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
 const paid = ['parcel-2', 'parcel-3', 'parcel-4', 'parcel-5', 'board-2', 'board-3', 'board-4']
 
-function look(page: Page, id: string) {
-  return page.locator(`.shop-item[data-action="${id}"]`)
+const tile = (page: Page, id: string) => page.locator(`.shop-tile[data-action="${id}"]`)
+const shop = (page: Page) => page.getByRole('dialog', { name: en.shop })
+const result = (page: Page) => page.getByRole('dialog', { name: 'Level 1 done' })
+
+// The pointer to the next look on the result is the way in that stays put while the title is redrawn.
+async function openShop(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: en.levels, exact: true }).click()
+  await page.locator('[data-level="1"]').click()
+  await page.locator('[data-magnet="W1A"]').click()
+  await result(page).getByRole('button', { name: /look/ }).click()
+  await expect(shop(page)).toBeVisible()
 }
 
-function balance(page: Page) {
-  return page.getByRole('button', { name: /^Shop, coins/ })
-}
+const replayed = { results: { 1: { moves: 1, stars: 3 } } }
 
 test('buys a look, wears it on the board and keeps it after a reload', async ({ page }) => {
-  await seed(page, { results: completed(1), coins: 120 })
-  await page.goto('/')
+  await seed(page, { ...replayed, coins: 120 })
+  await openShop(page)
   const root = page.locator('html')
   await expect(root).toHaveAttribute('data-parcel', 'parcel-1')
-  await balance(page).click()
-  const shop = page.getByRole('dialog', { name: en.shop })
-  await expect(shop.getByText('Coins: 120')).toBeVisible()
-  await expect(look(page, 'parcel-1')).toHaveText('Glass In use')
-  await expect(look(page, 'parcel-2')).toHaveText('Opal 50 coins')
-  await expect(look(page, 'board-2')).toHaveText('Rose quartz 100 coins')
-  await expect(look(page, 'parcel-3')).toHaveText('Ice 150 coins, 30 short')
-  await expect(look(page, 'parcel-3')).toBeDisabled()
+  await expect(shop(page).getByLabel('Coins: 120')).toBeVisible()
+  await expect(tile(page, 'parcel-1')).toHaveAttribute('data-state', 'equipped')
+  await expect(tile(page, 'parcel-2')).toHaveAttribute('data-state', 'affordable')
+  await expect(tile(page, 'parcel-3')).toHaveAttribute('data-state', 'short')
+  await expect(tile(page, 'parcel-3')).toHaveAccessibleName('Ice, 150 coins, 30 short')
 
-  await look(page, 'parcel-2').click()
-  await expect(look(page, 'parcel-2')).toHaveText('Opal In use')
-  await expect(look(page, 'parcel-2')).toBeFocused()
-  await expect(look(page, 'parcel-1')).toHaveText('Glass Owned')
-  await expect(look(page, 'board-2')).toHaveText('Rose quartz 100 coins, 30 short')
-  await expect(shop.getByText('Coins: 70')).toBeVisible()
+  // A look that is too dear is only looked at: the row below says what is missing and offers no purchase.
+  await tile(page, 'parcel-3').click()
+  await expect(tile(page, 'parcel-3')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.shop-deal')).toContainText('30 coins short')
+  await expect(page.locator('.shop-deal').getByRole('button')).toHaveCount(0)
+  expect(await stored(page)).toMatchObject({ coins: 120 })
+
+  await tile(page, 'parcel-2').click()
+  await expect(page.locator('.shop-deal')).toContainText('70')
+  await page.getByRole('button', { name: /^Buy/ }).click()
+  await expect(tile(page, 'parcel-2')).toHaveAttribute('data-state', 'equipped')
+  // The pressed tile keeps the focus instead of the focus falling to the way back.
+  await expect(tile(page, 'parcel-2')).toBeFocused()
+  await expect(tile(page, 'parcel-1')).toHaveAttribute('data-state', 'owned')
+  await expect(shop(page).getByLabel('Coins: 70')).toBeVisible()
   await expect(root).toHaveAttribute('data-parcel', 'parcel-2')
   await expect(root).toHaveAttribute('data-board', 'board-1')
   expect(await stored(page)).toMatchObject({ coins: 70, owned: ['parcel-2'], equipped: { parcel: 'parcel-2', board: 'board-1' } })
 
-  await page.keyboard.press('Escape')
-  await expect(balance(page)).toBeFocused()
-  await expect(balance(page)).toHaveText('70')
   await page.reload()
   await expect(root).toHaveAttribute('data-parcel', 'parcel-2')
-  await balance(page).click()
-  await look(page, 'parcel-1').click()
-  await expect(look(page, 'parcel-1')).toHaveText('Glass In use')
-  await expect(look(page, 'parcel-2')).toHaveText('Opal Owned')
+  await openShop(page)
+  // A look that is already owned is put on with one tap and costs nothing.
+  await tile(page, 'parcel-1').click()
+  await expect(tile(page, 'parcel-1')).toHaveAttribute('data-state', 'equipped')
+  await expect(tile(page, 'parcel-2')).toHaveAttribute('data-state', 'owned')
   await expect(root).toHaveAttribute('data-parcel', 'parcel-1')
   expect(await stored(page)).toMatchObject({ coins: 70 })
 })
 
 test('shows a purchase made in another tab', async ({ page, context }) => {
-  await seed(page, { results: completed(1), coins: 60 })
-  await page.goto('/')
-  await balance(page).click()
+  await seed(page, { ...replayed, coins: 60 })
+  await openShop(page)
   const other = await context.newPage()
-  await other.goto('/')
-  await balance(other).click()
-  await look(other, 'parcel-2').click()
-  await expect(look(other, 'parcel-2')).toHaveText('Opal In use')
-  await expect(look(page, 'parcel-2')).toHaveText('Opal In use')
-  await expect(page.getByRole('dialog').getByText('Coins: 10')).toBeVisible()
+  await openShop(other)
+  await tile(other, 'parcel-2').click()
+  await other.getByRole('button', { name: /^Buy/ }).click()
+  await expect(tile(other, 'parcel-2')).toHaveAttribute('data-state', 'equipped')
+  await expect(tile(page, 'parcel-2')).toHaveAttribute('data-state', 'equipped')
+  await expect(shop(page).getByLabel('Coins: 10')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-parcel', 'parcel-2')
 })
 
@@ -72,16 +82,23 @@ test('points from a win to the next look and opens the shop with the way back to
   await page.goto('/')
   await page.getByRole('button', { name: en.play, exact: true }).click()
   await page.locator('[data-magnet="W1A"]').click()
-  const result = page.getByRole('dialog', { name: 'Level 1 complete' })
-  await expect(result.getByText('+15 coins')).toBeVisible()
-  const pointer = result.getByRole('button', { name: /Next look/ })
-  await expect(pointer).toHaveText('Next look: Opal 35 / 50 coins')
+  await expect(result(page).getByText('+15')).toBeVisible()
+  const pointer = result(page).getByRole('button', { name: /Opal look/ })
+  await expect(pointer).toContainText('35 / 50')
   await pointer.click()
-  await expect(page.getByRole('dialog', { name: en.shop })).toBeVisible()
-  await page.getByRole('button', { name: en.back, exact: true }).click()
-  await expect(result).toBeVisible()
+  await expect(shop(page)).toBeVisible()
+  await shop(page).getByRole('button', { name: en.back, exact: true }).click()
+  await expect(result(page)).toBeVisible()
   await expect(pointer).toBeFocused()
-  await expect(result.getByRole('button', { name: en.next })).toHaveClass(/primary/)
+  await expect(result(page).getByRole('button', { name: en.next })).toHaveClass(/primary/)
+})
+
+test('says "ready to buy" once the meter is full', async ({ page }) => {
+  await seed(page, { coins: 40 })
+  await page.goto('/')
+  await page.getByRole('button', { name: en.play, exact: true }).click()
+  await page.locator('[data-magnet="W1A"]').click()
+  await expect(result(page).getByRole('button', { name: /Opal look/ })).toContainText(en.canBuy)
 })
 
 test('hides the pointer from a player who owns every look', async ({ page }) => {
@@ -89,28 +106,22 @@ test('hides the pointer from a player who owns every look', async ({ page }) => 
   await page.goto('/')
   await page.getByRole('button', { name: en.play, exact: true }).click()
   await page.locator('[data-magnet="W1A"]').click()
-  await expect(page.getByRole('dialog', { name: 'Level 1 complete' })).toBeVisible()
-  await expect(page.getByText('Next look')).toHaveCount(0)
+  await expect(result(page)).toBeVisible()
+  await expect(result(page).getByRole('button', { name: /look/ })).toHaveCount(0)
 })
 
-for (const viewport of [{ width: 320, height: 480 }, { width: 568, height: 320 }]) {
-  test.describe(`Czech ${viewport.width}×${viewport.height}`, () => {
-    test.use({ locale: 'cs-CZ', viewport })
-
-    test('fits both groups of looks with large targets', async ({ page }) => {
-      await seed(page, { results: completed(1), coins: 120 })
-      await page.goto('/')
-      await page.getByRole('button', { name: 'Obchod, mince: 120' }).click()
-      const shop = page.getByRole('dialog', { name: cs.shop })
-      await expect(shop.getByRole('heading', { level: 2 })).toHaveText([cs.shopParcels, cs.shopBoards])
-      await expect(shop.locator('.shop-item')).toHaveCount(9)
-      for (const item of await shop.locator('.shop-item').all()) {
-        await item.scrollIntoViewIfNeeded()
-        expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-        expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
-      }
-      await expect(shop.locator('.dialog-close')).toBeInViewport({ ratio: 1 })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
-    })
+for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 844, height: 390 }, { width: 568, height: 320 }, { width: 1440, height: 900 }]) {
+  test(`fits both groups of looks on ${viewport.width}×${viewport.height} without scrolling`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await seed(page, { ...replayed, coins: 120 })
+    await openShop(page)
+    await expect(page.locator('.shop-tile')).toHaveCount(9)
+    for (const item of await page.locator('.shop-tile').all()) {
+      await expect(item).toBeInViewport({ ratio: 1 })
+      expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
+    await expect(page.getByRole('button', { name: en.back, exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.shop-deal')).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight)).toBe(false)
   })
 }
