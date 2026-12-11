@@ -52,7 +52,16 @@ export function iconButton(name: IconName, label: string, action: () => void) {
   button.className = 'icon-button'
   button.setAttribute('aria-label', label)
   button.title = label
-  button.append(icon(name))
+  if (name === 'back') {
+    // The back key is steel with a white cap, like the keys of the game.
+    button.classList.add('key')
+    const cap = document.createElement('span')
+    cap.className = 'cap'
+    cap.append(icon(name))
+    button.append(cap)
+  } else {
+    button.append(icon(name))
+  }
   button.addEventListener('click', action)
   return button
 }

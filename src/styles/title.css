@@ -29,7 +29,7 @@
   text-shadow: var(--halo);
 }
 .title-play { grid-row: 4; }
-.title-play .primary { width: 100%; }
+.title-play .primary { width: 100%; white-space: nowrap; }
 .title-play small { font-size: 19px; font-weight: 700; }
 .title-tools { grid-row: 5; display: flex; justify-content: center; gap: 30px; padding-top: 8px; }
 .title-notice { grid-row: 6; margin: -4px 0 0; color: var(--ink); font-size: 14px; font-weight: 600; text-align: center; text-shadow: var(--halo); }
@@ -111,7 +111,7 @@
   .title-pills .coins-pill { margin-left: auto; }
   .title-logo { grid-area: 1 / 1 / 2 / 4; justify-self: center; padding: 0; font-size: clamp(34px, 9.4svh, 112px); pointer-events: none; }
   .title-stage { grid-area: 2 / 1 / 3 / 4; }
-  .title-play { grid-area: 3 / 2; align-self: end; width: clamp(240px, 27vw, 460px); z-index: 1; }
+  .title-play { grid-area: 3 / 2; align-self: end; width: clamp(290px, 27vw, 460px); z-index: 1; }
   .title-tools { grid-area: 3 / 1 / 4 / 4; align-items: flex-end; justify-content: flex-end; gap: 12px; padding: 0; pointer-events: none; }
   .title-tool { pointer-events: auto; min-width: 4.4em; font-size: clamp(14px, 1.9svh, 22px); }
   .title-tool:first-child { margin-right: auto; min-width: 4.8em; }
@@ -119,6 +119,18 @@
   .title-stage:has(+ .title-aheads + .title-play + .title-tools + .title-notice:not([hidden])) { margin-bottom: 36px; }
   .title-screen[data-loading='true'] { grid-template-columns: minmax(0, 1fr); }
   .title-screen[data-loading='true'] .title-logo { justify-self: center; font-size: 60px; }
+}
+/* A real screen: the pills grow with the window, the same size as the ones of the game. */
+@media (min-aspect-ratio: 20/21) and (min-width: 1000px) and (min-height: 560px) {
+  .title-pills .pill {
+    height: clamp(56px, 6.6svh, 78px);
+    padding: 0 calc(clamp(56px, 6.6svh, 78px) * .34);
+    border-radius: 99px;
+    font-size: clamp(23px, 2.8svh, 33px);
+  }
+  .title-pills .pill .icon { --icon-size: 1.15em; }
+  .title-pills .pill small { font-size: .76em; }
+  .title-pills .coin { width: 1.2em; height: 1.2em; }
 }
 @media (min-aspect-ratio: 20/21) and (max-height: 559px) {
   .title-screen { --edge: 8px; }

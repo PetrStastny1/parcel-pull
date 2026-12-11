@@ -148,7 +148,7 @@ dialog.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: 
   .dialog-actions .action.primary { min-height: 50px; font-size: 20px; }
   .dialog-tools .tool { min-height: 54px; flex-direction: row; gap: 4px; font-size: 13px; }
   .dialog-tools .tool .icon { --icon-size: 20px; }
-  .icon-button { width: 44px; height: 44px; }
+  .icon-button { --d: 44px; width: 44px; height: 44px; }
   .rows { display: grid; grid-template-columns: 1fr 1fr; }
   .rows > * { min-height: 46px; font-size: 15px; padding-left: 14px; }
   .rows > * + * { border-top: 0; }
@@ -159,7 +159,7 @@ dialog.game-dialog.dialog-ghost { z-index: 40; pointer-events: none; animation: 
   .daily-day { min-height: 76px; border-radius: 16px; font-size: 13px; gap: 6px; }
   .daily-amount { font-size: 17px; }
   .daily-chest { width: 36px; height: 36px; }
-  .segments button { min-height: 38px; padding: 0 10px; }
+  .segments button { min-height: 44px; padding: 0 10px; }
   .segments button::before { content: ''; position: absolute; inset: -3px 0; }
   .game-dialog:is([data-screen='ad'], [data-screen='levelLoading']) h1 { font-size: 18px; }
 }
