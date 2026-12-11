@@ -9,7 +9,7 @@ stretched by K, so a square cell stays square on the screen.
 import fnmatch, math, os, sys, tempfile
 import bpy, bmesh
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 OUT = sys.argv[1]
 ONLY = sys.argv[2:]
@@ -17,7 +17,7 @@ QUALITY = float(os.environ.get('Q', 1))
 ELEVATION = math.radians(68)
 K = 1 / math.sin(ELEVATION)
 RIM = 0.72        # glass around the cells that holds docks and magnets
-THICK = 0.5
+THICK = 0.85
 TMP = tempfile.mkdtemp()
 
 # tint of the glass, light inside it, shade under the white symbol
@@ -32,12 +32,16 @@ PEARL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets',
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
-prefs = bpy.context.preferences.addons['cycles'].preferences
-prefs.compute_device_type = 'METAL'
-prefs.get_devices()
-for d in prefs.devices:
-    d.use = d.type == 'METAL'                           # leave the processor to others
-scene.cycles.device = 'GPU'
+if os.environ.get('DEVICE') == 'CPU':                   # for a machine whose graphics memory is taken
+    scene.cycles.device = 'CPU'
+    scene.render.threads_mode, scene.render.threads = 'FIXED', 5
+else:
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    prefs.compute_device_type = 'METAL'
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = d.type == 'METAL'                       # leave the processor to others
+    scene.cycles.device = 'GPU'
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 24
 scene.cycles.transmission_bounces = 20
@@ -368,9 +372,9 @@ def grade(rgba):
 
 
 BOARDS = {
-    'clear': dict(color=(0.45, 0.72, 0.9), density=0.36),
-    'rose': dict(color=(0.93, 0.42, 0.56), density=0.75),
-    'smoke': dict(color=(0.42, 0.44, 0.56), density=1.1),
+    'clear': dict(color=(0.45, 0.72, 0.9), density=0.21),
+    'rose': dict(color=(0.93, 0.42, 0.56), density=0.44),
+    'smoke': dict(color=(0.42, 0.44, 0.56), density=0.65),
 }
 MARGIN = 0.8      # room for the shadow around the board
 BOARD_PPC = 200
@@ -472,6 +476,7 @@ def clear_glass(color, density, rough=0.0, ior=1.46, name='glass'):
 
 
 WHITE = (1.0, 1.0, 1.0)
+TALL = 0.6                                               # height of a block
 BLOCK = dict(w=0.84, h=0.84, r=0.2, bevel=0.085, segments=24, puff=0.02)
 
 
@@ -513,18 +518,24 @@ def symbol(key, size, z, x=0, y=0):
             plate(white, shape(key, size), z, z + 0.035, x, y)]
 
 
+def lip(color):
+    """A thin bright line along the upper edge, so a block stands out from the glass."""
+    ring = slab(emissive(color, 1.0, 1.0), 0.8, 0.8, 0.18, TALL - 0.052, TALL - 0.044, 0.002, segments=2)
+    return cut(ring, [slab(None, 0.765, 0.765, 0.163, 0, 1, 0.001, segments=1)])
+
+
 def parcel(key):
     tint, inner, _ = COLORS[key]
-    body = slab(clear_glass(tint, 2.4), BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, 0.44, BLOCK['bevel'], segments=BLOCK['segments'], puff=0.02)
+    body = slab(clear_glass(tint, 2.0), BLOCK['w'], BLOCK['h'], BLOCK['r'], 0.012, TALL, BLOCK['bevel'], segments=BLOCK['segments'], puff=0.02)
     light = slab(emissive(inner, 0.7, 1.2), 0.8, 0.8, 0.17, 0.018, 0.03, 0.004, segments=2)
-    return [body, light] + symbol(key, 0.2, 0.452)
+    return [body, light, lip(mix(inner, WHITE, 0.45))] + symbol(key, 0.2, TALL + 0.012)
 
 
 def crate():
     """Milk glass: the body of a parcel, but no colour and no symbol."""
-    body = slab(clear_glass((0.86, 0.9, 1.0), 1.2, 0.22), 0.84, 0.84, 0.2, 0.012, 0.44, 0.085, segments=10, puff=0.02)
+    body = slab(clear_glass((0.86, 0.9, 1.0), 1.2, 0.22), 0.84, 0.84, 0.2, 0.012, TALL, 0.085, segments=24, puff=0.02)
     light = slab(emissive((0.8, 0.84, 0.98), 0.5, 0.95), 0.8, 0.8, 0.17, 0.018, 0.03, 0.004, segments=2)
-    core = slab(principled('milk', Base_Color=(0.86, 0.88, 0.97), Roughness=0.5), 0.6, 0.6, 0.15, 0.05, 0.36, 0.06, segments=6)
+    core = slab(principled('milk', Base_Color=(0.86, 0.88, 0.97), Roughness=0.5), 0.6, 0.6, 0.15, 0.05, TALL - 0.1, 0.06, segments=6)
     return [body, light, core]
 
 
@@ -565,6 +576,17 @@ def table(z=0.0):
     return f
 
 
+def contact(rgba, ppc):
+    """A dark line of shadow where the piece touches the glass."""
+    solid = Image.fromarray(((rgba[..., 3] > 0.98) * 255).astype(np.uint8))
+    down = ImageChops.offset(solid, round(0.02 * ppc), round(0.05 * ppc)).filter(ImageFilter.GaussianBlur(0.045 * ppc))
+    dark = (np.asarray(down).astype(np.float32) / 255 * 0.5)[..., None]
+    a = rgba[..., 3:]
+    out = a + (1 - a) * dark
+    rgb = (rgba[..., :3] * a + np.array((0.08, 0.10, 0.32)) * dark * (1 - a)) / np.maximum(out, 1e-4)
+    return np.concatenate([rgb, out], -1)
+
+
 def sprite(name, make, frame=1.8, samples=384, dy=0.0, ppc=PPC, tone=None, post=lambda rgba: rgba):
     if not want(name):
         return
@@ -573,7 +595,7 @@ def sprite(name, make, frame=1.8, samples=384, dy=0.0, ppc=PPC, tone=None, post=
     table()
     objs = make()
     aim(0, dy, frame, frame, ppc)
-    save(name, post(cutout(objs, samples, tone)))
+    save(name, post(contact(cutout(objs, samples, tone), ppc)))
 
 
 SIDES = {'N': (0, 1), 'S': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
@@ -605,7 +627,8 @@ def rim_piece(name, side, make, samples=384):
     far = 1.5 + RIM / 2
     objs = make(dx * far, dy * far, side)
     aim(dx * far, dy * far, 1.5, 1.5, RIM_PPC)
-    save(name, silver(cutout(objs, samples)))
+    img = silver(cutout(objs, samples))
+    save(name, glow(corners(img) if name.startswith('holder-s') else img))
 
 
 def brushed():
@@ -642,11 +665,55 @@ def frame(x, y, side):
 
 def screws(piece, spots):
     head = principled('screw', Base_Color=(0.5, 0.52, 0.57), Metallic=1.0, Roughness=0.25)
-    return [piece(head, a, d, 0.072, 0.072, 0.0355, 0.1, 0.16, 0.01, segments=3) for a, d in spots]
+    return [piece(head, a, d, 0.072, 0.072, 0.0355, 0.1, TOP + 0.01, 0.01, segments=3) for a, d in spots]
 
 
-TOP = 0.15
+TOP = 0.3
 HANG = {'N': -0.34, 'S': -0.34, 'E': -0.03, 'W': -0.03}         # only the front edge is seen hanging over the glass
+
+
+def lamp(x, y, side, deep):
+    """The light bar on the front of a bracket. A dock on the upper edge has its mouth there instead."""
+    front = {'N': deep - 0.07, 'S': deep, 'E': 0.45, 'W': 0.45}[side]
+    if deep == 0.5:
+        if side == 'N':
+            return []
+        front = 0.5 if side == 'S' else 0.48
+    x += SIDES[side][0] * (deep - 0.41 + 0.035)
+    return [slab(emissive((0.1, 0.85, 1.0), 1.0, 2.0), 0.34, 0.05, 0.02, TOP - 0.195, TOP - 0.14, 0.01, x, y - front, segments=2)]
+
+
+def glow(rgba):
+    """The light of the bar on what is around it."""
+    r, g, b = rgba[..., 0], rgba[..., 1], rgba[..., 2]
+    bar = Image.fromarray(((r < 0.72) & (g > 0.78) & (b > 0.88) & (rgba[..., 3] > 0.9) & (g - r > 0.2)).astype(np.uint8) * 255)
+    bar = bar.filter(ImageFilter.MedianFilter(5))
+    core = np.asarray(bar.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(2))).astype(np.float32)[..., None] / 255
+    rgba[..., :3] += (1 - rgba[..., :3]) * core * 0.6
+    near = np.asarray(bar.filter(ImageFilter.GaussianBlur(0.035 * RIM_PPC))).astype(np.float32) / 255
+    wide = np.asarray(bar.filter(ImageFilter.GaussianBlur(0.1 * RIM_PPC))).astype(np.float32) / 255
+    power = np.clip(near * 0.75 + wide * 0.9, 0, 0.85)[..., None]
+    alpha = power + rgba[..., 3:] * (1 - power)
+    rgb = (np.array([0.45, 0.93, 1.0]) * power + rgba[..., :3] * rgba[..., 3:] * (1 - power)) / np.maximum(alpha, 1e-4)
+    return np.concatenate([rgb, alpha], -1)
+
+
+def corners(rgba):
+    """Below the edge of the board the lower holder loses its sides; draws them down to a rounded end."""
+    solid = rgba[..., 3] > 0.8
+    rows = np.where(solid.any(1))[0]
+    end, start = rows[-1], rows[-1] - 64
+    span = [np.where(solid[y])[0][[0, -1]] for y in rows]
+    left, right = span[start - rows[0]]
+    for y in range(start, end + 1):
+        dip = max(0, 28 - (end + 1 - y))
+        cut = round(28 - math.sqrt(28 * 28 - dip * dip)) if dip else 0
+        a, b = span[y - rows[0]]
+        x = np.arange(left + cut, right - cut + 1)
+        at = np.interp(x, [x[0], x[0] + 40, x[-1] - 40, x[-1]], [a + 1, x[0] + 40, x[-1] - 40, b - 1])
+        rgba[y, x] = np.stack([np.interp(at, np.arange(rgba.shape[1]), rgba[y, :, c]) for c in range(4)], -1)
+        rgba[y, x, 3] = 1
+    return rgba
 
 
 def dock(key):
@@ -654,23 +721,25 @@ def dock(key):
     def make(x, y, side):
         tint, inner, _ = COLORS[key]
         piece, at = frame(x, y, side)
-        metal = piece(brushed(), 0, 0.075, 0.96, 0.85, 0.17, HANG[side], TOP, 0.05, segments=6)
+        metal = piece(brushed(), 0, 0.075, 0.96, 0.85, 0.17, HANG[side], TOP, 0.1, segments=3)
         cut(metal, [piece(None, 0, -0.31, 0.62, 0.98, 0.11, 0.0, 0.5, 0.004, segments=2)])
-        pad = piece(clear_glass(tint, 2.4), 0, -0.1, 0.6, 0.58, 0.1, 0.002, 0.11, 0.03, segments=5)
+        pad = piece(clear_glass(tint, 2.0), 0, -0.1, 0.59, 0.57, 0.12, 0.002, 0.36, 0.06, segments=8)
         light = piece(emissive(inner, 0.8, 1.15), 0, -0.1, 0.57, 0.55, 0.09, 0.004, 0.012, 0.001, segments=1)
         px, py = at(0, -0.09)
-        return [metal, pad, light] + symbol(key, 0.17, 0.11, px, py) + screws(piece, [(-0.395, 0.41), (0.395, 0.41), (-0.395, -0.26), (0.395, -0.26)])
+        return [metal, pad, light] + symbol(key, 0.17, 0.36, px, py) + lamp(x, y, side, 0.5) + screws(piece, [(-0.375, 0.395), (0.375, 0.395), (-0.375, -0.24), (0.375, -0.24)])
     return make
 
 
-def holder(x, y, side):
-    """The same bracket without a colour: a white pad for a big arrow."""
+def holder(x, y, side, down=False):
+    """The same bracket without a colour: a raised white button for a big arrow, in a lit recess."""
     piece, at = frame(x, y, side)
-    metal = piece(brushed(), 0, 0.035, 0.9, 0.75, 0.17, HANG[side], TOP, 0.05, segments=6)
-    cut(metal, [piece(None, 0, 0.035, 0.66, 0.55, 0.12, 0.05, 0.5, 0.004, segments=2)])
-    pad = principled('pad', Base_Color=(0.72, 0.75, 0.82), Roughness=0.2, Coat_Weight=0.5, Emission_Color=(0.85, 0.9, 1.0), Emission_Strength=0.12)
-    out = [metal, piece(pad, 0, 0.035, 0.62, 0.51, 0.1, 0.04, 0.135, 0.04, segments=6)]
-    return out + screws(piece, [(-0.365, 0.325), (0.365, 0.325), (-0.365, -0.255), (0.365, -0.255)])
+    metal = piece(brushed(), 0, 0.035, 0.9, 0.75, 0.17, HANG[side], TOP, 0.1, segments=3)
+    cut(metal, [piece(None, 0, 0.035, 0.66, 0.55, 0.12, 0.1, 0.6, 0.004, segments=2)])
+    dark = piece(principled('recess', Base_Color=(0.06, 0.08, 0.16), Roughness=0.4), 0, 0.035, 0.66, 0.55, 0.12, 0.1, 0.106, 0.002, segments=1)
+    pad = principled('pad', Base_Color=(0.6, 0.64, 0.7), Roughness=0.2, Coat_Weight=0.6)
+    cap = piece(pad, 0, 0.035, 0.62, 0.51, 0.11, 0.1, 0.29 if down else 0.42, 0.06, segments=10)
+    cap.location.y -= 0.04                              # half of its height on the screen, so the arrow sits on its face
+    return [metal, dark, cap] + lamp(x, y, side, 0.375 + 0.035) + screws(piece, [(-0.36, 0.32), (0.36, 0.32), (-0.36, -0.25), (0.36, -0.25)])
 
 
 # ---------------------------------------------------------------- rewards
@@ -734,6 +803,7 @@ for side in SIDES:
     for key_ in COLORS:
         rim_piece(f'dock-{key_.lower()}-{side.lower()}', side, dock(key_))
     rim_piece(f'holder-{side.lower()}', side, holder)
+    rim_piece(f'holder-{side.lower()}-down', side, lambda x, y, side_: holder(x, y, side_, True))
 sprite('star', lambda: star(True), frame=2.7, ppc=240, tone=(1.0, 0.5, 0.05))
 sprite('chest', chest, frame=1.5, ppc=200)
 for skin_ in BOARDS:

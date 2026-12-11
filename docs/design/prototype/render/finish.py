@@ -6,10 +6,10 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-S, EDGE, LIP = 200, 0.8 * 200, 37                       # cell, room around the glass, its front face on the screen
+S, EDGE, LIP = 200, 0.8 * 200, 63                       # cell, room around the glass, its front face on the screen
 GAIN = np.array([1.31, 1.29, 1.225])                    # what the clear board needs to be as bright as the page behind it
 PAGES = np.array([0.726, 0.847, 0.984]), np.array([0.44, 0.56, 0.72])
-MILK = {'rose': ((1.0, 0.66, 0.8), 0.34), 'smoke': ((0.16, 0.18, 0.36), 0.42)}      # colour clouding the glass
+MILK = {'clear': ((0.92, 0.96, 1.0), 0.42), 'rose': ((1.0, 0.68, 0.81), 0.55), 'smoke': ((0.16, 0.18, 0.36), 0.52)}      # colour clouding the glass
 
 f = f'{sys.argv[1]}/board-{sys.argv[2]}.png'
 a = np.asarray(Image.open(f)).astype(np.float32) / 255

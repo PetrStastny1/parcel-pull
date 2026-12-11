@@ -6,12 +6,13 @@ Hotové soubory jsou v `docs/design/assets/game/`, vývojář je zkopíruje do `
 
 | Soubor | Px | Velikost na obrazovce | Kotvení |
 |---|---|---|---|
-| `bg-1` … `bg-5` | 1200 × 1200 | celé okno, `cover`, na střed | pozadí světa 1–5, bez průhlednosti |
+| `bg-1` … `bg-5` | 1920 × 1200 | celé okno na šířku, `cover`, na střed | sklad, svět 1–5: ráno, poledne, západ, soumrak, mráz |
+| `bg-1-tall` … `bg-5-tall` | 1080 × 2000 | celé okno na výšku, `cover`, na střed | totéž pro `@media (orientation: portrait)` |
 | `board-1` … `board-4` | 808 × 808 | rám kolem desky, viz níže | levý horní roh `1,52 s` vlevo nahoře od prvního pole |
 | `parcel-{1–5}-{a,b,c}` | 518 × 518 | `1,8 s` | obrázek začíná `0,40 s` vlevo a `0,34 s` nad levým horním rohem pole |
 | `crate`, `wall`, `switch`, `gate-open`, `gate-closed` | 518 × 518 | `1,8 s` | stejně |
 | `dock-{a,b,c}-{n,e,s,w}` | 396 × 396 | `1,5 s` | střed obrázku ve středu lůžka posunutém o `0,04 s` k desce |
-| `holder-{n,e,s,w}` | 396 × 396 | `1,5 s` | střed obrázku ve středu lůžka |
+| `holder-{n,e,s,w}`, `holder-{n,e,s,w}-down` | 396 × 396 | `1,5 s` | střed obrázku ve středu lůžka, `-down` je stisknutý magnet |
 | `star` | 640 × 640 | podle obrazovky | střed |
 | `star-empty` | 320 × 320 | stejně jako `star` | střed |
 | `chest`, `chest-open` | 640 × 640 | podle obrazovky | střed, obě sedí na sebe |
@@ -40,7 +41,20 @@ Jeden obrázek pro všechny rozměry mřížky, obě orientace a všechny světy
 }
 ```
 
-`round` opakuje střední díl po celých polích, proto musí být `s` celé číslo. `1,52 s` je rám `0,72 s` a `0,8 s` místa na stín; stín smí přesáhnout okno. Ověřeno v Chromium a WebKitu při DPR 1, 1,25 a 3: spoje nejsou vidět.
+`round` opakuje střední díl po celých polích, proto musí být `s` celé číslo. `1,52 s` je rám `0,72 s` a `0,8 s` místa na stín; stín smí přesáhnout okno. Pod rámem je vidět přední hrana skla a patky, `0,38 s`; ty se do okna vejít musí. Ověřeno v Chromium a WebKitu při DPR 1, 1,25 a 3: spoje nejsou vidět.
+
+## Tlačítka na okraji
+
+Magnet je vystouplá bílá klávesa v kovovém rámu s azurovou lištou. Doky stisknutou podobu nemají, stačí jim `transform`.
+
+| Stav | Magnet | Dok |
+|---|---|---|
+| klid | `holder-*`, střed šipky nebo přepínače `0,10 s` nad středem lůžka | `dock-*` |
+| hover (jen myš) | `filter: brightness(1.06)` | totéž |
+| stisk | `holder-*-down`, šipka klesne o `0,05 s` (střed `0,05 s` nad středem lůžka) | `transform: translateY(0.03 s) scale(.97)` |
+| po puštění | zpět na klid do 120 ms | totéž |
+
+Oba obrázky magnetu musí být načtené předem, jinak stisk problikne.
 
 ## Vrstvy na desce, zdola nahoru
 
@@ -65,11 +79,11 @@ Cesty k obrázkům smí být jen tady. Druhý celý vzhled (Noční sklad) bude 
 const at = (file: string) => `img/${file}.webp`
 
 export const glassLook = {
-  background: (world: 1 | 2 | 3 | 4 | 5) => at(`bg-${world}`),
+  background: (world: 1 | 2 | 3 | 4 | 5, portrait: boolean) => at(`bg-${world}${portrait ? '-tall' : ''}`),
   board: (skin: 1 | 2 | 3 | 4) => at(`board-${skin}`),
   parcel: (skin: 1 | 2 | 3 | 4 | 5, kind: 'a' | 'b' | 'c') => at(`parcel-${skin}-${kind}`),
   dock: (kind: 'a' | 'b' | 'c', side: 'n' | 'e' | 's' | 'w') => at(`dock-${kind}-${side}`),
-  magnet: (side: 'n' | 'e' | 's' | 'w') => at(`holder-${side}`),
+  magnet: (side: 'n' | 'e' | 's' | 'w', down: boolean) => at(`holder-${side}${down ? '-down' : ''}`),
   crate: at('crate'), wall: at('wall'), switch: at('switch'),
   gate: (open: boolean) => at(open ? 'gate-open' : 'gate-closed'),
   star: (won: boolean) => at(won ? 'star' : 'star-empty'),
@@ -82,7 +96,7 @@ Vzhledy: zásilky 1 Sklo, 2 Opál, 3 Led, 4 Jantar, 5 Obsidián; deska 1 Čiré 
 
 ## Kdy co načíst
 
-1. **Před první úrovní:** pozadí světa, nasazená deska, tři nasazené zásilky, `holder-*`, `wall`, a doky, které úroveň má.
+1. **Před první úrovní:** pozadí světa, nasazená deska, tři nasazené zásilky, `holder-*` i s `-down`, `wall`, a doky, které úroveň má.
 2. **Hned potom na pozadí:** zbylé doky, `crate`, `switch`, `gate-*`, `star`, `star-empty`.
 3. **Až při otevření:** `shop-*` v obchodě, `chest*` u truhly a denní odměny, jiný vzhled při nasazení, pozadí dalšího světa při jeho první úrovni.
 
@@ -103,7 +117,7 @@ Název je písmem Rubik 850 (OFL) zapečený do obrázku, písmo se nepřibaluje
 
 Vše ve složce `docs/design/prototype/render/`, v prostředí s `pip install bpy pillow numpy`:
 
-1. `pearl.py <dir>` pozadí světů
+1. `hall.py <dir> wide-1 tall-1` sklad, potom `haze.py <dir> wide-<svět> bg-<svět>.webp` a `tall-<svět>` (světlo světa, opar, klidný střed; jeden render stačí všem světům)
 2. `render.py <dir>` dílky, doky, magnety a desky; `skins.py <dir>` zásilky z obchodu, hvězdy, truhla
 3. deska: `finish.py <dir> <vzhled>`, `node bake.mjs <dir> <vzhled>`, `slice.py <dir>/baked-<vzhled>.png board-N.webp`
 4. `previews.py <dir>` náhledy do obchodu, `FONT=… covers.py <dir> wide tall square poki icon` obaly
