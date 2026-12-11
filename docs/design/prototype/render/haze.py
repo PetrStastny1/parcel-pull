@@ -45,4 +45,5 @@ if number == '3':                                      # the sunset lies low, th
 grey = img.mean(-1, keepdims=True)
 img = grey + (img - grey) * 1.22                       # the haze takes colour away
 img = 255 * (np.clip(img, 0, 255) / 255) ** 1.1
-Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(out, quality=82, method=6)
+size = (1600, 1000) if wide else (900, 1667)
+Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize(size, Image.LANCZOS).save(out, quality=75, method=6)
