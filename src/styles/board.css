@@ -7,6 +7,15 @@
   user-select: none;
   isolation: isolate;
 }
+.lift {
+  --s: var(--cell);
+  position: absolute;
+  inset: calc(var(--cell) * -0.7);
+  border-radius: calc(var(--cell) * 0.5);
+  background: var(--lift);
+  box-shadow: var(--lift-edge);
+  pointer-events: none;
+}
 .board-glass {
   position: absolute;
   box-sizing: content-box;

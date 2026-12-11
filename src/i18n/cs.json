@@ -123,6 +123,7 @@
   "nextLook": "Vzhled {name}",
   "nextLookCoins": "{count} / {price} mincí",
   "starsNow": "Hvězdy za výhru teď: {count}",
+  "movesLabel": "Tahy",
   "movesUnit": "tahů",
   "movesUnitFew": "tahy",
   "movesUnitOne": "tah",

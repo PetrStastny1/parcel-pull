@@ -118,10 +118,14 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
   const layout = document.createElement('p')
   layout.id = 'board-layout'
   layout.className = 'sr-only'
+  // The board floats in front of the hall: a deep shadow under it and a tint inside.
+  const lift = document.createElement('div')
+  lift.className = 'lift'
+  lift.setAttribute('aria-hidden', 'true')
   const frame = document.createElement('div')
   frame.className = 'board-glass'
   frame.setAttribute('aria-hidden', 'true')
-  element.append(layout, frame)
+  element.append(layout, lift, frame)
 
   const cells = Array.from({ length: level.width * level.height }, (_, index) => {
     const cell = document.createElement('div')
