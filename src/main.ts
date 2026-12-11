@@ -1322,8 +1322,9 @@ if (loaded.fresh && storageAvailable) await save({ firstVisit: today() })
 reportCompletion()
 updateAudio()
 refreshBoard()
-if (loaded.fresh) {
+if (loaded.fresh && storageAvailable) {
   // A new player has nothing to choose from: the first level opens at once, and the loading screen stays until it is ready.
+  // Without a place to save, the title comes first, because it is where the notice about it is.
   await enter(1)
 } else {
   screen = 'menu'

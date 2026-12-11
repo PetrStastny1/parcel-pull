@@ -13,7 +13,8 @@ const introduced = (page: Page) => page.locator('.tutorial-feature')
 async function openLevel(page: Page, id: number) {
   if (id > 1) await seed(page, { results: completed(id - 1) })
   await page.goto('/')
-  await page.getByRole('button', { name: id > 1 ? en.continue : en.play, exact: true }).click()
+  // A new player is already in level 1.
+  if (id > 1) await page.getByRole('button', { name: en.continue, exact: true }).click()
   await expect(page.locator('.level-label')).toHaveText(`Level ${id}`)
 }
 
