@@ -550,7 +550,7 @@ test.describe('the lane of a pull', () => {
     }))
     const ride = frames.filter(({ moving }) => moving)
     expect(ride.length).toBeGreaterThan(3)
-    expect(ride.at(-1)!.time - ride[0].time).toBeGreaterThan(160)
+    expect(ride.at(-1)!.time - ride[0].time).toBeGreaterThan(120)
     for (const frame of ride) expect(frame).toMatchObject({ lit: 1, dots })
     expect(frames.at(-1)).toMatchObject({ lit: 0, dots: '' })
   })

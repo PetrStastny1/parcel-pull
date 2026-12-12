@@ -25,9 +25,9 @@ Závazné spolu se [STYLE.md](STYLE.md). Platí místo BRIEF § 8.
 |---|---|---|---|---|---|
 | Najetí, fokus magnetu | pruh se rozsvítí, tečkovaná dráha; šipka o 8 % ke směru | 120 ms prolnutí; tečky 500 ms na krok, smyčka | — | — | pruh a tečky bez pohybu, hned |
 | Stisk magnetu | obrázek se vymění za `holder-*-down`, šipka klesne o 0,05 pole; dok klesne o 0,03 pole a 0,97 | hned dolů, 120 ms zpět | — | — | stejné |
-| **Jízda** | kusy jedou po pruhu, pruh a tečky svítí do konce | `140 + 70 × n` ms, rozjezd | `move` při rozjezdu | — | hned na místě, pruh 120 ms |
-| **Dosednutí** | odraz zpět o 6 % pole a dojezd | 90 ms po jízdě, ease-out a ease-in-out | — | — | — |
-| **Výjezd do doku** | kus nezpomalí, pokračuje 0,8 pole přes držák, 0,8 velikosti, zmizí | jízda + 220 ms `cubic-bezier(.5,0,.5,1)` | `move` při rozjezdu, `delivery` při vjezdu do doku (na 70 % jízdy) | 15 ms | zmizí hned |
+| **Jízda** | kusy jedou po pruhu, pruh a tečky svítí do konce | `90 + 45 × n` ms, rozjezd | `move` při rozjezdu | — | hned na místě, pruh 120 ms |
+| **Dosednutí** | odraz zpět o 6 % pole a dojezd | 60 ms po jízdě, ease-out a ease-in-out | — | — | — |
+| **Výjezd do doku** | kus nezpomalí, pokračuje 0,8 pole přes držák, 0,8 velikosti, zmizí | jízda + 150 ms `cubic-bezier(.5,0,.5,1)` | `move` při rozjezdu, `delivery` při vjezdu do doku (na 70 % jízdy) | 15 ms | zmizí hned |
 | Dok přijal | záře doku naplno a 1,5×, pak zpět; cíl v HUD se rozsvítí: 1,12× a zpět | 600 ms `--ease` od vjezdu | — | — | jen rozsvícený cíl |
 | **Náraz** | celá deska cukne o 2 px ve směru jízdy a zpět, jednou za tah, spolu s dosednutím | 200 ms ease-out | — | — | vynechá se |
 | Neúčinný magnet | vodorovné zachvění ±4 px, tah se nepočítá | 220 ms | `blocked` | 8–40–8 ms | obrys magnetu 120 ms |

@@ -377,7 +377,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
 
   let revision = 0
   let knock: Animation | undefined
-  const rideTime = (cells: number) => 140 + 70 * cells
+  // A one-cell step takes 135 ms; each further cell adds 45 ms.
+  const rideTime = (cells: number) => 90 + 45 * cells
   // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
   // `motion` is 'ride' for a pull, or the milliseconds of a plain glide for undo and restart; nothing shows the state at once.
   // Returns how long the board is busy and, when a piece enters a dock, when that happens.
@@ -421,9 +422,9 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         // The parcel does not slow down: it passes the holder by 0.8 cells, shrinking, and vanishes into the dock.
         const delivery = box.animate([
           { transform: 'translate(0, 0)', opacity: 1 },
-          { transform: `translate(calc(var(--cell) * ${mouthColumn - column}), calc(var(--cell) * ${mouthRow - row}))`, opacity: 1, offset: ride / (ride + 220) },
+          { transform: `translate(calc(var(--cell) * ${mouthColumn - column}), calc(var(--cell) * ${mouthRow - row}))`, opacity: 1, offset: ride / (ride + 150) },
           { transform: `translate(calc(var(--cell) * ${mouthColumn - column + dx * 0.8}), calc(var(--cell) * ${mouthRow - row + dy * 0.8})) scale(.8)`, opacity: 0 },
-        ], { duration: ride + 220, easing: 'cubic-bezier(.5, 0, .5, 1)', fill: 'forwards' })
+        ], { duration: ride + 150, easing: 'cubic-bezier(.5, 0, .5, 1)', fill: 'forwards' })
         rides.push(delivery)
         const afterglow = glows.get(magnet)?.animate([{ transform: 'scale(1.5)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { delay: ride * 0.7, duration: 600, easing: 'cubic-bezier(.22, .8, .26, 1)' })
         if (afterglow) {
@@ -438,7 +439,7 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           delivery.oncancel = null
           delivery.cancel()
         }
-        busy = Math.max(busy, ride + 220)
+        busy = Math.max(busy, ride + 150)
         docked = ride * 0.7
       } else if (old < 0) {
         rides.push(box.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 120, easing: 'ease-out' }))
@@ -448,12 +449,12 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
         const ride = rideTime(cellsRidden)
         const [dx, dy] = [Math.sign(column - oldColumn), Math.sign(row - oldRow)]
         const at = (share: number, back = 0) => `translate(calc(var(--cell) * ${oldColumn - column + (column - oldColumn) * share - dx * back}), calc(var(--cell) * ${oldRow - row + (row - oldRow) * share - dy * back}))`
-        // Arrival: a rebound by 6 % of a cell and the settle, 90 ms after the ride.
-        const total = ride + 90
+        // Arrival: a rebound by 6 % of a cell and the settle, 60 ms after the ride.
+        const total = ride + 60
         rides.push(box.animate([
           { transform: at(0), easing: 'cubic-bezier(.45, 0, .7, .8)' },
           { transform: at(1), offset: ride / total, easing: 'ease-out' },
-          { transform: at(1, 0.06), offset: (ride + 45) / total, easing: 'ease-in-out' },
+          { transform: at(1, 0.06), offset: (ride + 30) / total, easing: 'ease-in-out' },
           { transform: at(1) },
         ], { duration: total }))
         busy = Math.max(busy, total)
