@@ -1,21 +1,34 @@
-import { isDeepStrictEqual } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { build } from 'vite'
-import { parcels } from '../../src/game/logic/game.ts'
+import { parcels, pull } from '../../src/game/logic/game.ts'
 import type { Board } from '../../src/game/logic/game.ts'
 import { parseBoard } from '../../src/levels/boards.ts'
-import type { World } from './campaign.ts'
-import { difficultyOf, isTrivial } from './difficulty.ts'
-import type { Difficulty } from './difficulty.ts'
-import { random } from './random.ts'
 import { shortestRoute, solve } from './solve.ts'
 
-export type Layout = { grid: string[]; docks: string[] }
-export type Element = 'crate' | 'toggle' | 'gate'
-export type Candidate = Layout & { attempt: number; difficulty: Difficulty }
+type Layout = { grid: string[]; docks: string[] }
+type Profile = { seed: number; minimum: number; maximum: number; maxSolutions: number }
+type Candidate = Layout & {
+  attempt: number
+  minimum: number
+  shortestSolutions: number
+  route: string[]
+}
 
-const maxShortestSolutions = 12
-const maxUnusedMagnets = 3
+const profiles: readonly Profile[] = [
+  { seed: 172721, minimum: 12, maximum: 16, maxSolutions: 16 },
+  { seed: 172722, minimum: 14, maximum: 19, maxSolutions: 24 },
+  { seed: 172723, minimum: 17, maximum: 24, maxSolutions: 32 },
+]
+
+function random(seed: number) {
+  let state = seed
+  return (size: number) => {
+    state ^= state << 13
+    state ^= state >>> 17
+    state ^= state << 5
+    return (state >>> 0) % size
+  }
+}
 
 function shuffle<Value>(values: Value[], draw: ReturnType<typeof random>) {
   for (let index = values.length - 1; index > 0; index--) {
@@ -26,52 +39,25 @@ function shuffle<Value>(values: Value[], draw: ReturnType<typeof random>) {
   }
 }
 
-// One attempt of a world is drawn from its own stream, so a level can be traced back to its attempt.
-export function drawLayout(world: World, attempt: number): Layout {
-  const draw = random(world.seed, attempt)
-  const width = world.minimumWidth + draw(5 - world.minimumWidth + 1)
-  const height = world.minimumHeight + draw(4 - world.minimumHeight + 1)
-  const parcelCount = 2 + draw(2)
-  const magnetCount = Math.min(parcelCount + 2 + draw(4), 9)
-  const wallCount = 1 + draw(5)
-  const elements = world.elements[draw(world.elements.length)]
-  const toggleCount = elements.includes('toggle') ? 1 + Number(draw(4) === 0) : 0
+function drawLayout(draw: ReturnType<typeof random>, firstPhase: boolean): Layout {
+  const width = firstPhase ? 4 + draw(2) : 5
+  const height = 4
+  const magnetCount = 6 + draw(4)
+  const wallCount = 1 + draw(firstPhase ? 2 : 3)
   const slots = ['N', 'E', 'S', 'W'].flatMap((side, index) =>
     Array.from({ length: index % 2 === 0 ? width : height }, (_, offset) => side + (offset + 1)),
   )
   const indexes = Array.from({ length: width * height }, (_, index) => index)
   shuffle(slots, draw)
   shuffle(indexes, draw)
-  // A toggle magnet carries pieces into the lanes along its two edges, so a dock there makes it tempting.
-  if (toggleCount > 0 && draw(4) > 0) {
-    const [firstSide, secondSide, length] = /[NS]/.test(slots[parcelCount]) ? ['W', 'E', height] : ['N', 'S', width]
-    const corners = [`${firstSide}1`, `${firstSide}${length}`, `${secondSide}1`, `${secondSide}${length}`]
-    const corner = slots.indexOf(corners[draw(4)])
-    ;[slots[0], slots[corner]] = [slots[corner], slots[0]]
-  }
 
-  const docks = slots.slice(0, magnetCount).map((slot, index) =>
-    slot + (index < parcelCount ? parcels[index] : index < parcelCount + toggleCount ? 'T' : ''))
-
-  const pieces = [
-    ...parcels.slice(0, parcelCount),
-    ...elements.includes('crate') ? ['X'] : [],
-    ...elements.includes('gate') ? ['+', 'G'] : [],
-  ]
   const cells = Array<string>(width * height).fill('.')
-  for (const [index, glyph] of pieces.entries()) cells[indexes[index]] = glyph
-  // A wall right in front of a magnet would cut its whole lane off.
-  const walls = indexes.slice(pieces.length).filter((cell) => docks.every((dock) => {
-    const place = Number(dock[1]) - 1
-    switch (dock[0]) {
-      case 'N': return cell !== place
-      case 'E': return cell !== place * width + width - 1
-      case 'S': return cell !== (height - 1) * width + place
-      default: return cell !== place * width
-    }
-  }))
-  for (const cell of walls.slice(0, wallCount)) cells[cell] = '#'
-  return { grid: Array.from({ length: height }, (_, row) => cells.slice(row * width, (row + 1) * width).join('')), docks }
+  for (const [index, parcel] of parcels.entries()) cells[indexes[index]] = parcel
+  for (const index of indexes.slice(3, 3 + wallCount)) cells[index] = '#'
+  return {
+    grid: Array.from({ length: height }, (_, row) => cells.slice(row * width, (row + 1) * width).join('')),
+    docks: slots.slice(0, magnetCount).map((slot, index) => slot + (parcels[index] ?? '')),
+  }
 }
 
 function rotateClockwise(matrix: readonly string[]) {
@@ -121,6 +107,116 @@ export function layoutKey({ grid, docks }: Layout) {
   return orientations.sort()[0]
 }
 
+function qualifyLayout(layout: Layout, profile: Profile, attempt: number): Candidate | undefined {
+  const board = parseBoard(attempt, layout.grid, layout.docks)
+  const effective = board.magnets.filter((magnet) => pull(board, board.initial, magnet) !== board.initial)
+  if (effective.length < 2) return undefined
+
+  const route = shortestRoute(board, profile.maximum)
+  if (!route || route.minimum < profile.minimum || route.shortestSolutions > profile.maxSolutions) return undefined
+  if (!route.moves.some(({ before, after }) =>
+    parcels.filter((parcel) => after[parcel] >= 0 && after[parcel] !== before[parcel]).length >= 2,
+  )) return undefined
+
+  const withoutWalls = shortestRoute({ ...board, walls: new Set() }, route.minimum)
+  if (withoutWalls?.minimum === route.minimum && withoutWalls.shortestSolutions === route.shortestSolutions) return undefined
+
+  return {
+    ...layout, attempt, minimum: route.minimum, shortestSolutions: route.shortestSolutions,
+    route: route.moves.map(({ magnet }) => magnet.id),
+  }
+}
+
+function generatePhase(profile: Profile, phase: number, seen: Set<string>, extend = false) {
+  const draw = random(profile.seed)
+  const accepted: Candidate[] = []
+  let attempt = 0
+  let qualifying = 0
+  let maximums = 0
+
+  function search(limit: number, candidateLimit: number) {
+    while (attempt < limit && accepted.length < candidateLimit && (!extend || maximums < 3)) {
+      attempt++
+      const layout = drawLayout(draw, phase === 0)
+      const candidate = qualifyLayout(layout, profile, attempt)
+      if (!candidate) continue
+
+      const key = layoutKey(layout)
+      if (seen.has(key)) continue
+      seen.add(key)
+      accepted.push(candidate)
+      if (candidate.minimum >= 20) qualifying++
+      if (candidate.minimum === 24) maximums++
+    }
+  }
+
+  search(50_000, 100)
+  const originalQualifying = qualifying
+  if (extend && phase === profiles.length - 1 && qualifying < 3) {
+    search(250_000, Infinity)
+    if (qualifying < 3) search(1_000_000, Infinity)
+  }
+  return { seed: profile.seed, attempts: attempt, originalQualifying, qualifying, accepted }
+}
+
+const legacyAttempts = [
+  { previousId: 13, attempt: 28_061 },
+  { previousId: 15, attempt: 51_188 },
+  { previousId: 14, attempt: 234_011 },
+]
+
+export function campaignCandidates(base: readonly Layout[]) {
+  const seen = new Set(base.map(layoutKey))
+  const phases = profiles.map((profile, index) => generatePhase(profile, index, seen))
+  const finalProfile = profiles[profiles.length - 1]
+  const draw = random(finalProfile.seed)
+  let attempt = 0
+  const legacy = legacyAttempts.map(({ previousId, attempt: target }) => {
+    // Replay the historical draw without solving candidates beyond the standard phase budget.
+    while (++attempt < target) drawLayout(draw, false)
+    const layout = drawLayout(draw, false)
+    const candidate = qualifyLayout(layout, finalProfile, attempt)
+    if (!candidate) throw new Error(`Legacy level ${previousId} fails the final phase filters`)
+    const recorded = phases[phases.length - 1].accepted.find((entry) => entry.attempt === attempt)
+    if (!recorded && seen.has(layoutKey(layout))) throw new Error(`Legacy level ${previousId} is a duplicate`)
+    seen.add(layoutKey(layout))
+    return { ...candidate, previousId }
+  })
+  return { phases, legacy }
+}
+
+export function selectHardLevels(base: readonly Layout[]) {
+  const seen = new Set(base.map(layoutKey))
+  const phases = profiles.map((profile, index) => generatePhase(profile, index, seen, true))
+  const hardest = phases[phases.length - 1].accepted
+    .filter(({ minimum }) => minimum >= 20)
+    .sort((first, second) => second.minimum - first.minimum || first.attempt - second.attempt)
+    .slice(0, 3)
+  if (hardest.length < 3) throw new Error('The generator found fewer than three levels requiring at least 20 moves')
+  return {
+    phases: phases.map(({ seed, attempts, originalQualifying, qualifying, accepted }) => ({
+      seed, attempts, originalQualifying, qualifying, accepted: accepted.length,
+    })),
+    hardest,
+  }
+}
+
+// Every distance table must stay within this many bytes gzip, in the source and in the build.
+const tableLimit = 100_000
+
+export type Element = 'crate' | 'toggle' | 'gate'
+export type ElementProfile = Profile & { first: number; elements: readonly Element[] | 'pair'; optionalCrate: boolean }
+
+const elementPairs: readonly (readonly Element[])[] = [['crate', 'toggle'], ['crate', 'gate'], ['toggle', 'gate']]
+
+export const elementProfiles: readonly ElementProfile[] = [
+  { first: 42, seed: 410042, elements: ['crate'], optionalCrate: false, minimum: 14, maximum: 22, maxSolutions: 256 },
+  { first: 54, seed: 410054, elements: ['toggle'], optionalCrate: true, minimum: 16, maximum: 24, maxSolutions: 256 },
+  { first: 66, seed: 410066, elements: ['gate'], optionalCrate: true, minimum: 16, maximum: 24, maxSolutions: 256 },
+  { first: 77, seed: 410077, elements: 'pair', optionalCrate: false, minimum: 18, maximum: 26, maxSolutions: 256 },
+  { first: 89, seed: 410089, elements: ['crate', 'toggle', 'gate'], optionalCrate: false, minimum: 20, maximum: 28, maxSolutions: 256 },
+]
+
 export function elementsOf({ grid, docks }: Layout): Element[] {
   const cells = grid.join('')
   return [
@@ -128,6 +224,48 @@ export function elementsOf({ grid, docks }: Layout): Element[] {
     ...docks.some((dock) => dock.endsWith('T')) ? ['toggle' as const] : [],
     ...cells.includes('G') ? ['gate' as const] : [],
   ]
+}
+
+function drawElements(draw: ReturnType<typeof random>, profile: ElementProfile): readonly Element[] {
+  if (profile.elements === 'pair') return elementPairs[draw(3)]
+  if (profile.optionalCrate && draw(2) === 1) return [...profile.elements, 'crate']
+  return profile.elements
+}
+
+function drawElementLayout(draw: ReturnType<typeof random>, profile: ElementProfile): Layout {
+  const width = 5
+  const height = 4
+  const parcelCount = 2 + draw(2)
+  const magnetCount = 6 + draw(4)
+  const wallCount = 1 + draw(3)
+  const elements = drawElements(draw, profile)
+  const toggleCount = elements.includes('toggle') ? 1 + draw(2) : 0
+  const slots = ['N', 'E', 'S', 'W'].flatMap((side, index) =>
+    Array.from({ length: index % 2 === 0 ? width : height }, (_, offset) => side + (offset + 1)),
+  )
+  const indexes = Array.from({ length: width * height }, (_, index) => index)
+  shuffle(slots, draw)
+  shuffle(indexes, draw)
+
+  const pieces = [
+    ...parcels.slice(0, parcelCount),
+    ...elements.includes('crate') ? ['X'] : [],
+    ...elements.includes('gate') ? ['+', 'G'] : [],
+    ...Array<string>(wallCount).fill('#'),
+  ]
+  const cells = Array<string>(width * height).fill('.')
+  for (const [index, glyph] of pieces.entries()) cells[indexes[index]] = glyph
+  return {
+    grid: Array.from({ length: height }, (_, row) => cells.slice(row * width, (row + 1) * width).join('')),
+    docks: slots.slice(0, magnetCount).map((slot, index) =>
+      slot + (index < parcelCount ? parcels[index] : index < parcelCount + toggleCount ? 'T' : '')),
+  }
+}
+
+// Replays the draw of one phase without solving, so the manifest can be traced back to its attempts.
+export function drawnElementLayouts(profile: ElementProfile, attempts: number) {
+  const draw = random(profile.seed)
+  return Array.from({ length: attempts }, () => drawElementLayout(draw, profile))
 }
 
 function withoutElement({ grid, docks }: Layout, element: Element, toggle?: string): Layout {
@@ -176,34 +314,45 @@ export async function tableBytes(board: Board) {
   return { source: gzipSync(table).byteLength, build: await builtTableBytes(table) }
 }
 
-export function qualifyLayout(layout: Layout, world: World, attempt: number): Candidate | undefined {
-  const board = parseBoard(world.first, layout.grid, layout.docks)
-  const route = shortestRoute(board, world.maximum)
-  if (!route || route.shortestSolutions > maxShortestSolutions) return undefined
-  const { minimum } = route
-  const parcelCount = parcels.filter((parcel) => board.initial[parcel] >= 0).length
-  if (minimum < parcelCount + 2) return undefined
+export async function qualifyElementLayout(layout: Layout, profile: ElementProfile, attempt: number) {
+  const candidate = qualifyLayout(layout, profile, attempt)
+  if (!candidate) return undefined
   // A variant that is solved within the same minimum shows that the removed element does not matter.
   for (const variant of elementVariants(layout)) {
-    const removed = parseBoard(world.first, variant.layout.grid, variant.layout.docks)
-    if (shortestRoute(removed, minimum)?.minimum === minimum) return undefined
+    const board = parseBoard(attempt, variant.layout.grid, variant.layout.docks)
+    if (shortestRoute(board, candidate.minimum)?.minimum === candidate.minimum) return undefined
   }
-
-  const difficulty = difficultyOf(board)
-  if (board.magnets.length - difficulty.usedMagnets > maxUnusedMagnets) return undefined
-  // Only the first generated levels may have the smaller minimum, see the campaign selection.
-  if (isTrivial(world.first, difficulty)) return undefined
-  // Walls that change neither the solution nor the traps would only clutter the board.
-  const withoutWalls = { ...board, walls: new Set<number>() }
-  if (shortestRoute(withoutWalls, minimum) && isDeepStrictEqual(difficultyOf(withoutWalls), difficulty)) return undefined
-  return { ...layout, attempt, difficulty }
+  const bytes = await tableBytes(parseBoard(attempt, layout.grid, layout.docks))
+  if (bytes.source > tableLimit || bytes.build > tableLimit) return undefined
+  return { ...candidate, elements: elementsOf(layout), tableBytes: bytes }
 }
 
-export function worldCandidates(world: World, from: number, to: number): Candidate[] {
-  const candidates = []
-  for (let attempt = from; attempt <= to; attempt++) {
-    const candidate = qualifyLayout(drawLayout(world, attempt), world, attempt)
-    if (candidate) candidates.push(candidate)
+const elementAttempts = 200_000
+
+export async function* elementCandidates(profile: ElementProfile, seen: Set<string>) {
+  const draw = random(profile.seed)
+  for (let attempt = 1; attempt <= elementAttempts; attempt++) {
+    const layout = drawElementLayout(draw, profile)
+    const key = layoutKey(layout)
+    if (seen.has(key)) continue
+    const candidate = await qualifyElementLayout(layout, profile, attempt)
+    if (!candidate) continue
+    seen.add(key)
+    yield candidate
   }
-  return candidates
+}
+
+export async function elementCampaignCandidates(base: readonly Layout[]) {
+  const seen = new Set(base.map(layoutKey))
+  const phases = []
+  for (const profile of elementProfiles) {
+    const accepted = []
+    for await (const candidate of elementCandidates(profile, seen)) {
+      accepted.push(candidate)
+      if (accepted.length === 100) break
+    }
+    const attempts = accepted.length === 100 ? accepted[99].attempt : elementAttempts
+    phases.push({ seed: profile.seed, first: profile.first, attempts, accepted })
+  }
+  return phases
 }

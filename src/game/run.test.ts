@@ -13,7 +13,7 @@ test('counts a simultaneous move as one turn and an ineffective move as none', (
 
   assert.equal(moveRun(level, initial, emptyDock), initial)
   const next = moveRun(level, initial, pullEast)
-  assert.deepEqual(next.positions, { A: 3, B: 2, C: -1 })
+  assert.deepEqual(next.positions, { A: 2, B: 1, C: -1 })
   assert.deepEqual(next.history, [initial.positions])
   assert.deepEqual(undoRun(next), initial)
   assert.equal(undoRun(initial), initial)
@@ -21,12 +21,13 @@ test('counts a simultaneous move as one turn and an ineffective move as none', (
 
 test('recognizes delivery as a win, undoes it and clears prior turns on restart', () => {
   const initial = freshRun(shuttle)
-  const moved = moveRun(shuttle, initial, west)
+  // Each pull moves the parcel one cell: two to the west, one into the dock lane, one into the dock.
+  const moved = moveRun(shuttle, moveRun(shuttle, moveRun(shuttle, initial, west), west), dock)
   const won = moveRun(shuttle, moved, dock)
 
   assert.equal(moved.won, false)
   assert.equal(won.won, true)
-  assert.equal(won.history.length, 2)
+  assert.equal(won.history.length, 4)
   assert.deepEqual(undoRun(won), moved)
   assert.deepEqual(freshRun(shuttle), initial)
 })
@@ -44,9 +45,9 @@ test('a winning move after many turns is a win', () => {
   let run = freshRun(shuttle)
   for (let turn = 0; turn < 10; turn++) run = moveRun(shuttle, run, turn % 2 ? east : west)
   assert.deepEqual(run.positions, shuttle.initial)
-  run = moveRun(shuttle, moveRun(shuttle, run, west), dock)
+  for (const magnet of [west, west, dock, dock]) run = moveRun(shuttle, run, magnet)
   assert.equal(run.won, true)
-  assert.equal(run.history.length, 12)
+  assert.equal(run.history.length, 14)
 })
 
 test('a toggle flips only on effective pulls, Undo restores polarity and Restart resets it', () => {
@@ -56,7 +57,7 @@ test('a toggle flips only on effective pulls, Undo restores polarity and Restart
   const attracted = moveRun(level, initial, toggle)
   assert.deepEqual(attracted.positions, { A: 0, B: -1, C: -1, crate: 1, polarity: 1 })
   const repelled = moveRun(level, attracted, toggle)
-  assert.deepEqual(repelled.positions, { A: 2, B: -1, C: -1, crate: 3, polarity: 0 })
+  assert.deepEqual(repelled.positions, { A: 1, B: -1, C: -1, crate: 2, polarity: 0 })
   assert.equal(repelled.history.length, 2)
 
   const blockedRepel = { ...repelled, positions: { A: 2, B: -1, C: -1, crate: 3, polarity: 1 } }

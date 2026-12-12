@@ -39,9 +39,10 @@ const importedKey = 'parcel-pull.campaign'
 const legacyProgressKey = 'parcel-pull.progress'
 const recommendation = '.game .magnet.hint-magnet'
 const firstSix = [1, 2, 3, 4, 5, 6].map(solution)
-// Level 5 teaches the trap, so a single pull already leads to a dead end there.
+// Level 5 has a trap: the shortest way into a dead end takes `trapMoves` pulls.
 const trapLevel = levels[4]
 const trap = blockingRoute(trapLevel).map(({ id }) => id).join(' ')
+const trapMoves = blockingRoute(trapLevel).length
 
 test.use({ locale: 'en-US', reducedMotion: 'reduce' })
 
@@ -255,7 +256,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await expect(page.getByRole('status')).toContainText(en.deadEnd)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
-  expect((await collected(page)).events).toContainEqual({ type: 'level_blocked', level: 5, moves: 1 })
+  expect((await collected(page)).events).toContainEqual({ type: 'level_blocked', level: 5, moves: trapMoves })
   const signalsBeforeUndo = (await collected(page)).signals
   await action(page, en.undo).click()
   await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
@@ -267,7 +268,7 @@ test('pairs gameplay lifecycle and emits level events through blocking, undo and
   await action(page, en.levels).click()
   await action(page, 'Level 1, stars: 3').click()
   await expect(page.locator('.level-label')).toHaveText('Level 1')
-  expect((await collected(page)).events).toContainEqual({ type: 'level_exit', level: 5, moves: 0 })
+  expect((await collected(page)).events).toContainEqual({ type: 'level_exit', level: 5, moves: trapMoves - 1 })
   expect((await collected(page)).requests).toEqual([])
 })
 
@@ -312,8 +313,8 @@ test('requests interstitials once on Next and waits for visible Resume after an 
   expect((await collected(page)).events.filter(({ type }) => type === 'ad_request' || type === 'ad_outcome')).toEqual([
     { type: 'ad_request', placement: 'interstitial', level: 1, moves: 1 },
     { type: 'ad_outcome', placement: 'interstitial', outcome: 'error', level: 1, moves: 1 },
-    { type: 'ad_request', placement: 'interstitial', level: 2, moves: 2 },
-    { type: 'ad_outcome', placement: 'interstitial', outcome: 'cancelled', level: 2, moves: 2 },
+    { type: 'ad_request', placement: 'interstitial', level: 2, moves: 3 },
+    { type: 'ad_outcome', placement: 'interstitial', outcome: 'cancelled', level: 2, moves: 3 },
   ])
 })
 
@@ -687,12 +688,12 @@ test('keeps the dead end marked while Undo waits for its storage lock', async ({
     await action(page, en.undo).click()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.locator('.moves-count')).toHaveText('1')
+    await expect(page.locator('.moves-count')).toHaveText(String(trapMoves))
     await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
   } finally {
     await page.evaluate(() => window.__parcelScenario.releaseLock?.())
   }
-  await expect(page.locator('.moves-count')).toHaveText('0')
+  await expect(page.locator('.moves-count')).toHaveText(String(trapMoves - 1))
   await expect(action(page, en.undo)).not.toHaveAttribute('data-suggested')
 })
 
@@ -754,10 +755,11 @@ test('Undo and Restart work in a dead end and never open a window or an ad', asy
   await page.goto('/')
   await action(page, en.continue).click()
   await pull(page, trap)
-  await expect(page.locator('.moves-count')).toHaveText('9')
+  await expect(page.locator('.moves-count')).toHaveText(String(8 + trapMoves))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await action(page, en.undo).click()
-  await expect(page.locator('.moves-count')).toHaveText('8')
+  await expect(page.locator('.moves-count')).toHaveText(String(7 + trapMoves))
+  await action(page, en.restart).click()
   await pull(page, trap)
   await action(page, en.restart).click()
   await expect(page.locator('.moves-count')).toHaveText('0')
@@ -806,13 +808,13 @@ test('reports the dead end once on the way in, not on every move inside it', asy
   await page.goto('/')
   await action(page, en.continue).click()
   await pull(page, trap)
-  await expect(page.locator('.moves-count')).toHaveText('1')
+  await expect(page.locator('.moves-count')).toHaveText(String(trapMoves))
   const trapped = blockingRoute(trapLevel).reduce((state, magnet) => pullMagnet(trapLevel, state, magnet), trapLevel.initial)
   await pull(page, trapLevel.magnets.find((magnet) => pullMagnet(trapLevel, trapped, magnet) !== trapped)!.id)
-  await expect(page.locator('.moves-count')).toHaveText('2')
+  await expect(page.locator('.moves-count')).toHaveText(String(trapMoves + 1))
   await expect(action(page, en.undo)).toHaveAttribute('data-suggested', '')
   expect((await collected(page)).events.filter(({ type }) => type === 'level_blocked')).toEqual([
-    { type: 'level_blocked', level: 5, moves: 1 },
+    { type: 'level_blocked', level: 5, moves: trapMoves },
   ])
 })
 

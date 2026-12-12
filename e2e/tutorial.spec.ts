@@ -12,8 +12,8 @@ const hand = (page: Page) => page.locator('.hand')
 const introduced = (page: Page) => page.locator('.tutorial-feature')
 const hintButton = (page: Page) => page.locator('.act-hint')
 
-// How many first moves the hand points out; the fifth level has none.
-const handMoves: Record<number, number> = { 1: 1, 2: 2, 3: 1, 4: 1, 5: 0, 21: 2, 41: 1, 61: 1 }
+// How many first moves the hand points out; the third level has none.
+const handMoves: Record<number, number> = { 1: 1, 2: 2, 3: 0, 41: 1, 53: 2, 65: 1 }
 
 async function openLevel(page: Page, id: number, saved: object = {}) {
   if (id > 1 || Object.keys(saved).length) await seed(page, { ...(id > 1 ? { results: completed(id - 1) } : {}), ...saved })
@@ -43,7 +43,7 @@ for (const id of tutorialLevels) {
 }
 
 test('the hand shows again after Restart', async ({ page }) => {
-  await openLevel(page, 21)
+  await openLevel(page, 53)
   await guide(page).click()
   await guide(page).click()
   await expect(hand(page)).toHaveCount(0)
@@ -52,9 +52,9 @@ test('the hand shows again after Restart', async ({ page }) => {
 })
 
 for (const { id, elements } of [
-  { id: 21, elements: ['.magnet.toggle'] },
   { id: 41, elements: ['.crate'] },
-  { id: 61, elements: ['.cell.switch', '.cell.gate'] },
+  { id: 53, elements: ['.magnet.toggle'] },
+  { id: 65, elements: ['.cell.switch', '.cell.gate'] },
 ]) {
   test(`level ${id} marks its new element without words until the first move`, async ({ page }) => {
     await openLevel(page, id)
@@ -76,10 +76,10 @@ for (const { id, elements } of [
   })
 }
 
-test('level 5 has no hand and its dead end lights Undo', async ({ page }) => {
-  await openLevel(page, 5)
+test('level 3 has no hand and its dead end lights Undo', async ({ page }) => {
+  await openLevel(page, 3)
   await expect(hand(page)).toHaveCount(0)
-  for (const { id } of blockingRoute(levels[4])) await page.locator(`.game [data-magnet="${id}"]`).click()
+  for (const { id } of blockingRoute(levels[2])) await page.locator(`.game [data-magnet="${id}"]`).click()
   await expect(page.getByRole('status')).toContainText(en.deadEnd)
   await expect(page.locator('.act-undo')).toHaveAttribute('data-suggested', '')
   await page.getByRole('button', { name: en.undo, exact: true }).click()
@@ -87,16 +87,16 @@ test('level 5 has no hand and its dead end lights Undo', async ({ page }) => {
 })
 
 test('a board that teaches nothing marks nothing', async ({ page }) => {
-  await openLevel(page, 6)
+  await openLevel(page, 4)
   await expect(page.locator('.tutorial-magnet, .tutorial-feature, .hand, .lesson:not([hidden])')).toHaveCount(0)
 })
 
 test('the panel counts the moves and the stars a win would earn now', async ({ page }) => {
-  await openLevel(page, 21)
+  await openLevel(page, 53)
   const now = (count: number) => page.getByRole('img', { name: `Stars for a win now: ${count}` })
-  const toggle = page.locator('.game [data-magnet="W1T"]')
-  // Level 21 takes three moves.
-  for (const [moves, stars] of [[0, 3], [1, 3], [2, 3], [3, 3], [4, 2], [5, 2], [6, 1]]) {
+  const toggle = page.locator('.game [data-magnet="E1T"]')
+  // Level 53 takes four moves; the toggle magnet pulls and pushes in turn, so every pull counts.
+  for (const [moves, stars] of [[0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 2], [6, 2], [7, 1]]) {
     if (moves > 0) await toggle.click()
     await expect(page.locator('.moves-count')).toHaveText(String(moves))
     await expect(now(stars)).toBeVisible()
@@ -106,8 +106,8 @@ test('the panel counts the moves and the stars a win would earn now', async ({ p
 })
 
 test('a hint stays unavailable while the hand shows the same move, and works afterwards', async ({ page }) => {
-  // Level 4 has a hand on its first move only; 100 coins would pay for a hint.
-  await openLevel(page, 4, { coins: 100 })
+  // Level 41 has a hand on its first move only; 100 coins would pay for a hint.
+  await openLevel(page, 41, { coins: 100 })
   await expect(hand(page)).toHaveCount(1)
   await expect(hintButton(page)).toBeDisabled()
   await guide(page).click()
@@ -116,7 +116,7 @@ test('a hint stays unavailable while the hand shows the same move, and works aft
 })
 
 test('a hint works from the start on the level without a hand', async ({ page }) => {
-  await openLevel(page, 5, { coins: 100 })
+  await openLevel(page, 4, { coins: 100 })
   await expect(hintButton(page)).toBeEnabled()
 })
 

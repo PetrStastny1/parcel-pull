@@ -156,7 +156,7 @@ for (const { locale, labels, viewport, method } of cases) {
       await expect(button(page, labels.continue)).toBeFocused()
       await button(page, labels.continue).click()
       await expect(page.locator('.moves-count')).toHaveText('0')
-      for (const id of ['W1', 'S1A']) await magnet(page, id).click()
+      for (const id of ['W1', 'S1A', 'S1A']) await magnet(page, id).click()
       await checkDialog(page, labels, labels.won)
       await dismiss(page, labels, method === 'menu' ? 'close' : method)
       await expect(button(page, labels.continue)).toBeFocused()

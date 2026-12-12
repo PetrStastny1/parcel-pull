@@ -1,7 +1,6 @@
-import { deepStrictEqual, equal, notDeepStrictEqual, notEqual, ok } from 'node:assert/strict'
+import { deepStrictEqual, equal, notEqual } from 'node:assert/strict'
 import { test } from 'node:test'
-import { worlds } from './campaign.ts'
-import { drawLayout, layoutKey, worldCandidates } from './candidates.ts'
+import { drawnElementLayouts, elementCandidates, elementProfiles, layoutKey } from './candidates.ts'
 
 test('recognizes rotated, reflected, and relabeled layouts together with their docks', () => {
   const original = { grid: ['.A.', '.#B'], docks: ['N1', 'W1A', 'E2B'] }
@@ -26,12 +25,20 @@ test('keys the crate, switch, gate and toggle magnets under rotation and reflect
   notEqual(layoutKey(original), layoutKey({ ...original, docks: ['N1', 'W1A', 'E2'] }))
 })
 
-test('the same attempt always draws the same layout and candidate', () => {
-  for (const world of worlds) {
-    for (const attempt of [1, 2, 4_000_000]) deepStrictEqual(drawLayout(world, attempt), drawLayout(world, attempt))
-    notDeepStrictEqual(drawLayout(world, 1), drawLayout(world, 2))
+test('two runs with the same seed draw the same layouts and yield the same candidates', async () => {
+  for (const profile of elementProfiles) {
+    deepStrictEqual(drawnElementLayouts(profile, 500), drawnElementLayouts(profile, 500), `Seed ${profile.seed}`)
   }
-  const candidates = worldCandidates(worlds[0], 1, 20_000)
-  ok(candidates.length > 0)
-  deepStrictEqual(worldCandidates(worlds[0], 1, 20_000), candidates)
+  // Solving is the slow part, so the full candidate stream is compared on the first crate candidates.
+  const stream = async () => {
+    const candidates = []
+    for await (const candidate of elementCandidates(elementProfiles[0], new Set())) {
+      candidates.push(candidate)
+      if (candidates.length === 2) return candidates
+    }
+    return candidates
+  }
+  const first = await stream()
+  equal(first.length, 2)
+  deepStrictEqual(await stream(), first)
 })

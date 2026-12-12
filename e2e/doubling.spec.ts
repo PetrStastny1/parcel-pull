@@ -62,6 +62,7 @@ test('a video that ends after a newer win in another tab pays nothing and keeps 
   await other.getByRole('button', { name: en.continue, exact: true }).click()
   await other.locator('.game [data-magnet="W1"]').click()
   await other.locator('.game [data-magnet="S1A"]').click()
+  await other.locator('.game [data-magnet="S1A"]').click()
   await expect(other.getByRole('dialog', { name: 'Level 2 done' })).toBeVisible()
   const newer = await stored(other)
   expect(newer).toMatchObject({ coins: 30, doubling: { level: 2 } })
