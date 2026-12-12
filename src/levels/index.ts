@@ -2,8 +2,10 @@ import type { DistanceTable, Level } from '../game/logic/game.ts'
 import { boards } from './boards.ts'
 import minimums from './minimums.json' with { type: 'json' }
 
-// Hand-made boards that teach: the basics and then the first board with each new element.
-export const tutorialLevels: readonly number[] = [1, 2, 3, 4, 5, 21, 41, 61]
+// The teaching boards: the basics and then the first board with each new element.
+export const tutorialLevels: readonly number[] = [1, 2, 3, 41, 53, 65]
+
+export const legacyLevelIds: Readonly<Record<number, number>> = { 13: 40, 14: 39, 15: 38 }
 
 export const levels: readonly Level[] = boards.map((board, index) => {
   const minimum = minimums[index]

@@ -32,7 +32,7 @@ async function seed(page: Page, profile: Record<string, unknown>) {
   }, { version: 4, sound: true, hints: 0, results: {}, streak: 0, coins: 0, ...profile })
 }
 
-// Level 2: its first pull only moves the parcel, the second one delivers it and wins.
+// Level 2: the first pull moves the parcel to the corner, the second into the dock lane, the third delivers it and wins.
 const moving = '.game [data-magnet="W1"]'
 const delivering = '.game [data-magnet="S1A"]'
 
@@ -239,7 +239,11 @@ test.describe('vibration', () => {
     await dialogButton(page, en.close).first().tap()
     await dialogButton(page, en.continue).tap()
     await page.locator(delivering).tap()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(moves(page)).toHaveText('2')
+    await expect(async () => {
+      await page.locator(delivering).tap()
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1500 })
+    }).toPass()
     expect(await buzzes(page)).toEqual([])
   })
 
@@ -255,18 +259,24 @@ test.describe('vibration', () => {
 })
 
 test('puts a cross on the hint window and keeps the lesson line to the teaching levels', async ({ page }) => {
-  await seed(page, { hints: 1, results: results(5) })
+  await seed(page, { hints: 1, results: results(41) })
   await page.goto('/')
   await button(page, en.levels).click()
-  await page.locator('[data-level="5"]').click()
+  await page.getByRole('tab', { name: /41–60/ }).click()
+  await page.locator('[data-level="41"]').click()
   await expect(page.locator('.lesson')).toBeVisible()
+  // The hint waits until the hand has shown its one move.
+  await page.locator('.tutorial-magnet').click()
   await page.locator('.act-hint').click()
   const hint = page.getByRole('dialog', { name: en.hint })
   await hint.locator('.dialog-close').click()
   await expect(hint).toBeHidden()
   await button(page, en.home).click()
+  // The board has a move, so leaving asks first.
+  await dialogButton(page, en.leave).click()
   await button(page, en.levels).click()
-  await page.locator('[data-level="6"]').click()
+  await page.getByRole('tab', { name: /41–60/ }).click()
+  await page.locator('[data-level="42"]').click()
   await expect(page.locator('.lesson')).toBeHidden()
   await expect(page.locator('.game .key')).toHaveCount(5)
 })

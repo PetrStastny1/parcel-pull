@@ -8,8 +8,8 @@ import { expect, test } from './fixtures.ts'
 import { blockingRoute, distances, hintedMagnet, shortestRouteTo, solvable } from './routes.ts'
 
 const crateLevel = levels[40]
-const toggleLevel = levels[20]
-const gateLevel = levels[60]
+const toggleLevel = levels[52]
+const gateLevel = levels[64]
 const fullLevel = levels.find(({ initial }) => [initial.A, initial.B, initial.C].every((cell) => cell >= 0))!
 const progressKey = 'parcel-pull.campaign'
 

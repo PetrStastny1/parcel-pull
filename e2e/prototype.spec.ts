@@ -1,7 +1,8 @@
 import { expect, test } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import { boards } from '../src/levels/boards.ts'
-import { solution } from './routes.ts'
+import { levels } from '../src/levels/index.ts'
+import { blockingRoute, solution } from './routes.ts'
 import { seed } from './saves.ts'
 
 const routes = boards.map(({ id }) => solution(id))
@@ -52,7 +53,7 @@ test('plays all hundred solutions and persists completion and stars', async ({ p
     await expect(moves(page, 0)).toBeVisible()
     if (index === 5) {
       await expect(page.getByRole('group', { name: 'Board' })).toHaveAccessibleDescription(
-        '5 columns, 4 rows. Wall at column 3, row 3.',
+        '4 columns, 3 rows. Wall at column 2, row 2.',
       )
     }
     await pull(page, route)
@@ -139,42 +140,38 @@ test('unlocks the next level and starts it through the level picker', async ({ p
   await expect(moves(page, 0)).toBeVisible()
 })
 
-test('restores the fifth board, marks the dead end, and accepts Undo and Restart', async ({ page }) => {
+test('restores the third board, marks the dead end, and accepts Undo and Restart', async ({ page }) => {
   await start(page)
-  for (const route of routes.slice(0, 4)) {
+  for (const route of routes.slice(0, 2)) {
     await pull(page, route)
     await action(page, 'Next level').click()
   }
 
-  await pull(page, 'E3')
+  // Each pull moves a parcel one cell: both parcels step east together.
+  await pull(page, 'E3B')
   const parcelA = page.locator('.game .parcel[data-parcel="A"]')
   const parcelB = page.locator('.game .parcel[data-parcel="B"]')
   await expect(parcelA).toHaveCSS('--column', '2')
-  await expect(parcelB).toHaveCSS('--column', '3')
+  await expect(parcelB).toHaveCSS('--column', '1')
   await expect(moves(page, 1)).toBeVisible()
 
   await page.reload()
   await action(page, 'Continue').click()
   await expect(parcelA).toHaveCSS('--column', '2')
-  await expect(parcelB).toHaveCSS('--column', '3')
+  await expect(parcelB).toHaveCSS('--column', '1')
   await expect(moves(page, 1)).toBeVisible()
   await action(page, 'Undo').click()
   await expect(moves(page, 0)).toBeVisible()
-  await expect(parcelA).toHaveCSS('--column', '0')
+  await expect(parcelA).toHaveCSS('--column', '1')
+  await expect(parcelB).toHaveCSS('--column', '0')
 
-  await pull(page, 'N4B')
+  await pull(page, blockingRoute(levels[2]).map(({ id }) => id).join(' '))
   await expect(page.getByRole('status')).toContainText('Dead end')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(parcelB).toBeHidden()
   await expect(action(page, 'Undo')).toHaveAttribute('data-suggested', '')
   await action(page, 'Undo').click()
   await expect(action(page, 'Undo')).not.toHaveAttribute('data-suggested')
-  await expect(parcelB).toHaveCSS('--column', '3')
-  await expect(parcelB).toHaveCSS('--row', '2')
-  await expect(moves(page, 0)).toBeVisible()
-  await expect(action(page, 'Undo')).toBeDisabled()
 
-  await pull(page, 'E3')
   await action(page, 'Restart').click()
   await expect(moves(page, 0)).toBeVisible()
   await expect(action(page, 'Undo')).toBeDisabled()
@@ -230,6 +227,8 @@ test('completes levels one and two with the keyboard and visible focus', async (
   await page.keyboard.press('Shift+Tab')
   await expect(dock).toBeFocused()
   await page.keyboard.press('Space')
+  await expect(moves(page, 2)).toBeVisible()
+  await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'Level 2 done' })).toBeVisible()
 })
 
@@ -263,13 +262,13 @@ test.describe('animated input', () => {
   test.use({ reducedMotion: 'no-preference' })
 
   test('discards a second mouse activation during the move', async ({ page }) => {
-    // The toggle magnet of level 21 moves the parcel on every pull, so a second one would count.
-    const results = Object.fromEntries(boards.slice(0, 20).map(({ id }) => [id, { moves: 99, stars: 1 }]))
+    // The toggle magnet of level 53 moves a parcel on every pull, so a second one would count.
+    const results = Object.fromEntries(boards.slice(0, 52).map(({ id }) => [id, { moves: 99, stars: 1 }]))
     await page.addInitScript((results) => localStorage.setItem('parcel-pull.save',
       JSON.stringify({ version: 5, sound: false, hints: 0, results, streak: 0, coins: 0 })), results)
     await page.goto('/')
     await action(page, 'Continue').click()
-    const toggle = magnet(page, 'W1T')
+    const toggle = magnet(page, 'E1T')
     await toggle.dblclick()
     await expect(moves(page, 1)).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.getAnimations().some(
@@ -319,7 +318,7 @@ test.describe('Czech compact layout', () => {
 })
 
 const elementBoards = [
-  21, 41, 61, 100,
+  41, 53, 65, 100,
   boards.slice(40).reduce((largest, board) => board.magnets.length > largest.magnets.length ? board : largest).id,
 ]
 

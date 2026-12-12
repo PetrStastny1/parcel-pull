@@ -114,11 +114,11 @@ let doublingFailed = false
 let celebrate = false
 // The line above the board on the teaching levels.
 const lessonKeys: Readonly<Record<number, MessageKey>> = {
-  1: 'lesson-1', 2: 'lesson-2', 3: 'lesson-3', 4: 'lesson-4', 5: 'lesson-5', 21: 'lesson-21', 41: 'lesson-41', 61: 'lesson-61',
+  1: 'lesson-1', 2: 'lesson-2', 3: 'lesson-3', 41: 'lesson-41', 53: 'lesson-53', 65: 'lesson-65',
 }
-// How many of the first moves the hand points out; the fifth level has none, the player is to try its trap.
-const handMoves: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 1, 4: 1, 21: 2, 41: 1, 61: 1 }
-const newElements: Readonly<Record<number, readonly TutorialFeature[]>> = { 21: ['toggle'], 41: ['crate'], 61: ['switch', 'gate'] }
+// How many of the first moves the hand points out; the third level has none, the player is to find the order.
+const handMoves: Readonly<Record<number, number>> = { 1: 1, 2: 2, 41: 1, 53: 2, 65: 1 }
+const newElements: Readonly<Record<number, readonly TutorialFeature[]>> = { 41: ['crate'], 53: ['toggle'], 65: ['switch', 'gate'] }
 const usedHints = new Set<number>()
 // When the last hint video was requested, in performance.now() time; the pause between two of them is in rewards.ts.
 let lastHintVideoAt: number | undefined

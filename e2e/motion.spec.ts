@@ -146,7 +146,7 @@ test.describe('the board in motion', () => {
   })
 
   const switching = {
-    'the gate': levels[60], 'the rocker': levels[20],
+    'the gate': levels[64], 'the rocker': levels[52],
   }
   for (const [name, level] of Object.entries(switching)) {
     test(`${name} switches once the pieces stand`, async ({ page }) => {
