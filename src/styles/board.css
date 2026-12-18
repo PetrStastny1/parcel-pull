@@ -18,6 +18,16 @@
   border-image: var(--img-board) 304 fill / calc(var(--cell) * 1.52) round;
   pointer-events: none;
 }
+/* A smoked plate under the glass cells: empty cells, gutters and pieces keep their edges on the bright hall. */
+.board::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--cell) * -0.06);
+  border-radius: calc(var(--cell) * 0.22);
+  background: var(--plate);
+  box-shadow: var(--plate-edge);
+  pointer-events: none;
+}
 /* The win's flash: a white layer of its own over everything on the board. */
 .board-flash {
   position: absolute;
@@ -67,7 +77,8 @@
 .lane[data-parcel='A'] { --paint: var(--a); }
 .lane[data-parcel='B'] { --paint: var(--b); }
 .lane[data-parcel='C'] { --paint: var(--c); }
-.lane[data-parcel] { background: linear-gradient(var(--to), var(--lane-from), color-mix(in srgb, var(--paint) 30%, var(--lane-to))); }
+/* A dock's lane takes the dock's own colour, not a mix with the blue of a plain magnet. */
+.lane[data-parcel] { background: linear-gradient(var(--to), color-mix(in srgb, var(--paint) 12%, transparent), color-mix(in srgb, var(--paint) 42%, transparent)); }
 .lane.on { opacity: 1; }
 .lane[data-side='N'], .lane[data-side='S'] {
   left: calc(var(--column) * var(--cell) + 2px);
@@ -229,3 +240,18 @@
   border-radius: calc(var(--cell) * 0.18);
   pointer-events: none;
 }
+
+/* Chips thrown out of a dock that takes a parcel (board.ts burst). */
+.spark {
+  position: absolute;
+  z-index: 95;
+  width: calc(var(--cell) * 0.13);
+  height: calc(var(--cell) * 0.13);
+  border-radius: calc(var(--cell) * 0.03);
+  background: var(--paint);
+  box-shadow: 0 0 calc(var(--cell) * 0.08) var(--paint), inset 0 1px 1px var(--on-color);
+  pointer-events: none;
+  --paint: var(--a);
+}
+.spark[data-parcel='B'] { --paint: var(--b); }
+.spark[data-parcel='C'] { --paint: var(--c); }

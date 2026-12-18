@@ -1450,6 +1450,27 @@ document.addEventListener('keydown', (event) => {
     if (!event.repeat) escape()
   }
 })
+// Portals show the game in an iframe: a wheel turn, a swipe or a scrolling key must not scroll the page around it
+// (Poki requirement). Lists that scroll inside a window, such as the level picker, keep scrolling.
+function scrollsInside(target: EventTarget | null) {
+  for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return true
+  }
+  return false
+}
+for (const type of ['wheel', 'touchmove'] as const) {
+  window.addEventListener(type, (event) => {
+    if (event.cancelable && !scrollsInside(event.target)) event.preventDefault()
+  }, { passive: false })
+}
+const scrollKeys = new Set([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'])
+window.addEventListener('keydown', (event) => {
+  // A focused control keeps its own keys: Space presses a button, arrows move in a list.
+  if (!scrollKeys.has(event.key) || event.defaultPrevented || scrollsInside(event.target)) return
+  if (event.target instanceof Element && event.target.closest('button, select, input, [role="slider"]')) return
+  event.preventDefault()
+})
 document.addEventListener('keydown', () => { keyboardInput = true }, true)
 // The first click or key press is the gesture browsers require before sound; it also starts loading the audio files.
 // It listens after the target's own handler, so a tap that leaves the title has already picked the gameplay loop.

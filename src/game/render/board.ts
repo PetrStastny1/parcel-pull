@@ -24,7 +24,7 @@ export type BoardOptions = {
 const parcels = ['A', 'B', 'C'] as const
 type Piece = Parcel | 'crate'
 const sides: Record<Side, MessageKey> = { N: 'north', E: 'east', S: 'south', W: 'west' }
-// A color and a symbol pair a parcel with its dock, so the screen reader names them, not the letter.
+// Only the color pairs a parcel with its dock, so the screen reader names the color, not the letter.
 const dockNames: Record<Parcel, MessageKey> = { A: 'dockA', B: 'dockB', C: 'dockC' }
 const parcelNames: Record<Parcel, MessageKey> = { A: 'parcelA', B: 'parcelB', C: 'parcelC' }
 const opposite: Record<Side, Side> = { N: 'S', E: 'W', S: 'N', W: 'E' }
@@ -377,6 +377,29 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
 
   let revision = 0
   let knock: Animation | undefined
+  // A delivery throws a spray of glass chips in the parcel's colour out of the dock; transform and opacity only (FEEL.md).
+  const burst = (parcel: Parcel, column: number, row: number, dx: number, dy: number, delay: number) => {
+    for (let chip = 0; chip < 10; chip++) {
+      const spark = document.createElement('i')
+      spark.className = 'spark'
+      spark.dataset.parcel = parcel
+      spark.setAttribute('aria-hidden', 'true')
+      spark.style.left = `calc(var(--cell) * ${column + 0.5})`
+      spark.style.top = `calc(var(--cell) * ${row + 0.5})`
+      // Spread over a half circle that opens back into the board, away from the dock.
+      const angle = Math.atan2(-dy, -dx) + (chip / 9 - 0.5) * Math.PI * 1.1
+      const reach = 0.55 + (chip % 3) * 0.22
+      const [x, y] = [Math.cos(angle) * reach, Math.sin(angle) * reach]
+      const flight = spark.animate([
+        { transform: 'translate(-50%, -50%) scale(.4) rotate(0deg)', opacity: 1 },
+        { transform: `translate(calc(-50% + var(--cell) * ${x}), calc(-50% + var(--cell) * ${y})) scale(1) rotate(${90 + chip * 25}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + var(--cell) * ${x * 1.25}), calc(-50% + var(--cell) * ${y * 1.25 + 0.15})) scale(.2) rotate(${140 + chip * 25}deg)`, opacity: 0 },
+      ], { delay, duration: 560, easing: 'cubic-bezier(.22, .8, .26, 1)', fill: 'backwards' })
+      flight.onfinish = () => spark.remove()
+      flight.oncancel = () => spark.remove()
+      element.append(spark)
+    }
+  }
   // A one-cell step takes 135 ms; each further cell adds 45 ms.
   const rideTime = (cells: number) => 90 + 45 * cells
   // A turn is a ride: every piece leaves at once on its own stretch, the last one to stop frees the input.
@@ -439,6 +462,8 @@ export function createBoard(level: Level, activate: (magnet: Magnet) => void, { 
           delivery.oncancel = null
           delivery.cancel()
         }
+        // The last delivery wins the level: the board then stands still under the white flash (FEEL.md), so no chips.
+        if (!parcels.every((parcel) => (state[parcel] ?? -1) < 0)) burst(piece as Parcel, mouthColumn + dx * 0.85, mouthRow + dy * 0.85, dx, dy, ride * 0.7)
         busy = Math.max(busy, ride + 150)
         docked = ride * 0.7
       } else if (old < 0) {

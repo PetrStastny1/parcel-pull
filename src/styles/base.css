@@ -1,5 +1,6 @@
 /* Shared parts of the look "Glass" (docs/design/STYLE.md, "Komponenty"). Colors come from tokens.css only. */
 html {
+  overscroll-behavior: none;
   font-family: var(--font-sans);
   font-size: 100%;
   line-height: var(--leading-normal);
@@ -13,6 +14,7 @@ html {
 body {
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   font-size: var(--text-body);
   color: var(--ink);
   user-select: none;

@@ -154,11 +154,11 @@
   "lesson-53": "This magnet takes turns: it pulls, then pushes.",
   "lesson-41": "A crate has no dock. Use it as a stop.",
   "lesson-65": "The gate stays open while something is on the switch.",
-  "parcelA": "Blue circle parcel",
-  "parcelB": "Orange triangle parcel",
-  "parcelC": "Green diamond parcel",
-  "dockA": "Circle dock",
-  "dockB": "Triangle dock",
-  "dockC": "Diamond dock",
+  "parcelA": "Blue parcel",
+  "parcelB": "Orange parcel",
+  "parcelC": "Green parcel",
+  "dockA": "Blue dock",
+  "dockB": "Orange dock",
+  "dockC": "Green dock",
   "ofCount": "of {count}"
 }

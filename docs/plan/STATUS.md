@@ -5,6 +5,9 @@ Předchozí stav (100 úrovní) je v historii gitu. Plán: [PLAN.md](PLAN.md), r
 Integrační větev `release/redesign` (`.worktrees/release`). Vzhled: **Sklo** (Petr, 10. 12.). Varianty zůstávají na `design/redesign-variants`, do `main` nejdou.
 Oprávnění: push, PR a `gh pr merge` po zeleném CI a kontrole celku bez blockeru a majoru; bez force.
 
+## Poki (18. 12. 2026)
+Větev `release/poki`, PR #32: jen barvy bez symbolů, čitelnější deska, jiskry při doručení, ochrana proti posouvání stránky, Poki SDK jen s vlastní adresou a 6 s na start. Podklady v `submission-poki/` (FORM, CHECKLIST, CRITIC, snímky, miniatury). Verdikt kontroly: NEODESÍLAT zatím (chybí přístup do Poki for Developers, major v jádru). Nic neodesláno, nemergováno.
+
 ## Hotovo
 - WP-R (pravidla jízdy, 100 úrovní, 0 z 92 triviálních) a WP-S (uložení v5, odměny v logice) zkontrolované a sloučené. WP-F (průběh hry, rozdělení obrazovek) zkontrolovaný a sloučený; placená nápověda v návodu (major) a měření výkonu se opravuje ve V1. CI na Linuxu zelené (3 min).
 - Design Skla: STYLE, FEEL, approved/, deska a dílky. Schválil manažer.
