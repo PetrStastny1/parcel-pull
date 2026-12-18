@@ -505,13 +505,13 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 }
 
 for (const { locale, copy, dock, parcel } of [
-  { locale: 'en-US', copy: en, dock: ['Circle dock', 'Triangle dock', 'Diamond dock'], parcel: ['Blue circle parcel', 'Orange triangle parcel', 'Green diamond parcel'] },
-  { locale: 'cs-CZ', copy: cs, dock: ['Dok s kruhem', 'Dok s trojúhelníkem', 'Dok s kosočtvercem'], parcel: ['Modrá zásilka s kruhem', 'Oranžová zásilka s trojúhelníkem', 'Zelená zásilka s kosočtvercem'] },
+  { locale: 'en-US', copy: en, dock: ['Blue dock', 'Orange dock', 'Green dock'], parcel: ['Blue parcel', 'Orange parcel', 'Green parcel'] },
+  { locale: 'cs-CZ', copy: cs, dock: ['Modrý dok', 'Oranžový dok', 'Zelený dok'], parcel: ['Modrá zásilka', 'Oranžová zásilka', 'Zelená zásilka'] },
 ]) {
   test.describe(`${locale} names of the glass look`, () => {
     test.use({ locale })
 
-    test('say the color and the symbol on screen', async ({ page }) => {
+    test('say the color on screen', async ({ page }) => {
       await openLevel(page, fullLevel, { copy })
       for (const [index, kind] of (['A', 'B', 'C'] as const).entries()) {
         await expect(page.locator(`.dock[data-parcel="${kind}"]`)).toHaveAccessibleName(new RegExp(`^${dock[index]}, `))

@@ -11,7 +11,7 @@ Každý příkaz vytvoří samostatný statický adresář. Lokální build pro 
 
 Při sestavení všech variant spusť nejprve lokální build, který vyčistí svůj výstupní adresář.
 
-Lokální build nenačítá žádné portálové SDK a hraje se bez sítě po načtení vlastních souborů. Portálový build vloží do stránky jediný oficiální SDK skript a před aktivací příslušného adaptéru počká na `init()`. Při nedostupném skriptu, chybějícím SDK, zamítnuté inicializaci, vypnutém prostředí CrazyGames nebo vyčerpání 1,8 sekundy na celý start se použije lokální adaptér. [CrazyGames HTML5 v3](https://docs.crazygames.com/sdk/intro/) · [Poki HTML5](https://developers.poki.com/guide/sdk-html5)
+Lokální build nenačítá žádné portálové SDK a hraje se bez sítě po načtení vlastních souborů. Portálový build vloží do stránky jediný oficiální SDK skript a před aktivací příslušného adaptéru počká na `init()`. Při nedostupném skriptu, chybějícím SDK, zamítnuté inicializaci, vypnutém prostředí CrazyGames nebo vyčerpání času na celý start (CrazyGames 1,8 s, Poki 6 s, protože Poki počítá načtení jen přes své SDK) se použije lokální adaptér. Do portálového buildu se dostane jen adresa SDK jeho portálu. [CrazyGames HTML5 v3](https://docs.crazygames.com/sdk/intro/) · [Poki HTML5](https://developers.poki.com/guide/sdk-html5)
 
 ## Reklamy, lifecycle a měření
 

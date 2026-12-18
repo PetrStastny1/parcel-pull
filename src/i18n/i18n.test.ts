@@ -35,11 +35,11 @@ test('interpolates positions, counts, and localized directions', () => {
   assert.equal(translate('cs', 'moves', { count: 12 }), 'Tahů: 12')
   assert.equal(
     translate('cs', 'dock', { dock: translate('cs', 'dockA'), side: translate('cs', 'west'), index: 1 }),
-    'Dok s kruhem, levý okraj, pozice 1',
+    'Modrý dok, levý okraj, pozice 1',
   )
   assert.equal(
     translate('en', 'parcelPosition', { parcel: translate('en', 'parcelC'), column: 2, row: 3 }),
-    'Green diamond parcel, column 2, row 3',
+    'Green parcel, column 2, row 3',
   )
 })
 

@@ -27,12 +27,8 @@ export type HudState = {
   lesson: string | undefined
 }
 
-// The symbol of each parcel, the same shapes as on the pieces and docks.
-const symbols: Record<Parcel, string> = {
-  A: '<circle cx="12" cy="12" r="9"/>',
-  B: '<path d="M10.3 4.5a2 2 0 0 1 3.4 0l7.6 12.6a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3z"/>',
-  C: '<path d="M10.6 2.6a2 2 0 0 1 2.8 0l8 8a2 2 0 0 1 0 2.8l-8 8a2 2 0 0 1-2.8 0l-8-8a2 2 0 0 1 0-2.8z"/>',
-}
+// Parcels and docks pair by colour alone (Petr, 8. 12. and 18. 12. 2026): every goal is the same block in its parcel's colour.
+const goalBlock = '<rect x="3" y="3" width="18" height="18" rx="5"/>'
 
 function element<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className: string) {
   const created = document.createElement(tag)
@@ -124,7 +120,7 @@ export function createHud(actions: HudActions, calm: () => boolean) {
       goals.replaceChildren(...state.cargo.map(({ parcel }) => {
         const socket = element('b', 'goal-mark')
         socket.dataset.parcel = parcel
-        socket.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${symbols[parcel]}</svg>`
+        socket.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${goalBlock}</svg>`
         return socket
       }))
     }

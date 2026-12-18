@@ -18,8 +18,8 @@ Hotové soubory jsou v `docs/design/assets/game/`, vývojář je zkopíruje do `
 | `chest`, `chest-open` | 640 × 640 | podle obrazovky | střed, obě sedí na sebe |
 | `shop-parcel-1` … `5`, `shop-board-1` … `4` | 240 × 240 | do 80 × 80 px | střed |
 
-Písmena: `a` kruh, `b` trojúhelník, `c` kosočtverec. Strany: `n` nahoře, `e` vpravo, `s` dole, `w` vlevo, vždy podle obrazovky. Na telefonu se překlápí mřížka, ne obrázky.
-Symboly dílků a doků jsou v obrázku. Šipku magnetu, šipku doku a přepínač kreslí hra (SVG).
+Písmena: `a` modrá, `b` oranžová, `c` zelená (dřív kruh, trojúhelník a kosočtverec; symboly z obrázků odstranil `tools/assets/remove_symbols.py`, 18. 12. 2026, po novém renderu ho pusť znovu). Strany: `n` nahoře, `e` vpravo, `s` dole, `w` vlevo, vždy podle obrazovky. Na telefonu se překlápí mřížka, ne obrázky.
+Šipku magnetu, šipku doku a přepínač kreslí hra (SVG).
 **Lůžko** je místo doku nebo magnetu v rámu: jeho střed leží `0,36 s` za hranou krajního pole, v ose řádku nebo sloupce.
 
 ## Deska

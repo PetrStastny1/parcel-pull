@@ -21,12 +21,15 @@ const localPlatform: Platform = {
   record: () => undefined,
 }
 
-const sdkSources = {
-  crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.js',
-  poki: 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js',
-}
-type Portal = keyof typeof sdkSources
-const sdkStartupBudgetMs = 1_800
+type Portal = 'crazygames' | 'poki'
+// Only the target's own SDK address goes into a portal build; a build makes no other request outside its own files.
+// The comparison uses the build-time value itself, so the bundler drops the other portal's address.
+const sdkSource = import.meta.env.VITE_PLATFORM === 'poki'
+  ? 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js'
+  : 'https://sdk.crazygames.com/crazygames-sdk-v3.js'
+// Poki hosts the game next to its SDK and counts the loading only through it, so a slow start waits longer for it
+// than for CrazyGames; a blocked script fails at once either way and the game goes on without the portal.
+const sdkStartupBudgetMs = (portal: Portal) => portal === 'poki' ? 6_000 : 1_800
 
 async function initializePortal(portal: Portal): Promise<Platform> {
   if (portal === 'crazygames') {
@@ -50,14 +53,14 @@ export async function createPlatform(): Promise<Platform> {
   if (portal !== 'crazygames' && portal !== 'poki') return localPlatform
 
   const script = document.createElement('script')
-  script.src = sdkSources[portal]
+  script.src = sdkSource
   const events = new AbortController()
   const once = { once: true, signal: events.signal }
   let deadline: number | undefined
 
   try {
     const startup = new Promise<Platform>((resolve, reject) => {
-      deadline = window.setTimeout(() => resolve(localPlatform), sdkStartupBudgetMs)
+      deadline = window.setTimeout(() => resolve(localPlatform), sdkStartupBudgetMs(portal))
       script.addEventListener('error', () => resolve(localPlatform), once)
       script.addEventListener('load', () => {
         void initializePortal(portal).then(resolve, reject)
