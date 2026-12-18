@@ -53,7 +53,7 @@
  --a:#1e3bff; --b:#ff8a00; --c:#16c784; --x:#5f667c; --on-color:#fff;
  /* board */
  --lane-from:#3d5cff1f; --lane-to:#3d5cff66; --lane-edge:0 0 calc(var(--s)*.22) #3d5cff59,inset 0 0 0 2px #ffffffe6; --lane-neutral:#3f5c92;
- --plate:#1c2a7a2e; --plate-edge:inset 0 0 0 1px #ffffff99,inset 0 2px 10px #16173a33; --hall-depth:blur(3px) saturate(.9);
+ --plate:#1c2a7a2e; --plate-edge:inset 0 0 0 1px #ffffff99,inset 0 2px 10px #16173a33; --hall-smoke:radial-gradient(60% 60% at 50% 50%,#1c2a7a0a,#1c2a7a29);
  --flash:#ffffff; --path-edge:#fff;
  --rocker:#c9cede; --rocker-off:#16173a8c; --rocker-on:linear-gradient(160deg,#4c5088,#16173a); --rocker-edge:inset 0 1px 1px #aab0e8b3;
  --focus:#16173a; --focus-rim:#fff;

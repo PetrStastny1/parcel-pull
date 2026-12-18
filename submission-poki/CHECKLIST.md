@@ -24,13 +24,13 @@ Stav 18. 12. 2026, větev `release/poki`. Zdroj požadavků: `$AGENT_KIT/docs/hr
 | Bez odchozích odkazů a splash screenu (56, 63) | splněno | Žádné `<a href>`; nový hráč je po načtení rovnou v úrovni 1. |
 | Ukládání postupu (60) | splněno | localStorage, při nedostupnosti hláška „Progress won't save“. |
 | Onboarding obrazem, první úrovně nejdou prohrát (64) | splněno | Ruka a zvýrazněný magnet v úrovních 1–3, prohrát nejde nikdy. Krátké texty v úrovních 1–5 zůstaly. |
-| Jasné barvy, šťáva u každého vstupu (68) | zlepšeno | Kouřová deska pod skleněnými poli, rozostřená kulisa ve hře, modře tónovaný pruh magnetu, jiskry v barvě zásilky při doručení (ne při výhře, tam je záblesk). |
+| Jasné barvy, šťáva u každého vstupu (68) | zlepšeno | Kouřová deska pod skleněnými poli, lehký kouř na kulise ve hře, pruh magnetu v barvě magnetu, jiskry v barvě zásilky při doručení (ne při výhře, tam je záblesk). |
 | Rozlišení jen barvou (Petr) | splněno (nové) | Symboly odstraněny z 15 zásilek, 12 doků, 5 ikon obchodu (`tools/assets/remove_symbols.py`), z cílů v HUD a z popisků pro čtečku. |
 | Statická miniatura ≥ 628×628, čtverec, bez textu, ne #83FFE7 (73) | splněno | `thumbnail-1024.png`, `thumbnail-628.png`: výřez skutečné desky (úroveň 12) bez HUD; srovnání `thumbnail-vs-game.jpg`. |
-| Animovaná miniatura: 1:1, ≥1080, ≥50 fps, 4–6 s, mp4, bez zvuku (74) | splněno | `animated-thumbnail-1080.mp4`: 1080×1080, 50 fps, 5,6 s, H.264, bez zvukové stopy, 1,1 MB; zpomaleně nahraná skutečná hra, přepočtená na reálnou rychlost. |
+| Animovaná miniatura: 1:1, ≥1080, ≥50 fps, 4–6 s, mp4, bez zvuku (74) | splněno | `animated-thumbnail-1080.mp4`: 1080×1080, 50 fps, 5,5 s, H.264, bez zvukové stopy, 1,2 MB; zpomaleně nahraná skutečná hra, přepočtená na reálnou rychlost. |
 | Snímky PNG/JPEG/WebP ≤ 5 MiB | splněno | 3 PNG 1,6–1,9 MB ze skutečného buildu. |
 | Webová exkluzivita (11) | k potvrzení Petrem | Hra nevyšla na žádném portálu (CrazyGames ji dvakrát nepřijal); běží jen testovací GitHub Pages. |
 | Přístup do Poki for Developers (poznámka k přístupu) | **neověřeno, blokuje odeslání** | 10. 12. 2026 Petr předběžný přístup nedostal. |
 | Poki Inspector | neověřeno | Vyžaduje nahrání do Poki; náhradní SDK ověřuje jen pořadí volání. |
 | Hratelné do 20 s, bez chyb v konzoli | splněno | Načtení do desky asi 1 s lokálně, konzole bez chyb (kromě zablokovaných adres v testu). |
-| Plynulost na Chromebooku 4 GB | neověřeno | Nové rozostření kulisy je statické; na skutečném slabém zařízení nezměřeno. |
+| Plynulost na Chromebooku 4 GB | neověřeno | Kouř na kulise je plochá vrstva bez rozostření; na skutečném slabém zařízení nezměřeno. |

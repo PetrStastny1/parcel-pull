@@ -316,5 +316,6 @@ html[data-layout='low'] .lesson { padding: 0 6px; font-size: 15px; }
 #hall::after { content: ''; position: absolute; inset: 0; background: var(--haze); opacity: 0; transition: opacity .2s; }
 html:is([data-haze='menu'], [data-haze='home']) #hall::after { opacity: 1; }
 html[data-haze='home'] #hall::after { background: var(--haze-low); }
-/* While a board is up the hall drops out of focus, so the glass board and its pieces read first (Poki readability pass). */
-html[data-haze='none'] #hall { filter: var(--hall-depth); }
+/* While a board is up a light smoke settles on the hall, so the glass board and its pieces read first (Poki readability pass).
+   A flat layer, not a blur: a blurred full-window layer costs frames on weak devices. */
+html[data-haze='none'] #hall::after { background: var(--hall-smoke); opacity: 1; }

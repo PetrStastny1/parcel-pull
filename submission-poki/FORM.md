@@ -71,7 +71,7 @@ Poki SDK only: `commercialBreak` between levels (on Next level), optional `rewar
 
 - `screenshots/01-desktop-gameplay-1920x1080.png`, `02-phone-gameplay-1170x2532.png`, `03-desktop-level-complete-1920x1080.png`
 - `thumbnail-1024.png` (and `thumbnail-628.png`), no text
-- `animated-thumbnail-1080.mp4` (1080 × 1080, 50 fps, ~5 s, muted)
+- `animated-thumbnail-1080.mp4` (1080 × 1080, 50 fps, 5.5 s, muted)
 - build: `npm run build:poki`, upload the contents of `dist/poki/` (index.html in the root)
 
 ## Otázky pro Petra před odesláním
