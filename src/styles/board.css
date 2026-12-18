@@ -77,7 +77,8 @@
 .lane[data-parcel='A'] { --paint: var(--a); }
 .lane[data-parcel='B'] { --paint: var(--b); }
 .lane[data-parcel='C'] { --paint: var(--c); }
-.lane[data-parcel] { background: linear-gradient(var(--to), var(--lane-from), color-mix(in srgb, var(--paint) 30%, var(--lane-to))); }
+/* A dock's lane takes the dock's own colour, not a mix with the blue of a plain magnet. */
+.lane[data-parcel] { background: linear-gradient(var(--to), color-mix(in srgb, var(--paint) 12%, transparent), color-mix(in srgb, var(--paint) 42%, transparent)); }
 .lane.on { opacity: 1; }
 .lane[data-side='N'], .lane[data-side='S'] {
   left: calc(var(--column) * var(--cell) + 2px);
